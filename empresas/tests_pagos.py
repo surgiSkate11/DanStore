@@ -107,6 +107,7 @@ class CrearCheckoutRegistraPagoPendienteTests(BasePagos):
         self.assertEqual((pago.pasarela, pago.referencia), ('mercadopago', 'PREF1'))
         datos = post.call_args.kwargs['json']
         self.assertEqual(datos['external_reference'], str(pago.codigo))
+        self.assertEqual(datos['items'][0]['currency_id'], 'USD')
         self.assertTrue(datos['back_urls']['success'].endswith('?pasarela=mercadopago'))
 
     @mock.patch('requests.post')
@@ -126,6 +127,8 @@ class CrearCheckoutRegistraPagoPendienteTests(BasePagos):
         respuesta = self._pagar('mercadopago')
         self.assertRedirects(respuesta, reverse('cuenta_suspendida'), fetch_redirect_response=False)
         self.assertFalse(PagoSuscripcion.objects.exists())
+        self.assertEqual(self._mensajes(respuesta), [
+            "No pudimos conectar con Mercadopago. Intenta de nuevo o elige otro método de pago."])
 
 
 def _sesion_stripe(**cambios):
@@ -221,9 +224,19 @@ class VerificarStripeTests(BasePagos):
     def test_pago_verificado_no_reactiva_una_empresa_dada_de_baja(self):
         self.empresa.activa = False
         self.empresa.save(update_fields=['activa'])
-        self._retorno(self.params)
+        respuesta = self._retorno(self.params)
         self.empresa.refresh_from_db()
         self.assertFalse(self.empresa.activa)
+        self.assertRedirects(respuesta, reverse('cuenta_suspendida'), fetch_redirect_response=False)
+        self.assertTrue(any('tu empresa está desactivada' in m for m in self._mensajes(respuesta)))
+
+    def test_error_inesperado_de_la_pasarela_no_da_500(self):
+        self.retrieve.side_effect = ValueError('respuesta rara')
+        vencimiento = self._vencimiento()
+        respuesta = self._retorno(self.params)
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(self._vencimiento(), vencimiento)
+        self.assertTrue(any(MENSAJE_PENDIENTE in m for m in self._mensajes(respuesta)))
 
     def test_el_mismo_id_de_pago_no_se_guarda_dos_veces(self):
         self._retorno(self.params)
@@ -241,11 +254,13 @@ class VerificarPayPalTests(BasePagos):
         self.addCleanup(mock.patch.stopall)
         self.params = {'pasarela': 'paypal', 'token': 'ORDEN1', 'PayerID': 'X'}
 
-    def _orden(self, status, valor='10.00', moneda='USD', estado_captura='COMPLETED'):
+    def _orden(self, status, valor='10.00', moneda='USD', estado_captura='COMPLETED',
+               custom_id_en_captura=False):
         captura = SimpleNamespace(id='CAP1', status=estado_captura,
                                   amount=SimpleNamespace(value=valor, currency_code=moneda))
-        unidad = SimpleNamespace(payments=SimpleNamespace(captures=[captura]),
-                                 custom_id=str(self.pago.codigo))
+        unidad = SimpleNamespace(payments=SimpleNamespace(captures=[captura]))
+        # La respuesta de la captura trae custom_id dentro de la captura; la de GET, en la unidad.
+        setattr(captura if custom_id_en_captura else unidad, 'custom_id', str(self.pago.codigo))
         return SimpleNamespace(result=SimpleNamespace(id='ORDEN1', status=status, purchase_units=[unidad]))
 
     def test_orden_aprobada_se_captura_y_renueva(self):
@@ -258,6 +273,24 @@ class VerificarPayPalTests(BasePagos):
         self.assertEqual((self.pago.estado, self.pago.id_pago), ('confirmado', 'CAP1'))
         tipos = [type(c.args[0]).__name__ for c in self.cliente.return_value.execute.call_args_list]
         self.assertEqual(tipos, ['OrdersGetRequest', 'OrdersCaptureRequest'])
+
+    def test_custom_id_dentro_de_la_captura_tambien_renueva(self):
+        aprobada = SimpleNamespace(result=SimpleNamespace(id='ORDEN1', status='APPROVED', purchase_units=[]))
+        self.cliente.return_value.execute.side_effect = [
+            aprobada, self._orden('COMPLETED', custom_id_en_captura=True)]
+        vencimiento = self._vencimiento()
+        self._retorno(self.params)
+        self.assertEqual(self._vencimiento(), SuscripcionEmpresa.sumar_periodo(vencimiento, 'mensual'))
+
+    def test_si_la_captura_falla_porque_ya_estaba_capturada_se_consulta_de_nuevo(self):
+        aprobada = SimpleNamespace(result=SimpleNamespace(id='ORDEN1', status='APPROVED', purchase_units=[]))
+        self.cliente.return_value.execute.side_effect = [
+            aprobada, IOError('ORDER_ALREADY_CAPTURED'), self._orden('COMPLETED')]
+        vencimiento = self._vencimiento()
+        self._retorno(self.params)
+        self.assertEqual(self._vencimiento(), SuscripcionEmpresa.sumar_periodo(vencimiento, 'mensual'))
+        tipos = [type(c.args[0]).__name__ for c in self.cliente.return_value.execute.call_args_list]
+        self.assertEqual(tipos, ['OrdersGetRequest', 'OrdersCaptureRequest', 'OrdersGetRequest'])
 
     def test_captura_por_otro_monto_no_renueva(self):
         aprobada = SimpleNamespace(result=SimpleNamespace(id='ORDEN1', status='APPROVED', purchase_units=[]))

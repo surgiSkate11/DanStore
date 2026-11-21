@@ -90,7 +90,12 @@ def _verificar_paypal(pago, config, params):
     try:
         orden = cliente.execute(OrdersGetRequest(pago.referencia)).result
         if orden.status == 'APPROVED':
-            orden = cliente.execute(OrdersCaptureRequest(pago.referencia)).result
+            try:
+                orden = cliente.execute(OrdersCaptureRequest(pago.referencia)).result
+            except Exception:
+                # Otro retorno pudo capturarla primero (ORDER_ALREADY_CAPTURED): se vuelve a
+                # consultar y, si quedó COMPLETED, se aplica igual.
+                orden = cliente.execute(OrdersGetRequest(pago.referencia)).result
     except Exception as error:  # el SDK lanza HttpError/IOError según el caso
         raise PagoNoVerificable(str(error))
     if orden.status != 'COMPLETED':
@@ -101,9 +106,11 @@ def _verificar_paypal(pago, config, params):
         valor, moneda = captura.amount.value, captura.amount.currency_code
     except (AttributeError, IndexError, TypeError):
         raise PagoNoVerificable("Respuesta de PayPal sin captura")
+    # La respuesta de la captura trae custom_id en la captura; la de GET, en la unidad.
+    codigo = getattr(captura, 'custom_id', None) or getattr(unidad, 'custom_id', None) or ''
     return _resultado(
         pago, cobrado=captura.status == 'COMPLETED', centavos=_centavos(valor), moneda=moneda,
-        codigo=getattr(unidad, 'custom_id', None) or '', id_pago=captura.id,
+        codigo=codigo, id_pago=captura.id,
     )
 
 
@@ -159,4 +166,12 @@ def verificar(pago, config, params):
     """Pregunta a la pasarela por `pago`. Lanza `PagoNoVerificable` si no se puede saber."""
     if config is None:
         raise PagoNoVerificable("Pasarelas sin configurar")
-    return VERIFICADORES[pago.pasarela](pago, config, params)
+    verificador = VERIFICADORES.get(pago.pasarela)
+    if verificador is None:
+        raise PagoNoVerificable(f"Pasarela sin verificación: {pago.pasarela}")
+    try:
+        return verificador(pago, config, params)
+    except PagoNoVerificable:
+        raise
+    except Exception as error:  # respuesta inesperada: nunca un 500 ni una renovación
+        raise PagoNoVerificable(f"{type(error).__name__}: {error}")

@@ -532,7 +532,10 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
                 "items": [{
                     "title": nombre_plan_str,
                     "quantity": 1,
-                    "unit_price": float(precio_cobrar)
+                    "unit_price": float(precio_cobrar),
+                    # Sin moneda, Mercado Pago cobra en la de la cuenta y el pago no se
+                    # podría verificar contra el monto en USD.
+                    "currency_id": "USD",
                 }],
                 "back_urls": {
                     "success": url_retorno,
@@ -603,7 +606,9 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
                 raise Exception("Error de comunicación con Razorpay")
 
     except Exception as e:
-        messages.error(request, f"Ocurrió un error al intentar conectar con {metodo.title()}: {str(e)}")
+        # El detalle (a veces en inglés y con datos internos de la pasarela) va al log.
+        logger.warning("Error al crear el checkout con %s: %s", metodo, e)
+        messages.error(request, f"No pudimos conectar con {metodo.title()}. Intenta de nuevo o elige otro método de pago.")
         return redirect('cuenta_suspendida')
 
     messages.error(request, "Método de pago no válido.")
@@ -631,7 +636,7 @@ def _confirmar_pago_con_pasarela(request, empresa, plan, tipo_plan):
         empresa=empresa, plan=plan, tipo_plan=tipo_plan, pasarela=pasarela, referencia=referencia,
     ).first()
     if pago is None:
-        logger.warning("Retorno de pago sin pago pendiente: empresa_id=%s pasarela=%s referencia=%s",
+        logger.warning("Retorno de pago sin pago pendiente: empresa_id=%s pasarela=%r referencia=%r",
                        empresa.id, pasarela, referencia)
         return None
     if pago.estado == 'confirmado':
@@ -675,7 +680,11 @@ def _confirmar_pago_con_pasarela(request, empresa, plan, tipo_plan):
     logger.info("Pago %s confirmado con %s (id %s): suscripción de empresa_id=%s hasta %s",
                 pago.codigo, pasarela, pago.id_pago, empresa.id, suscripcion.fecha_vencimiento)
     vence = timezone.localtime(suscripcion.fecha_vencimiento).strftime('%d/%m/%Y')
-    messages.success(request, f"¡Pago confirmado! Tu plan {pago.plan.nombre} quedó renovado hasta el {vence}.")
+    mensaje = f"¡Pago confirmado! Tu plan {pago.plan.nombre} quedó renovado hasta el {vence}."
+    if not Empresa.objects.filter(pk=empresa.pk, activa=True).exists():
+        # El pago no levanta una baja hecha por el superadmin (S7).
+        mensaje += " Pero tu empresa está desactivada: contacta a soporte para reactivarla."
+    messages.success(request, mensaje)
     return _destino_tras_pago(empresa)
 
 
