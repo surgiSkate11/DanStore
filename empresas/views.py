@@ -370,7 +370,11 @@ def reportar_pago_transferencia(request):
             messages.error(request, "Debe seleccionar un plan y adjuntar el comprobante de transferencia.")
             return redirect('cuenta_suspendida')
 
-        plan = get_object_or_404(Plan, id=plan_id)
+        # B1 (S10): datos inválidos se rechazan con un mensaje, sin 500 y sin ticket.
+        plan = Plan.objects.filter(id=plan_id).first() if plan_id.isdigit() else None
+        if plan is None or tipo_plan not in ('mensual', 'anual'):
+            messages.error(request, "Elige un plan y si es mensual o anual antes de enviar el comprobante.")
+            return redirect('cuenta_suspendida')
         empresa = request.empresa
 
         with transaction.atomic():
