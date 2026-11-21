@@ -1,3 +1,4 @@
+import uuid
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.exceptions import ValidationError
@@ -14,6 +15,10 @@ CENTAVO = Decimal('0.01')
 # Venta.subtotal, iva, descuento, envio, otros_gastos y total son DecimalField(max_digits=10, decimal_places=2).
 MONTO_MAXIMO = Decimal('99999999.99')
 MENSAJE_TOTAL_MAXIMO = 'El total de la venta no puede superar $99,999,999.99.'
+MENSAJE_DIRECCION_DOMICILIO = 'La dirección es obligatoria para la entrega a domicilio.'
+MENSAJE_EFECTIVO_SOLO_RETIRO = (
+    'El pago en efectivo solo está disponible para retiro; con entrega a domicilio se paga por transferencia.'
+)
 
 
 def redondear_dinero(valor):
@@ -93,9 +98,42 @@ class Venta(models.Model):
     ESTADO_CHOICES = [
         ('completada', 'Completada'),
         ('anulada', 'Anulada'),
+        # Pedidos de la tienda (Sprint 1, S3). `completada` equivale a "entregado" y `anulada` a "cancelado";
+        # así los reportes que filtran por esos dos estados no cambian.
+        ('pendiente_pago', 'Pendiente de pago'),
+        ('pagado', 'Pagado'),
+        ('en_preparacion', 'En preparación'),
+        ('listo', 'Listo'),
     ]
     estado = models.CharField(
         max_length=20, choices=ESTADO_CHOICES, default='completada', verbose_name="Estado"
+    )
+
+    # Pedidos de la tienda (Sprint 1, S2). Las ventas de mostrador conservan los valores por defecto.
+    CANAL_CHOICES = [
+        ('mostrador', 'Mostrador'),
+        ('tienda', 'Tienda en línea'),
+        ('whatsapp', 'WhatsApp'),
+    ]
+    canal = models.CharField(
+        max_length=20, choices=CANAL_CHOICES, default='mostrador', verbose_name="Canal"
+    )
+    TIPO_ENTREGA_CHOICES = [
+        ('retiro', 'Retiro en el local'),
+        ('domicilio', 'Entrega a domicilio'),
+    ]
+    tipo_entrega = models.CharField(
+        max_length=20, choices=TIPO_ENTREGA_CHOICES, default='retiro', verbose_name="Tipo de entrega"
+    )
+    hora_entrega = models.TimeField(null=True, blank=True, verbose_name="Hora de entrega")
+    telefono_contacto = models.CharField(max_length=30, blank=True, default='', verbose_name="Teléfono de contacto")
+    direccion_entrega = models.TextField(
+        blank=True, default='', verbose_name="Dirección de entrega",
+        help_text="Obligatoria solo para entrega a domicilio.",
+    )
+    token = models.UUIDField(
+        default=uuid.uuid4, unique=True, editable=False, verbose_name="Token del pedido",
+        help_text="Identifica la página pública del pedido; nunca se usa el id numérico.",
     )
     
     creado_en = models.DateTimeField(auto_now_add=True, verbose_name="Creado")
@@ -117,6 +155,17 @@ class Venta(models.Model):
     def __str__(self):
         return f"Factura {self.numero_factura} - {self.cliente.nombre} - ${self.total}"
     
+    def clean(self):
+        super().clean()
+        errores = {}
+        if self.tipo_entrega == 'domicilio':
+            if not (self.direccion_entrega or '').strip():
+                errores['direccion_entrega'] = MENSAJE_DIRECCION_DOMICILIO
+            if self.metodo_pago == 'efectivo':
+                errores['metodo_pago'] = MENSAJE_EFECTIVO_SOLO_RETIRO
+        if errores:
+            raise ValidationError(errores)
+
     def save(self, *args, **kwargs):
         """Generar número de factura antes de guardar"""
         if not self.numero_factura:

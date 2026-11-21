@@ -17,11 +17,11 @@ class ClienteAdmin(admin.ModelAdmin):
 
 @admin.register(Venta)
 class VentaAdmin(admin.ModelAdmin):
-    list_display = ['numero_factura', 'cliente', 'fecha', 'total', 'creado_en']
-    list_filter = ['fecha', 'creado_en']
+    list_display = ['numero_factura', 'cliente', 'canal', 'estado', 'fecha', 'total', 'creado_en']
+    list_filter = ['canal', 'estado', 'fecha', 'creado_en']
     search_fields = ['cliente__nombre']
     inlines = [DetalleVentaInline]
-    readonly_fields = ['creado_en', 'actualizado_en']
+    readonly_fields = ['token', 'creado_en', 'actualizado_en']
 
 
 @admin.register(ConfiguracionFactura)
