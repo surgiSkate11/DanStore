@@ -26,7 +26,8 @@ from tiendita_project.utils import cerrar_sesiones_de_usuario
 from usuarios.models import ModuloSaaS, RolEmpresa, UserProfile
 from .mail_utils import enviar_correo_saas
 from .mixins import requiere_modulo, requiere_rol_dueño
-from .models import ConfiguracionSaaS, Empresa, MensajeTicket, Plan, SuscripcionEmpresa, Ticket
+from . import pagos
+from .models import ConfiguracionSaaS, Empresa, MensajeTicket, PagoSuscripcion, Plan, SuscripcionEmpresa, Ticket
 
 logger = logging.getLogger(__name__)
 
@@ -417,6 +418,18 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
         messages.error(request, "Las pasarelas de pago no están configuradas en el sistema SaaS.")
         return redirect('cuenta_suspendida')
 
+    # T8 (S9): el pago queda pendiente con la referencia del checkout; al volver,
+    # `pago_exitoso` lo verifica con la pasarela antes de renovar.
+    pago = PagoSuscripcion(empresa=request.empresa, plan=plan, tipo_plan=tipo_plan,
+                           pasarela=metodo, monto=precio_cobrar)
+    url_retorno = f"{url_exito}?pasarela={metodo}"
+
+    def registrar_pago(referencia):
+        if not referencia:
+            raise Exception("La pasarela no devolvió la referencia del pago.")
+        pago.referencia = str(referencia)
+        pago.save()
+
     try:
         # ==========================================
         # PASARELA 1: STRIPE
@@ -437,9 +450,12 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
                     'quantity': 1,
                 }],
                 mode='payment',
-                success_url=url_exito,
+                client_reference_id=str(pago.codigo),
+                # Stripe reemplaza {CHECKOUT_SESSION_ID} por el id de la sesión.
+                success_url=f"{url_retorno}&session_id={{CHECKOUT_SESSION_ID}}",
                 cancel_url=url_cancelado,
             )
+            registrar_pago(session.id)
             return redirect(session.url)
 
         # ==========================================
@@ -457,14 +473,18 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
             request_paypal.prefer('return=representation')
             request_paypal.request_body({
                 "intent": "CAPTURE",
-                "purchase_units": [{"amount": {"currency_code": "USD", "value": str(precio_cobrar)}}],
+                "purchase_units": [{
+                    "amount": {"currency_code": "USD", "value": str(precio_cobrar)},
+                    "custom_id": str(pago.codigo),
+                }],
                 "application_context": {
-                    "return_url": url_exito,
+                    "return_url": url_retorno,
                     "cancel_url": url_cancelado
                 }
             })
 
             response = client.execute(request_paypal)
+            registrar_pago(response.result.id)
             for link in response.result.links:
                 if link.rel == "approve":
                     return redirect(link.href)
@@ -515,14 +535,16 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
                     "unit_price": float(precio_cobrar)
                 }],
                 "back_urls": {
-                    "success": url_exito,
+                    "success": url_retorno,
                     "failure": url_cancelado,
                     "pending": url_cancelado
                 },
-                "auto_return": "approved"
+                "auto_return": "approved",
+                "external_reference": str(pago.codigo),
             }
             response = requests.post("https://api.mercadopago.com/checkout/preferences", headers=headers, json=data)
             if response.status_code in [200, 201]:
+                registrar_pago(response.json().get('id'))
                 return redirect(response.json().get('init_point'))
             else:
                 raise Exception("Error de comunicación con MercadoPago")
@@ -567,13 +589,15 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
             data = {
                 "amount": int(precio_cobrar * 100),
                 "currency": "USD",
-                "reference_id": f"plan_{plan.id}_user_{request.user.id}",
+                # Razorpay exige un reference_id distinto por link.
+                "reference_id": str(pago.codigo),
                 "description": nombre_plan_str,
-                "callback_url": url_exito,
+                "callback_url": url_retorno,
                 "callback_method": "get"
             }
             response = requests.post("https://api.razorpay.com/v1/payment_links", auth=auth, json=data)
             if response.status_code == 200:
+                registrar_pago(response.json().get('id'))
                 return redirect(response.json().get('short_url'))
             else:
                 raise Exception("Error de comunicación con Razorpay")
@@ -586,14 +610,84 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
     return redirect('cuenta_suspendida')
 
 
+def _destino_tras_pago(empresa):
+    empresa = Empresa.objects.get(pk=empresa.pk)  # la suscripción pudo cambiar
+    return redirect('dashboard_router' if empresa.acceso_activo else 'cuenta_suspendida')
+
+
+def _confirmar_pago_con_pasarela(request, empresa, plan, tipo_plan):
+    """Verifica el pago con la pasarela y renueva (T8, S9).
+
+    Devuelve la respuesta si el pago se aplicó (o ya estaba aplicado); `None` si no hay un
+    pago verificable, y entonces `pago_exitoso` sigue como en T7 (pendiente, sin renovar).
+    """
+    pasarela = request.GET.get('pasarela', '')
+    referencia = pagos.referencia_en_retorno(pasarela, request.GET)
+    if not referencia:
+        return None
+    # La empresa, el plan y el tipo salen de la sesión y de la URL, pero el pago tiene que
+    # coincidir con los tres: una referencia ajena o de otro plan no se verifica.
+    pago = PagoSuscripcion.objects.filter(
+        empresa=empresa, plan=plan, tipo_plan=tipo_plan, pasarela=pasarela, referencia=referencia,
+    ).first()
+    if pago is None:
+        logger.warning("Retorno de pago sin pago pendiente: empresa_id=%s pasarela=%s referencia=%s",
+                       empresa.id, pasarela, referencia)
+        return None
+    if pago.estado == 'confirmado':
+        messages.info(request, "Este pago ya se aplicó a tu suscripción.")
+        return _destino_tras_pago(empresa)
+
+    try:
+        resultado = pagos.verificar(pago, ConfiguracionSaaS.objects.first(), request.GET)
+    except pagos.PagoNoVerificable as error:
+        logger.warning("No se pudo verificar el pago %s con %s: %s", pago.codigo, pasarela, error)
+        return None
+    if not resultado.aprobado:
+        logger.warning("Pago %s no aprobado por %s: %s", pago.codigo, pasarela, resultado.motivo)
+        return None
+
+    with transaction.atomic():
+        # Bloqueo del pago: dos retornos simultáneos no renuevan dos veces.
+        pago = PagoSuscripcion.objects.select_for_update().get(pk=pago.pk)
+        if pago.estado == 'confirmado':
+            messages.info(request, "Este pago ya se aplicó a tu suscripción.")
+            return _destino_tras_pago(empresa)
+        pago.estado = 'confirmado'
+        pago.id_pago = resultado.id_pago
+        pago.confirmado_en = timezone.now()
+        try:
+            with transaction.atomic():
+                pago.save(update_fields=['estado', 'id_pago', 'confirmado_en'])
+        except IntegrityError:
+            logger.error("El id de pago %s de %s ya se usó en otro pago", resultado.id_pago, pasarela)
+            messages.error(request, "Este pago ya se usó para otra renovación. Si crees que es un error, contacta a soporte.")
+            return _destino_tras_pago(empresa)
+
+        suscripcion = SuscripcionEmpresa.objects.select_for_update().filter(empresa=empresa).first()
+        if suscripcion is None:
+            suscripcion = SuscripcionEmpresa(empresa=empresa, plan=pago.plan, tipo_plan=pago.tipo_plan)
+            suscripcion.iniciar_periodo()
+            suscripcion.save()
+        else:
+            suscripcion.renovar(plan=pago.plan, tipo_plan=pago.tipo_plan)
+
+    logger.info("Pago %s confirmado con %s (id %s): suscripción de empresa_id=%s hasta %s",
+                pago.codigo, pasarela, pago.id_pago, empresa.id, suscripcion.fecha_vencimiento)
+    vence = timezone.localtime(suscripcion.fecha_vencimiento).strftime('%d/%m/%Y')
+    messages.success(request, f"¡Pago confirmado! Tu plan {pago.plan.nombre} quedó renovado hasta el {vence}.")
+    return _destino_tras_pago(empresa)
+
+
 @login_required
 @requiere_rol_dueño
 def pago_exitoso(request, plan_id, tipo_plan):
     """Retorno de la pasarela tras el pago.
 
-    Es un GET que cualquier dueño puede abrir sin haber pagado, así que NO renueva ni
-    reactiva nada: solo avisa que el pago quedó pendiente de confirmación. La renovación
-    la hace el superadmin desde el panel SaaS (la verificación con la pasarela es la T8).
+    Es un GET que cualquier dueño puede abrir sin haber pagado, así que la URL nunca
+    alcanza para renovar. Si trae la referencia de un pago pendiente de esta empresa, se
+    verifica con la pasarela (T8, S9) y solo un pago aprobado renueva. En cualquier otro
+    caso solo avisa que el pago quedó pendiente y la renovación la hace el superadmin.
     """
     if tipo_plan not in ('mensual', 'anual'):
         raise Http404("Tipo de plan no válido.")
@@ -603,6 +697,10 @@ def pago_exitoso(request, plan_id, tipo_plan):
         # Un superadmin no pertenece a ninguna empresa: no hay nada que confirmar (B2).
         messages.info(request, "Tu usuario no pertenece a ninguna empresa, así que no hay un pago que confirmar.")
         return redirect('dashboard_router')
+
+    respuesta = _confirmar_pago_con_pasarela(request, empresa, plan, tipo_plan)
+    if respuesta is not None:
+        return respuesta
 
     # Aviso para que el superadmin pueda encontrar los pagos pendientes de confirmar.
     logger.warning(
