@@ -148,5 +148,51 @@
         </div>
         {% endif %}
     </form>
+
+    {# Horarios de atencion (solo dueños): formulario aparte, no se mezcla con el perfil #}
+    {% if horarios_form %}
+    <form method="POST" class="mt-4" id="horarios-atencion" novalidate>
+        {% csrf_token %}
+        <div class="section-card">
+            <h4 class="fw-bold mb-1" style="color: #1f2937;"><i class="bi bi-clock-history text-primary me-2"></i> Horarios de atención</h4>
+            <p class="text-muted small mb-4">Marca los días que atiendes y las horas de apertura y cierre. Los clientes solo podrán elegir entregas dentro de este horario. Si un día está cerrado, puedes dejar las horas vacías.</p>
+
+            {% for dia in horarios_form.dias %}
+            <div class="row g-2 align-items-center py-2 {% if not forloop.last %}border-bottom{% endif %}">
+                <div class="col-12 col-md-4">
+                    <div class="form-check form-switch mb-0">
+                        {{ dia.abierto }}
+                        <label class="form-check-label fw-semibold" for="{{ dia.abierto.id_for_label }}">{{ dia.nombre_dia }}</label>
+                    </div>
+                </div>
+                <div class="col-6 col-md-4">
+                    <label class="form-label small mb-1" for="{{ dia.apertura.id_for_label }}">Apertura</label>
+                    {{ dia.apertura }}
+                </div>
+                <div class="col-6 col-md-4">
+                    <label class="form-label small mb-1" for="{{ dia.cierre.id_for_label }}">Cierre</label>
+                    {{ dia.cierre }}
+                </div>
+                {% if dia.errors %}
+                <div class="col-12">
+                    {% for campo in dia %}{% for error in campo.errors %}
+                    <div class="text-danger small"><i class="bi bi-exclamation-circle me-1"></i>{{ dia.nombre_dia }}: {{ error }}</div>
+                    {% endfor %}{% endfor %}
+                    {% for error in dia.non_field_errors %}
+                    <div class="text-danger small"><i class="bi bi-exclamation-circle me-1"></i>{{ dia.nombre_dia }}: {{ error }}</div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+
+            <div class="text-end mt-4">
+                <button type="submit" name="guardar_horarios" value="1" class="btn btn-primary px-4 fw-bold shadow-sm w-100 w-md-auto" style="border-radius: 12px;">
+                    <i class="bi bi-check-circle-fill me-2"></i> Guardar horarios
+                </button>
+            </div>
+        </div>
+    </form>
+    {% endif %}
 </div>
 {% endblock %}

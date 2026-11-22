@@ -1,7 +1,8 @@
 import calendar
 import math
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -424,3 +425,148 @@ class StorefrontConfig(models.Model):
 
     def __str__(self):
         return f"Storefront de {self.empresa.nombre}"
+
+
+class HorarioAtencion(models.Model):
+    """
+    Horario de atención de una empresa: una fila por día de la semana (S16).
+
+    Las filas se crean al pedirlas (`semana`), no al crear la empresa: así las empresas que ya
+    existen no necesitan una migración de datos. Valor inicial: los 7 días abiertos de 08:00 a
+    18:00, editable por el dueño desde "Mi Perfil". Un horario no puede pasar la medianoche:
+    el cierre es siempre posterior a la apertura del mismo día.
+
+    Los métodos de clase `esta_abierto`, `resumen_semana` y `validar_entrega` son la API que usan
+    el pedido (Venta.clean) y, más adelante, el agente de WhatsApp (S17). Solo leen: no crean filas.
+    """
+    DIAS = (
+        (0, 'Lunes'),
+        (1, 'Martes'),
+        (2, 'Miércoles'),
+        (3, 'Jueves'),
+        (4, 'Viernes'),
+        (5, 'Sábado'),
+        (6, 'Domingo'),
+    )
+    # "El negocio está cerrado los ..." (plural en minúscula).
+    DIAS_PLURAL = ('lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos')
+    APERTURA_DEFECTO = time(8, 0)
+    CIERRE_DEFECTO = time(18, 0)
+
+    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='horarios')
+    dia_semana = models.PositiveSmallIntegerField(choices=DIAS, verbose_name="Día")
+    abierto = models.BooleanField(default=True, verbose_name="Abierto")
+    apertura = models.TimeField(null=True, blank=True, verbose_name="Apertura")
+    cierre = models.TimeField(null=True, blank=True, verbose_name="Cierre")
+
+    class Meta:
+        verbose_name = 'Horario de atención'
+        verbose_name_plural = 'Horarios de atención'
+        ordering = ['empresa_id', 'dia_semana']
+        constraints = [
+            models.UniqueConstraint(fields=['empresa', 'dia_semana'], name='horario_unico_por_empresa_dia'),
+        ]
+
+    def __str__(self):
+        nombre = self.get_dia_semana_display()
+        if not self.abierto:
+            return f"{nombre}: cerrado"
+        return f"{nombre}: {self._hora(self.apertura)} - {self._hora(self.cierre)}"
+
+    @staticmethod
+    def _hora(valor):
+        return valor.strftime('%H:%M') if valor else None
+
+    def clean(self):
+        super().clean()
+        if not self.abierto:
+            return  # Cerrado: las horas pueden quedar vacías y no se validan.
+        errores = {}
+        if self.apertura is None:
+            errores['apertura'] = 'Indica la hora de apertura.'
+        if self.cierre is None:
+            errores['cierre'] = 'Indica la hora de cierre.'
+        if not errores and self.cierre <= self.apertura:
+            errores['cierre'] = 'La hora de cierre debe ser posterior a la de apertura.'
+        if errores:
+            raise ValidationError(errores)
+
+    # --- Lectura de la semana ---
+
+    @classmethod
+    def _por_defecto(cls, empresa, dia):
+        return cls(empresa=empresa, dia_semana=dia, abierto=True,
+                   apertura=cls.APERTURA_DEFECTO, cierre=cls.CIERRE_DEFECTO)
+
+    @classmethod
+    def semana(cls, empresa, crear=True):
+        """Los 7 días de la empresa, de lunes a domingo, siempre de esa empresa.
+
+        Con `crear=True` (para editar) guarda los días que falten con el valor inicial; no pisa
+        los ya guardados. Con `crear=False` (para consultar) no escribe nada: los días que falten
+        se devuelven como instancias sin guardar con el valor inicial.
+        """
+        guardados = {h.dia_semana: h for h in cls.objects.filter(empresa=empresa)}
+        faltan = [d for d in range(7) if d not in guardados]
+        if faltan and crear:
+            # ignore_conflicts: dos peticiones a la vez no chocan con la restricción única.
+            cls.objects.bulk_create(
+                [cls._por_defecto(empresa, d) for d in faltan], ignore_conflicts=True)
+            guardados = {h.dia_semana: h for h in cls.objects.filter(empresa=empresa)}
+            faltan = [d for d in range(7) if d not in guardados]
+        return [guardados.get(d) or cls._por_defecto(empresa, d) for d in range(7)]
+
+    @classmethod
+    def _a_hora_local(cls, fecha_hora):
+        """Datetime con zona -> hora local de la zona del proyecto; ingenuo -> ya es local."""
+        if not isinstance(fecha_hora, datetime):
+            raise TypeError("fecha_hora debe ser un datetime.")
+        if timezone.is_aware(fecha_hora):
+            return timezone.localtime(fecha_hora)
+        return fecha_hora
+
+    @classmethod
+    def _horario_de(cls, empresa, fecha_hora):
+        local = cls._a_hora_local(fecha_hora)
+        return cls.semana(empresa, crear=False)[local.weekday()], local.time()
+
+    @classmethod
+    def esta_abierto(cls, empresa, fecha_hora):
+        """True si la empresa atiende en ese momento (apertura <= hora < cierre, día abierto).
+
+        La hora exacta de cierre ya cuenta como cerrado. Un datetime con zona se convierte a la
+        hora local (America/Guayaquil); uno ingenuo se toma como hora local.
+        """
+        horario, hora = cls._horario_de(empresa, fecha_hora)
+        return bool(horario.abierto and horario.apertura <= hora < horario.cierre)
+
+    @classmethod
+    def resumen_semana(cls, empresa):
+        """Semana lista para serializar (JSON): una fila por día, de lunes a domingo.
+
+        {'dia': 0-6, 'nombre': 'Lunes', 'abierto': bool, 'apertura': 'HH:MM' | None,
+        'cierre': 'HH:MM' | None}. Un día cerrado va con apertura y cierre en None.
+        """
+        resumen = []
+        for h in cls.semana(empresa, crear=False):
+            resumen.append({
+                'dia': h.dia_semana,
+                'nombre': h.get_dia_semana_display(),
+                'abierto': h.abierto,
+                'apertura': cls._hora(h.apertura) if h.abierto else None,
+                'cierre': cls._hora(h.cierre) if h.abierto else None,
+            })
+        return resumen
+
+    @classmethod
+    def validar_entrega(cls, empresa, fecha_hora):
+        """Mensaje de error en español si la empresa no atiende en `fecha_hora`; None si sí.
+
+        Solo mira el horario de atención (no si la fecha ya pasó). Pensado para Venta.clean().
+        """
+        horario, hora = cls._horario_de(empresa, fecha_hora)
+        if not horario.abierto:
+            return f"El negocio está cerrado los {cls.DIAS_PLURAL[horario.dia_semana]}."
+        if not (horario.apertura <= hora < horario.cierre):
+            return f"Elige una hora entre {cls._hora(horario.apertura)} y {cls._hora(horario.cierre)}."
+        return None

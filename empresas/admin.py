@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Empresa, Plan, SuscripcionEmpresa, Ticket, MensajeTicket, ConfiguracionSaaS
+from .models import Empresa, Plan, SuscripcionEmpresa, Ticket, MensajeTicket, ConfiguracionSaaS, HorarioAtencion
 
 
 class SinBorradoAdmin(admin.ModelAdmin):
@@ -123,3 +123,10 @@ class ConfiguracionSaaSAdmin(admin.ModelAdmin):
             return not ConfiguracionSaaS.objects.exists()
         except Exception:
             return True
+
+
+@admin.register(HorarioAtencion)
+class HorarioAtencionAdmin(admin.ModelAdmin):
+    list_display = ('empresa', 'dia_semana', 'abierto', 'apertura', 'cierre')
+    list_filter = ('empresa', 'abierto')
+    search_fields = ('empresa__nombre',)
