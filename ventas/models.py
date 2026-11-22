@@ -7,7 +7,7 @@ from django.db import models
 from django.utils import timezone
 from django.db import transaction
 from productos.models import Producto
-from empresas.models import Empresa
+from empresas.models import Empresa, HorarioAtencion
 from clientes.models import Cliente
 
 
@@ -23,6 +23,10 @@ MENSAJE_DIRECCION_DOMICILIO = 'La dirección es obligatoria para la entrega a do
 MENSAJE_EFECTIVO_SOLO_RETIRO = (
     'El pago en efectivo solo está disponible para retiro; con entrega a domicilio se paga por transferencia.'
 )
+MENSAJE_ENTREGA_OBLIGATORIA = 'Elige la fecha y hora de entrega.'
+MENSAJE_ENTREGA_PASADA = 'La fecha y hora de entrega ya pasó.'
+# Canales cuyo pedido se entrega más tarde y por eso exige fecha y hora (S15); el mostrador vende en el momento.
+CANALES_PEDIDO = ('tienda', 'whatsapp')
 
 
 def redondear_dinero(valor):
@@ -129,7 +133,10 @@ class Venta(models.Model):
     tipo_entrega = models.CharField(
         max_length=20, choices=TIPO_ENTREGA_CHOICES, default='retiro', verbose_name="Tipo de entrega"
     )
-    hora_entrega = models.TimeField(null=True, blank=True, verbose_name="Hora de entrega")
+    fecha_hora_entrega = models.DateTimeField(
+        null=True, blank=True, verbose_name="Fecha y hora de entrega",
+        help_text="Obligatoria en pedidos (tienda y WhatsApp); la venta de mostrador no la usa.",
+    )
     telefono_contacto = models.CharField(max_length=30, blank=True, default='', verbose_name="Teléfono de contacto")
     direccion_entrega = models.TextField(
         blank=True, default='', verbose_name="Dirección de entrega",
@@ -167,8 +174,26 @@ class Venta(models.Model):
                 errores['direccion_entrega'] = MENSAJE_DIRECCION_DOMICILIO
             if self.metodo_pago == 'efectivo':
                 errores['metodo_pago'] = MENSAJE_EFECTIVO_SOLO_RETIRO
+        if self.canal in CANALES_PEDIDO:
+            mensaje = self._error_de_entrega()
+            if mensaje:
+                errores['fecha_hora_entrega'] = mensaje
         if errores:
             raise ValidationError(errores)
+
+    def _error_de_entrega(self):
+        """Mensaje de error de la fecha y hora de entrega de un pedido (S15); None si es válida.
+
+        Mismo día y días futuros se aceptan; la regla del horario vive en HorarioAtencion.
+        """
+        entrega = self.fecha_hora_entrega
+        if entrega is None:
+            return MENSAJE_ENTREGA_OBLIGATORIA
+        if timezone.is_naive(entrega):
+            entrega = timezone.make_aware(entrega)
+        if entrega < timezone.now():
+            return MENSAJE_ENTREGA_PASADA
+        return HorarioAtencion.validar_entrega(self.empresa, entrega)
 
     def save(self, *args, **kwargs):
         """Generar número de factura antes de guardar"""

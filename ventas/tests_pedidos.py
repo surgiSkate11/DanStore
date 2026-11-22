@@ -1,7 +1,10 @@
 """Sprint 1 / T1 (3.10.0): campos y estados de Venta para los pedidos de la tienda (S2, S3, S4)."""
 import uuid
+from datetime import datetime
 from decimal import Decimal
 from types import SimpleNamespace
+from unittest import mock
+from zoneinfo import ZoneInfo
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
@@ -41,7 +44,7 @@ class CamposPedidoTests(PedidoBase):
         self.assertEqual(venta.estado, 'completada')
         self.assertEqual(venta.canal, 'mostrador')
         self.assertEqual(venta.tipo_entrega, 'retiro')
-        self.assertIsNone(venta.hora_entrega)
+        self.assertIsNone(venta.fecha_hora_entrega)
         self.assertEqual(venta.telefono_contacto, '')
         self.assertEqual(venta.direccion_entrega, '')
 
@@ -132,9 +135,12 @@ class EstadosPedidoTests(PedidoBase):
         )
 
     def test_cada_estado_de_pedido_se_guarda_y_valida(self):
+        # S15: un pedido de la tienda exige fecha y hora de entrega (martes 24/11/2026 09:00, dentro del horario).
+        entrega = datetime(2026, 11, 24, 9, 0, tzinfo=ZoneInfo('America/Guayaquil'))
         for estado in ('pendiente_pago', 'pagado', 'en_preparacion', 'listo', 'completada', 'anulada'):
-            venta = self.crear_venta(estado=estado, canal='tienda')
-            venta.full_clean(exclude=['numero_factura'])
+            venta = self.crear_venta(estado=estado, canal='tienda', fecha_hora_entrega=entrega)
+            with mock.patch('django.utils.timezone.now', return_value=entrega.replace(day=23)):
+                venta.full_clean(exclude=['numero_factura'])
             venta.refresh_from_db()
             self.assertEqual(venta.estado, estado)
 
