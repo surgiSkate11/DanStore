@@ -1,243 +1,181 @@
 {% extends 'base.html' %}
 
-{% block title %}Renovar Suscripción - Tiendita{% endblock %}
+{% block title %}Renovar suscripción - DanStore{% endblock %}
 
 {% block extra_css %}
 <style>
-    /* Contenedor principal para centrado perfecto */
+    /* ── Base de la pantalla ─────────────────────────────────────────────── */
     .suspension-wrapper {
         min-height: calc(100vh - 100px);
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        padding: 2rem 0;
-        background: radial-gradient(circle at top center, #ffffff 0%, #f8fafc 100%);
+        padding: clamp(1.25rem, 4vw, 3rem) 0;
+        background: radial-gradient(circle at top center, #ffffff 0%, #f1f5f9 100%);
     }
+    .suspension-wrapper * { min-width: 0; }            /* ningún hijo de flex/grid desborda */
+    .texto-largo { overflow-wrap: anywhere; word-break: normal; }
 
-    /* --- NUEVO DISEÑO CHECKOUT --- */
-    .checkout-container { max-width: 1100px; }
+    .checkout-container { max-width: 1120px; }
+
+    /* ── Encabezado ──────────────────────────────────────────────────────── */
+    .estado-cabecera { text-align: center; max-width: 720px; margin: 0 auto 2.5rem; }
+    .estado-icono {
+        width: 72px; height: 72px; border-radius: 22px;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: linear-gradient(135deg, #fee2e2, #fecaca); color: #dc2626;
+        font-size: 2rem; margin-bottom: 1.25rem;
+        box-shadow: 0 10px 25px rgba(220, 38, 38, 0.18);
+    }
+    .estado-titulo {
+        font-size: clamp(1.6rem, 4vw, 2.3rem); font-weight: 800; color: #0f172a;
+        letter-spacing: -0.5px; margin-bottom: 0.75rem; line-height: 1.2;
+    }
+    .estado-texto { color: #475569; font-size: clamp(0.98rem, 2vw, 1.1rem); line-height: 1.6; margin-bottom: 1rem; }
+    .estado-detalle {
+        display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1rem;
+        background: #fff; border: 1px solid #e2e8f0; border-radius: 999px;
+        padding: 0.5rem 1.1rem; font-size: 0.9rem; color: #334155; max-width: 100%;
+    }
+    .estado-detalle span { display: inline-flex; align-items: center; gap: 0.4rem; }
+    .estado-seguridad { margin-top: 1rem; font-size: 0.88rem; color: #64748b; }
+
+    /* ── Diseño de dos columnas ──────────────────────────────────────────── */
     .checkout-grid {
         display: grid;
-        grid-template-columns: 1fr 380px;
-        gap: 2.5rem;
-        align-items: flex-start;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+        gap: 2rem;
+        align-items: start;
     }
-    @media (max-width: 991px) {
-        .checkout-grid { grid-template-columns: 1fr; }
-        .summary-section { position: sticky; bottom: 0; z-index: 10; }
-    }
-
-    /* Plan Tabs */
-    .plan-tabs {
-        display: flex;
-        gap: 0.5rem;
-        margin-bottom: 1.5rem;
-        background: #f1f5f9;
-        padding: 0.5rem;
-        border-radius: 14px;
-    }
-    .plan-tab {
-        flex: 1;
-        padding: 0.8rem 1rem;
-        border-radius: 10px;
-        font-weight: 700;
-        color: #475569;
-        text-align: center;
-        cursor: pointer;
-        transition: all 0.25s ease;
-        border: 2px solid transparent;
-    }
-    .plan-tab:hover { background: #e2e8f0; }
-    .plan-tab.active {
-        background: white;
-        color: #3b82f6;
-        border-color: #bfdbfe;
-        box-shadow: 0 4px 10px -2px rgba(0,0,0,0.05);
+    @media (max-width: 991.98px) {
+        .checkout-grid { grid-template-columns: minmax(0, 1fr); }
     }
 
-    /* Plan Content */
-    .plan-content-card {
-        background: white;
-        border: 1px solid #e2e8f0;
-        border-radius: 20px;
-        padding: 2.5rem;
-        box-shadow: 0 4px 15px -5px rgba(0,0,0,0.04);
+    .tarjeta {
+        background: #fff; border: 1px solid #e2e8f0; border-radius: 20px;
+        padding: clamp(1.25rem, 3vw, 2.25rem);
+        box-shadow: 0 4px 18px -6px rgba(15, 23, 42, 0.06);
+    }
+    .tarjeta-titulo { font-size: 1.05rem; font-weight: 800; color: #0f172a; margin-bottom: 1rem; }
+
+    /* ── Selector de plan ────────────────────────────────────────────────── */
+    .plan-opciones {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 0.6rem; margin-bottom: 1.5rem;
+    }
+    .plan-opcion {
+        border: 2px solid #e2e8f0; background: #fff; border-radius: 14px;
+        padding: 0.8rem 1rem; text-align: left; cursor: pointer;
+        font-weight: 700; color: #334155; line-height: 1.3;
+        transition: border-color .2s ease, background-color .2s ease, box-shadow .2s ease;
+    }
+    .plan-opcion small { display: block; font-weight: 600; color: #64748b; margin-top: 0.15rem; }
+    .plan-opcion:hover { border-color: #bfdbfe; }
+    .plan-opcion[aria-pressed="true"] {
+        border-color: #3b82f6; background: #eff6ff; color: #1d4ed8;
+        box-shadow: 0 4px 12px -4px rgba(59, 130, 246, 0.35);
+    }
+    .plan-opcion:focus-visible, .periodo-opcion:focus-visible, .payment-btn:focus-visible {
+        outline: 3px solid #93c5fd; outline-offset: 2px;
     }
 
-    /* Period Toggle */
-    .period-toggle {
-        display: flex;
-        background: #f1f5f9;
-        border-radius: 12px;
-        padding: 6px;
-        position: relative;
-        border: 1px solid #e2e8f0;
-    }
-    .period-option {
-        flex: 1;
-        text-align: center;
-        padding: 10px;
-        font-weight: 700;
-        color: #64748b;
-        cursor: pointer;
-        position: relative;
-        z-index: 2;
-        transition: color 0.3s ease;
-    }
-    .period-option.active { color: #3b82f6; }
-    .period-slider {
-        position: absolute;
-        top: 6px;
-        bottom: 6px;
-        width: calc(50% - 6px);
-        background: white;
-        border-radius: 8px;
-        box-shadow: 0 3px 8px rgba(0,0,0,0.1);
-        transition: transform 0.3s cubic-bezier(0.65, 0, 0.35, 1);
-        z-index: 1;
-    }
-    .period-toggle[data-period="anual"] .period-slider {
-        transform: translateX(calc(100% - 0px));
-    }
+    /* ── Cabecera del plan y período ─────────────────────────────────────── */
+    .plan-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+    .plan-nombre { font-size: clamp(1.3rem, 3vw, 1.6rem); font-weight: 800; color: #0f172a; margin: 0; flex: 1 1 220px; }
 
-    /* Price Display */
-    .price-display { margin: 2rem 0; }
-    .price-main { font-size: 3.5rem; font-weight: 800; color: #1e293b; letter-spacing: -1.5px; }
-    .price-period { font-size: 1.2rem; font-weight: 600; color: #64748b; margin-left: 8px; }
-    .price-savings { background: #ecfdf5; color: #059669; padding: 6px 14px; border-radius: 20px; font-weight: 700; font-size: 0.9rem; margin-left: 1rem; border: 1px solid #a7f3d0; }
+    .periodo-selector {
+        display: inline-flex; background: #f1f5f9; border: 1px solid #e2e8f0;
+        border-radius: 12px; padding: 4px; flex: 0 0 auto;
+    }
+    .periodo-opcion {
+        border: 0; background: transparent; border-radius: 9px;
+        padding: 0.5rem 1.1rem; font-weight: 700; color: #64748b; cursor: pointer;
+        transition: background-color .2s ease, color .2s ease;
+    }
+    .periodo-opcion[aria-pressed="true"] { background: #fff; color: #1d4ed8; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1); }
 
-    /* Tarjetas de Precios Premium */
-    .pricing-card {
-        border-radius: 24px;
-        padding: 3rem 2rem;
-        background: linear-gradient(white, white) padding-box, linear-gradient(135deg, #e2e8f0, #f1f5f9) border-box;
-        border: 2px solid transparent;
-        box-shadow: 0 10px 25px -5px rgba(0,0,0,0.03);
-        transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
-        height: 100%;
-        position: relative;
+    /* ── Precio ──────────────────────────────────────────────────────────── */
+    .precio { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; margin: 1.5rem 0 1rem; }
+    .precio-monto { font-size: clamp(2.2rem, 6vw, 3.2rem); font-weight: 800; color: #0f172a; letter-spacing: -1px; line-height: 1; }
+    .precio-periodo { font-size: 1.05rem; font-weight: 600; color: #64748b; }
+    .precio-ahorro {
+        background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;
+        padding: 0.3rem 0.8rem; border-radius: 999px; font-weight: 700; font-size: 0.85rem;
     }
-    
-    .pricing-card:hover {
-        transform: translateY(-8px);
-        box-shadow: 0 30px 60px -12px rgba(59, 130, 246, 0.12);
-        background: linear-gradient(white, white) padding-box, linear-gradient(135deg, #93c5fd, #3b82f6) border-box;
-    }
-    
-    .pricing-card.popular {
-        background: linear-gradient(white, white) padding-box, linear-gradient(135deg, #3b82f6, #8b5cf6) border-box;
-        box-shadow: 0 20px 40px -10px rgba(59, 130, 246, 0.2);
-        z-index: 2;
-    }
-    
-    @media (min-width: 992px) {
-        .pricing-card.popular {
-            transform: scale(1.05);
-        }
-        .pricing-card.popular:hover {
-            transform: scale(1.05) translateY(-8px);
-        }
-    }
-    
-    .popular-badge {
-        position: absolute; top: 0; left: 50%; transform: translateX(-50%);
-        background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white;
-        padding: 6px 24px; border-radius: 0 0 12px 12px; font-weight: 800; font-size: 0.75rem; letter-spacing: 1px; text-transform: uppercase;
-        box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3);
-    }
-    
-    .price-text {
-        font-size: 3rem;
-        font-weight: 900;
-        background: linear-gradient(135deg, #1e293b, #334155);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        letter-spacing: -1px;
-    }
-    
-    .feature-list { list-style: none; padding: 0; margin-top: 2.5rem; margin-bottom: 2.5rem; }
-    .feature-list li { margin-bottom: 1.2rem; color: #475569; font-weight: 600; display: flex; align-items: center; font-size: 0.95rem; }
-    .feature-list li i { 
-        color: #10b981; 
-        background: #d1fae5; 
-        border-radius: 50%; 
-        padding: 4px; 
-        font-size: 0.8rem; 
-        margin-right: 12px; 
-        box-shadow: 0 2px 4px rgba(16, 185, 129, 0.2);
-    }
-    
-    /* Botones de Pago Modernos */
-    .payment-btn { 
-        border-radius: 16px; 
-        padding: 16px; 
-        font-weight: 700; 
-        transition: all 0.3s ease; 
-        display: flex; 
-        align-items: center; 
-        justify-content: center; 
-        gap: 10px; 
-        font-size: 1rem; 
-    }
-    .btn-stripe { background: #635bff; color: white; border: none; }
-    .btn-stripe:hover { background: #544ada; color: white; transform: translateY(-3px); box-shadow: 0 10px 20px rgba(99, 91, 255, 0.3); }
-    
-    .btn-paypal { background: #ffc439; color: #003087; border: none; }
-    .btn-paypal:hover { background: #f4b829; color: #003087; transform: translateY(-3px); box-shadow: 0 10px 20px rgba(255, 196, 57, 0.3); }
-    
-    .btn-payphone { background: #ff7b00; color: white; border: none; }
-    .btn-payphone:hover { background: #e66d00; color: white; transform: translateY(-3px); box-shadow: 0 10px 20px rgba(255, 123, 0, 0.3); }
-    
-    .btn-transfer { background: #1e293b; color: white; border: none; }
-    .btn-transfer:hover { background: #0f172a; color: white; transform: translateY(-3px); box-shadow: 0 10px 20px rgba(15, 23, 42, 0.3); }
-    
-    .btn-mercadopago { background: #009ee3; color: white; border: none; }
-    .btn-mercadopago:hover { background: #008cc9; color: white; transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0, 158, 227, 0.3); }
-    
-    .btn-coinbase { background: #0052ff; color: white; border: none; }
-    .btn-coinbase:hover { background: #0045d8; color: white; transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0, 82, 255, 0.3); }
-    
-    .btn-razorpay { background: #02042b; color: #3395ff; border: 1px solid #3395ff; }
-    .btn-razorpay:hover { background: #02042b; color: white; border-color: white; transform: translateY(-3px); box-shadow: 0 10px 20px rgba(51, 149, 255, 0.3); }
-    
-    /* Summary Card */
-    .summary-card {
-        background: white;
-        border: 1px solid #e2e8f0;
-        border-radius: 20px;
-        padding: 2rem;
-        box-shadow: 0 10px 30px -10px rgba(0,0,0,0.08);
-    }
-    @media (max-width: 991px) {
-        .summary-card { border-radius: 20px 20px 0 0; }
-    }
-    .summary-item { display: flex; justify-content: space-between; padding: 0.8rem 0; font-weight: 600; }
-    .summary-item .label { color: #64748b; }
-    .summary-item .value { color: #1e293b; }
-    .summary-total { display: flex; justify-content: space-between; align-items: center; padding-top: 1.5rem; margin-top: 1rem; border-top: 2px dashed #e2e8f0; }
-    .summary-total .label { font-size: 1.1rem; font-weight: 800; color: #1e293b; }
-    .summary-total .value { font-size: 2rem; font-weight: 900; color: #3b82f6; }
-    .btn-continue {
-        width: 100%;
-        padding: 1rem;
-        font-size: 1.1rem;
-        font-weight: 700;
-        border-radius: 14px;
-        margin-top: 2rem;
-    }
+    .plan-descripcion { color: #475569; line-height: 1.6; margin-bottom: 1.5rem; }
 
-    .bank-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1rem; margin-bottom: 0.8rem; font-size: 0.9rem; text-align: left; }
-    
-    /* Icono de advertencia principal */
-    .alert-icon-wrapper {
-        width: 90px; height: 90px;
-        background: linear-gradient(135deg, #fee2e2, #fecaca);
-        color: #ef4444;
-        border-radius: 28px;
+    .lista-incluye { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
+    .lista-incluye li { display: flex; align-items: flex-start; gap: 0.7rem; color: #334155; font-weight: 600; line-height: 1.4; }
+    .lista-incluye li i {
+        flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%;
         display: inline-flex; align-items: center; justify-content: center;
-        box-shadow: 0 10px 25px rgba(239, 68, 68, 0.2);
-        transform: rotate(-5deg);
-        margin-bottom: 1.5rem;
+        background: #d1fae5; color: #059669; font-size: 0.85rem;
+    }
+
+    /* ── Resumen ─────────────────────────────────────────────────────────── */
+    @media (min-width: 992px) { .resumen { position: sticky; top: 1.5rem; } }
+    .resumen-fila { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 0.55rem 0; font-weight: 600; }
+    .resumen-fila .etiqueta { color: #64748b; }
+    .resumen-fila .valor { color: #0f172a; white-space: nowrap; }
+    .resumen-total {
+        display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+        padding-top: 1rem; margin-top: 0.75rem; border-top: 2px dashed #e2e8f0;
+    }
+    .resumen-total .etiqueta { font-weight: 800; color: #0f172a; }
+    .resumen-total .valor { font-size: clamp(1.5rem, 4vw, 1.9rem); font-weight: 800; color: #1d4ed8; white-space: nowrap; }
+    .btn-continuar { width: 100%; padding: 0.9rem 1rem; font-weight: 700; border-radius: 14px; margin-top: 1.5rem; }
+    .nota-segura { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.82rem; color: #64748b; margin-top: 1rem; line-height: 1.45; }
+
+    /* ── Modal de pago ───────────────────────────────────────────────────── */
+    .modal-pago .modal-content { border-radius: 22px; border: none; box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.3); }
+    .pedido-caja {
+        display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+        background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 0.9rem 1rem; margin-bottom: 1.25rem;
+    }
+    .pedido-caja .nombre { font-weight: 700; color: #475569; }
+    .pedido-caja .monto { font-weight: 800; font-size: 1.3rem; color: #1d4ed8; white-space: nowrap; }
+
+    .payment-btn {
+        width: 100%; min-height: 52px; border-radius: 14px; padding: 0.75rem 1rem;
+        font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 0.6rem;
+        text-align: center; line-height: 1.25; border: none;
+        transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease;
+    }
+    .payment-btn i { flex: 0 0 auto; }
+    .payment-btn:hover { transform: translateY(-2px); }
+    .btn-stripe { background: #635bff; color: #fff; }
+    .btn-stripe:hover { background: #544ada; color: #fff; box-shadow: 0 10px 20px rgba(99, 91, 255, 0.3); }
+    .btn-paypal { background: #ffc439; color: #003087; }
+    .btn-paypal:hover { background: #f4b829; color: #003087; box-shadow: 0 10px 20px rgba(255, 196, 57, 0.3); }
+    .btn-payphone { background: #ff7b00; color: #fff; }
+    .btn-payphone:hover { background: #e66d00; color: #fff; box-shadow: 0 10px 20px rgba(255, 123, 0, 0.3); }
+    .btn-transfer { background: #1e293b; color: #fff; }
+    .btn-transfer:hover { background: #0f172a; color: #fff; box-shadow: 0 10px 20px rgba(15, 23, 42, 0.3); }
+    .btn-mercadopago { background: #009ee3; color: #fff; }
+    .btn-mercadopago:hover { background: #008cc9; color: #fff; box-shadow: 0 10px 20px rgba(0, 158, 227, 0.3); }
+    .btn-coinbase { background: #0052ff; color: #fff; }
+    .btn-coinbase:hover { background: #0045d8; color: #fff; box-shadow: 0 10px 20px rgba(0, 82, 255, 0.3); }
+    .btn-razorpay { background: #02042b; color: #3395ff; border: 1px solid #3395ff; }
+    .btn-razorpay:hover { background: #02042b; color: #fff; box-shadow: 0 10px 20px rgba(51, 149, 255, 0.3); }
+    .payphone-logo { background: #fff; color: #0f172a; border-radius: 4px; padding: 0 0.3rem; font-weight: 800; font-size: 0.8rem; }
+
+    .banco-caja {
+        background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;
+        padding: 0.85rem 1rem; margin-bottom: 0.7rem; font-size: 0.9rem; color: #334155;
+        white-space: pre-line; overflow-wrap: anywhere;
+    }
+    .banco-caja strong { display: block; margin-bottom: 0.2rem; white-space: normal; }
+
+    /* ── Tarjetas de bloqueo (admin / empleado) ──────────────────────────── */
+    .bloqueo-tarjeta { max-width: 560px; border-radius: 26px; overflow: hidden; box-shadow: 0 20px 40px -10px rgba(15, 23, 42, 0.08); }
+    .bloqueo-cabecera { padding: clamp(1.75rem, 5vw, 2.75rem) clamp(1.25rem, 5vw, 2.5rem) 1.5rem; }
+    .bloqueo-cuerpo { padding: clamp(1.5rem, 5vw, 2.5rem); }
+    .bloqueo-icono {
+        width: 76px; height: 76px; border-radius: 50%; background: #fff;
+        display: inline-flex; align-items: center; justify-content: center; font-size: 2.2rem;
+        box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08); margin-bottom: 1.1rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .suspension-wrapper * { transition: none !important; }
+        .payment-btn:hover { transform: none; }
     }
 </style>
 {% endblock %}
@@ -245,198 +183,222 @@
 {% block content %}
 <div class="suspension-wrapper">
 {% if request.user.profile.rol == 'owner' and motivo == 'pago' %}
-<!-- 1. VISTA DE DUEÑO: CHECKOUT DE RENOVACIÓN DE PLANES -->
+<!-- 1. DUEÑO: RENOVAR LA SUSCRIPCIÓN -->
 <div class="container checkout-container">
-    <div class="text-center mb-5">
-        <div class="alert-icon-wrapper">
-            <i class="bi bi-lock-fill" style="font-size: 2.8rem; transform: rotate(5deg);"></i>
+    <header class="estado-cabecera">
+        <div class="estado-icono" aria-hidden="true"><i class="bi bi-lock-fill"></i></div>
+        {% if suscripcion %}
+        <h1 class="estado-titulo">Tu suscripción venció</h1>
+        {% else %}
+        <h1 class="estado-titulo">Tu tienda no tiene un plan activo</h1>
+        {% endif %}
+        <p class="estado-texto">
+            El acceso a <strong class="texto-largo">{{ request.user.profile.empresa.nombre }}</strong> está pausado.
+            Elige un plan para reactivar tu tienda y tus herramientas de venta.
+        </p>
+        {% if suscripcion %}
+        <div class="estado-detalle">
+            <span><i class="bi bi-calendar-x" aria-hidden="true"></i>Venció el {{ suscripcion.fecha_vencimiento|date:"d/m/Y" }}</span>
+            {% if suscripcion.plan %}
+            <span class="texto-largo"><i class="bi bi-box-seam" aria-hidden="true"></i>Plan anterior: {{ suscripcion.plan.nombre }}</span>
+            {% endif %}
         </div>
-        <h1 class="fw-black text-slate-900 mb-3" style="font-size: 2.5rem; letter-spacing: -1px; font-weight: 800; color: #0f172a;">Tu Suscripción ha Expirado</h1>
-        <p class="text-muted mx-auto fs-5" style="max-width: 650px; color: #475569;">El acceso a <strong>{{ request.user.profile.empresa.nombre }}</strong> está pausado. Renueva tu plan para reactivar tu tienda y tus herramientas de venta.</p>
-    </div>
+        {% endif %}
+        <p class="estado-seguridad"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>Tus productos, ventas y clientes siguen guardados. El acceso vuelve cuando se confirma el pago.</p>
+    </header>
 
+    {% if planes_data %}
     <div class="checkout-grid">
-        <!-- Columna Izquierda: Detalles del Plan -->
-        <div class="plan-details-section">
-            <div class="plan-tabs" id="planTabs">
-                <!-- JS will populate this -->
-            </div>
-            <div class="plan-content-card">
-                <div class="d-flex justify-content-between align-items-center">
-                    <h3 class="fw-bolder text-dark mb-0" id="planName">Plan</h3>
-                    <div class="period-toggle" id="periodToggle" data-period="mensual">
-                        <div class="period-slider"></div>
-                        <div class="period-option active" data-period="mensual">Mensual</div>
-                        <div class="period-option" data-period="anual">Anual</div>
+        <!-- Columna izquierda: elegir plan -->
+        <section aria-labelledby="tituloPlanes">
+            <h2 class="tarjeta-titulo" id="tituloPlanes">1. Elige tu plan</h2>
+            <div class="plan-opciones" id="planTabs" role="group" aria-label="Planes disponibles"></div>
+
+            <div class="tarjeta">
+                <div class="plan-cabecera">
+                    <h3 class="plan-nombre texto-largo" id="planName">Plan</h3>
+                    <div class="periodo-selector" id="periodToggle" role="group" aria-label="Período de pago">
+                        <button type="button" class="periodo-opcion" data-period="mensual" aria-pressed="true">Mensual</button>
+                        <button type="button" class="periodo-opcion" data-period="anual" aria-pressed="false">Anual</button>
                     </div>
                 </div>
 
-                <div class="price-display">
-                    <span class="price-main" id="planPrice">$0</span>
-                    <span class="price-period" id="planPeriod">/mes</span>
-                    <span class="price-savings d-none" id="planSavings">Ahorras $0</span>
+                <div class="precio">
+                    <span class="precio-monto" id="planPrice">$0.00</span>
+                    <span class="precio-periodo" id="planPeriod">/mes</span>
+                    <span class="precio-ahorro d-none" id="planSavings"></span>
                 </div>
 
-                <p class="text-muted mb-4" id="planDescription">Descripción del plan.</p>
+                <p class="plan-descripcion texto-largo" id="planDescription"></p>
 
-                <h5 class="fw-bold text-dark mb-3">¿Qué incluye este plan?</h5>
-                <ul class="feature-list" id="planFeatures">
-                    <!-- JS will populate this -->
-                </ul>
+                <h4 class="tarjeta-titulo mb-3">Qué incluye</h4>
+                <ul class="lista-incluye" id="planFeatures"></ul>
             </div>
-        </div>
+        </section>
 
-        <!-- Columna Derecha: Resumen de Compra -->
-        <div class="summary-section">
-            <div class="summary-card">
-                <h4 class="fw-bold text-dark mb-4">Resumen del Pedido</h4>
-                <div class="summary-item">
-                    <span class="label" id="summaryPlanName">Plan</span>
-                    <span class="value" id="summaryPlanPrice">$0.00</span>
+        <!-- Columna derecha: resumen -->
+        <aside class="resumen" aria-labelledby="tituloResumen">
+            <h2 class="tarjeta-titulo" id="tituloResumen">2. Resumen</h2>
+            <div class="tarjeta">
+                <div class="resumen-fila">
+                    <span class="etiqueta texto-largo" id="summaryPlanName">Plan</span>
+                    <span class="valor" id="summaryPlanPrice">$0.00</span>
                 </div>
-                <div class="summary-item d-none" id="summaryDiscountRow">
-                    <span class="label text-success">Ahorro Anual</span>
-                    <span class="value text-success" id="summaryDiscountAmount">-$0.00</span>
+                <div class="resumen-fila d-none" id="summaryDiscountRow">
+                    <span class="etiqueta text-success">Descuento por pago anual</span>
+                    <span class="valor text-success" id="summaryDiscountAmount">-$0.00</span>
                 </div>
-                <div class="summary-total">
-                    <span class="label">Total</span>
-                    <span class="value" id="summaryTotal">$0.00</span>
+                <div class="resumen-total">
+                    <span class="etiqueta">Total a pagar</span>
+                    <span class="valor" id="summaryTotal">$0.00</span>
                 </div>
-                <button id="btnContinue" class="btn btn-primary btn-lg btn-continue shadow-sm">
-                    Continuar al Pago
+                <button type="button" id="btnContinue" class="btn btn-primary btn-lg btn-continuar shadow-sm">
+                    Continuar al pago <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
                 </button>
+                <p class="nota-segura mb-0">
+                    <i class="bi bi-lock" aria-hidden="true"></i>
+                    <span>El pago se hace en la pasarela que elijas. DanStore no guarda los datos de tu tarjeta.</span>
+                </p>
             </div>
-        </div>
+        </aside>
     </div>
+    {{ planes_data|json_script:"planes-data" }}
+    {% else %}
+    <div class="tarjeta text-center mx-auto" style="max-width: 560px;">
+        <i class="bi bi-hourglass-split text-warning" style="font-size: 2rem;" aria-hidden="true"></i>
+        <h2 class="tarjeta-titulo mt-3 mb-2">Todavía no hay planes disponibles</h2>
+        <p class="text-muted mb-4">Escríbenos y te ayudamos a reactivar tu tienda.</p>
+        <button type="button" class="btn btn-warning rounded-pill fw-bold px-4" data-bs-toggle="modal" data-bs-target="#supportModal">
+            <i class="bi bi-headset me-1" aria-hidden="true"></i>Contactar a soporte
+        </button>
+    </div>
+    {% endif %}
 </div>
 
-<!-- Modal Multipasarela -->
-<div class="modal fade" id="paymentModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-        <div class="modal-content" style="border-radius: 28px; border: none; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.3);">
-            <div class="modal-header border-0 pb-0 pt-4 px-4 d-flex justify-content-between align-items-center">
-                <h4 class="fw-bold text-dark mb-0" style="font-size: 1.3rem;">Renovar Suscripción</h4>
-                <button type="button" class="btn-close bg-light rounded-circle p-2" data-bs-dismiss="modal" aria-label="Close"></button>
+<!-- Modal: métodos de pago -->
+<div class="modal fade modal-pago" id="paymentModal" tabindex="-1" aria-labelledby="tituloModalPago" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header border-0 pb-0 pt-4 px-4">
+                <h2 class="modal-title fw-bold text-dark fs-5" id="tituloModalPago">Renovar suscripción</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body p-4 pt-3">
-                <div class="rounded-4 p-3 mb-4 d-flex justify-content-between align-items-center" style="background: #f8fafc; border: 1px solid #e2e8f0;">
-                    <span class="fw-bold text-muted" id="selectedPlan">Plan</span>
-                    <span class="fw-bolder fs-4 text-primary" id="selectedPrice">$0.00</span>
+                <div class="pedido-caja">
+                    <span class="nombre texto-largo" id="selectedPlan">Plan</span>
+                    <span class="monto" id="selectedPrice">$0.00</span>
                 </div>
-                <p class="text-muted fw-semibold mb-3 text-center small text-uppercase" style="letter-spacing: 0.5px;">Métodos de Pago Seguros</p>
-                
-                <div class="d-grid gap-3" id="paymentButtonsDiv">
-                    {% if config_pagos.stripe_active %}
-                    <button class="payment-btn btn-stripe" onclick="procesarPago('stripe')">
-                        <i class="bi bi-credit-card-fill fs-5"></i><span>Tarjeta de Crédito / Débito</span>
-                    </button>
-                    {% endif %}
-                    
-                    {% if config_pagos.paypal_active %}
-                    <button class="payment-btn btn-paypal" onclick="procesarPago('paypal')">
-                        <i class="bi bi-paypal fs-5"></i><span>Pagar con PayPal</span>
-                    </button>
-                    {% endif %}
-                    
-                    {% if config_pagos.payphone_active %}
-                    <button class="payment-btn btn-payphone" onclick="procesarPago('payphone')">
-                        <span class="bg-white text-dark px-1 rounded text-center fw-bolder" style="font-size: 0.8rem; line-height:1;">P</span><span>Pagar con PayPhone</span>
-                    </button>
-                    {% endif %}
-                    
-                    {% if config_pagos.transferencia_active %}
-                    <button class="payment-btn btn-transfer" onclick="mostrarTransferencia()">
-                        <i class="bi bi-bank fs-5"></i><span>Transferencia Bancaria (Ecuador)</span>
-                    </button>
-                    {% endif %}
-                    
-                    {% if config_pagos.mercadopago_active %}
-                    <button class="payment-btn btn-mercadopago" onclick="procesarPago('mercadopago')">
-                        <i class="bi bi-credit-card-2-front fs-5"></i><span>Pagar con MercadoPago</span>
-                    </button>
-                    {% endif %}
-                    
-                    {% if config_pagos.coinbase_active %}
-                    <button class="payment-btn btn-coinbase" onclick="procesarPago('coinbase')">
-                        <i class="bi bi-currency-bitcoin fs-5"></i><span>Pagar con Criptomonedas</span>
-                    </button>
-                    {% endif %}
-                    
-                    {% if config_pagos.razorpay_active %}
-                    <button class="payment-btn btn-razorpay" onclick="procesarPago('razorpay')">
-                        <i class="bi bi-lightning-charge-fill fs-5"></i><span>Pagar con Razorpay</span>
-                    </button>
-                    {% endif %}
-                    
-                    {% if not config_pagos.stripe_active and not config_pagos.paypal_active and not config_pagos.payphone_active and not config_pagos.transferencia_active and not config_pagos.mercadopago_active and not config_pagos.coinbase_active and not config_pagos.razorpay_active %}
-                    <div class="alert alert-warning text-center small">El administrador aún no ha configurado ningún método de pago. Contacta a soporte.</div>
-                    {% endif %}
+
+                <div id="paymentButtonsDiv">
+                    <p class="text-muted fw-semibold mb-3 text-center small text-uppercase" style="letter-spacing: 0.5px;">Elige cómo pagar</p>
+                    <div class="d-grid gap-2">
+                        {% if config_pagos.stripe_active %}
+                        <button type="button" class="payment-btn btn-stripe" onclick="procesarPago('stripe')">
+                            <i class="bi bi-credit-card-fill fs-5" aria-hidden="true"></i><span>Tarjeta de crédito o débito</span>
+                        </button>
+                        {% endif %}
+                        {% if config_pagos.paypal_active %}
+                        <button type="button" class="payment-btn btn-paypal" onclick="procesarPago('paypal')">
+                            <i class="bi bi-paypal fs-5" aria-hidden="true"></i><span>PayPal</span>
+                        </button>
+                        {% endif %}
+                        {% if config_pagos.payphone_active %}
+                        <button type="button" class="payment-btn btn-payphone" onclick="procesarPago('payphone')">
+                            <span class="payphone-logo" aria-hidden="true">P</span><span>PayPhone</span>
+                        </button>
+                        {% endif %}
+                        {% if config_pagos.transferencia_active %}
+                        <button type="button" class="payment-btn btn-transfer" onclick="mostrarTransferencia()">
+                            <i class="bi bi-bank fs-5" aria-hidden="true"></i><span>Transferencia bancaria (Ecuador)</span>
+                        </button>
+                        {% endif %}
+                        {% if config_pagos.mercadopago_active %}
+                        <button type="button" class="payment-btn btn-mercadopago" onclick="procesarPago('mercadopago')">
+                            <i class="bi bi-credit-card-2-front fs-5" aria-hidden="true"></i><span>Mercado Pago</span>
+                        </button>
+                        {% endif %}
+                        {% if config_pagos.coinbase_active %}
+                        <button type="button" class="payment-btn btn-coinbase" onclick="procesarPago('coinbase')">
+                            <i class="bi bi-currency-bitcoin fs-5" aria-hidden="true"></i><span>Criptomonedas</span>
+                        </button>
+                        {% endif %}
+                        {% if config_pagos.razorpay_active %}
+                        <button type="button" class="payment-btn btn-razorpay" onclick="procesarPago('razorpay')">
+                            <i class="bi bi-lightning-charge-fill fs-5" aria-hidden="true"></i><span>Razorpay</span>
+                        </button>
+                        {% endif %}
+                        {% if not config_pagos.stripe_active and not config_pagos.paypal_active and not config_pagos.payphone_active and not config_pagos.transferencia_active and not config_pagos.mercadopago_active and not config_pagos.coinbase_active and not config_pagos.razorpay_active %}
+                        <div class="alert alert-warning text-center small mb-0">Todavía no hay métodos de pago configurados. Contacta a soporte.</div>
+                        {% endif %}
+                    </div>
                 </div>
-                
-                <!-- Contenedor oculto para Transferencias -->
+
+                <!-- Transferencia bancaria -->
                 <div id="transferenciaDiv" class="d-none">
-                    <button class="btn btn-sm btn-light border mb-3 w-100" onclick="ocultarTransferencia()"><i class="bi bi-arrow-left me-1"></i> Volver a métodos de pago</button>
-                    
-                    {% if config_pagos.banco_pichincha %}<div class="bank-box"><strong class="text-primary d-block mb-1">Banco Pichincha</strong>{{ config_pagos.banco_pichincha }}</div>{% endif %}
-                    {% if config_pagos.banco_pichincha_2 %}<div class="bank-box"><strong class="text-primary d-block mb-1">Banco Pichincha (Cuenta Corriente)</strong>{{ config_pagos.banco_pichincha_2 }}</div>{% endif %}
-                    {% if config_pagos.banco_guayaquil %}<div class="bank-box"><strong class="text-danger d-block mb-1">Banco Guayaquil</strong>{{ config_pagos.banco_guayaquil }}</div>{% endif %}
-                    {% if config_pagos.banco_jep %}<div class="bank-box"><strong class="text-success d-block mb-1">Cooperativa JEP</strong>{{ config_pagos.banco_jep }}</div>{% endif %}
-                    
-                    <form action="{% url 'reportar_transferencia' %}" method="POST" enctype="multipart/form-data" class="mt-4 border-top pt-3">
+                    <button type="button" class="btn btn-sm btn-light border mb-3 w-100" onclick="ocultarTransferencia()">
+                        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a los métodos de pago
+                    </button>
+
+                    {% if config_pagos.banco_pichincha %}<div class="banco-caja"><strong class="text-primary">Banco Pichincha</strong>{{ config_pagos.banco_pichincha }}</div>{% endif %}
+                    {% if config_pagos.banco_pichincha_2 %}<div class="banco-caja"><strong class="text-primary">Banco Pichincha (cuenta corriente)</strong>{{ config_pagos.banco_pichincha_2 }}</div>{% endif %}
+                    {% if config_pagos.banco_guayaquil %}<div class="banco-caja"><strong class="text-danger">Banco Guayaquil</strong>{{ config_pagos.banco_guayaquil }}</div>{% endif %}
+                    {% if config_pagos.banco_jep %}<div class="banco-caja"><strong class="text-success">Cooperativa JEP</strong>{{ config_pagos.banco_jep }}</div>{% endif %}
+
+                    <form action="{% url 'reportar_transferencia' %}" method="POST" enctype="multipart/form-data" class="mt-3 border-top pt-3">
                         {% csrf_token %}
                         <input type="hidden" name="plan_id" id="transferPlanId">
                         <input type="hidden" name="tipo_plan" id="transferTipoPlan">
-                        
+
                         <div class="mb-3">
-                            <label class="form-label fw-bold small text-muted text-uppercase mb-1">Nombre del Titular de la Cuenta</label>
-                            <input type="text" name="titular_cuenta" class="form-control bg-light border-0" required placeholder="Ej: Juan Pérez">
+                            <label class="form-label fw-bold small text-muted mb-1" for="titularCuenta">Nombre del titular de la cuenta</label>
+                            <input type="text" id="titularCuenta" name="titular_cuenta" class="form-control" required maxlength="150" placeholder="Ej.: Juan Pérez" autocomplete="name">
                         </div>
-                        
                         <div class="mb-3">
-                            <label class="form-label fw-bold small text-muted text-uppercase mb-1">Cédula o RUC del Titular</label>
-                            <input type="text" name="cedula_cuenta" class="form-control bg-light border-0" required placeholder="Ej: 0999999999">
+                            <label class="form-label fw-bold small text-muted mb-1" for="cedulaCuenta">Cédula o RUC del titular</label>
+                            <input type="text" id="cedulaCuenta" name="cedula_cuenta" class="form-control" required maxlength="13" inputmode="numeric" placeholder="Ej.: 0999999999">
                         </div>
-                        
-                        <label class="form-label fw-bold small text-muted text-uppercase mb-2">Subir Comprobante (PDF o Imagen)</label>
-                        <input type="file" name="comprobante" class="form-control bg-light border-0 mb-3" required accept="image/*,.pdf">
-                        <button type="submit" class="btn btn-primary w-100 fw-bold py-2 rounded-pill shadow-sm" onclick="this.innerHTML='<span class=\'spinner-border spinner-border-sm me-2\'></span>Enviando...';">Enviar Comprobante</button>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold small text-muted mb-1" for="comprobante">Comprobante (PDF o imagen)</label>
+                            <input type="file" id="comprobante" name="comprobante" class="form-control" required accept="image/*,.pdf">
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 fw-bold py-2 rounded-pill shadow-sm" onclick="this.innerHTML='<span class=\'spinner-border spinner-border-sm me-2\'></span>Enviando...';">Enviar comprobante</button>
+                        <p class="small text-muted text-center mt-2 mb-0">Revisamos el comprobante y reactivamos tu tienda en cuanto se confirme.</p>
                     </form>
-                    
+
                     {% if config_pagos.telefono_whatsapp %}
                     <div class="text-center mt-3 pt-3 border-top">
-                        <p class="small text-muted mb-2 fw-semibold">¿Prefieres enviarlo directamente a un asesor?</p>
-                        <a href="https://wa.me/{{ config_pagos.telefono_whatsapp }}?text=Hola, acabo de realizar una transferencia para el pago de mi suscripción de la tienda *{{ request.user.profile.empresa.nombre }}*. Adjunto mi comprobante por este medio." target="_blank" class="btn btn-success w-100 fw-bold py-2 rounded-pill shadow-sm"><i class="bi bi-whatsapp me-2"></i> Reportar por WhatsApp</a>
+                        <p class="small text-muted mb-2 fw-semibold">¿Prefieres enviarlo a un asesor?</p>
+                        {% with texto="Hola, acabo de realizar una transferencia para el pago de mi suscripción de la tienda "|add:request.user.profile.empresa.nombre|add:". Adjunto mi comprobante por este medio." %}
+                        <a href="https://wa.me/{{ config_pagos.telefono_whatsapp|urlencode }}?text={{ texto|urlencode }}" target="_blank" rel="noopener" class="btn btn-success w-100 fw-bold py-2 rounded-pill shadow-sm">
+                            <i class="bi bi-whatsapp me-2" aria-hidden="true"></i>Reportar por WhatsApp
+                        </a>
+                        {% endwith %}
                     </div>
                     {% endif %}
-                    
                 </div>
-                
             </div>
         </div>
     </div>
 </div>
 
 {% elif request.user.profile.rol == 'owner' and motivo == 'admin' %}
-<!-- 2. VISTA DE DUEÑO: BLOQUEO ADMINISTRATIVO (SIN PLANES) -->
+<!-- 2. DUEÑO: BLOQUEO ADMINISTRATIVO -->
 <div class="container">
-    <div class="card border-0 text-center mx-auto" style="max-width: 550px; border-radius: 32px; box-shadow: 0 20px 40px -10px rgba(0,0,0,0.08); overflow: hidden;">
-        <div class="p-5 pb-4" style="background: linear-gradient(135deg, #fffbeb, #fef3c7);">
-            <div class="d-inline-flex align-items-center justify-content-center bg-white rounded-circle mb-4 shadow-sm" style="width: 80px; height: 80px;">
-                <i class="bi bi-shield-lock-fill text-warning" style="font-size: 2.5rem;"></i>
-            </div>
-            <h2 class="fw-bolder mb-0" style="color: #92400e; letter-spacing: -0.5px;">Cuenta Suspendida</h2>
+    <div class="card border-0 text-center mx-auto bloqueo-tarjeta">
+        <div class="bloqueo-cabecera" style="background: linear-gradient(135deg, #fffbeb, #fef3c7);">
+            <div class="bloqueo-icono text-warning" aria-hidden="true"><i class="bi bi-shield-lock-fill"></i></div>
+            <h1 class="fw-bolder mb-0 fs-3" style="color: #92400e;">Cuenta suspendida</h1>
         </div>
-        <div class="card-body px-5 py-5 bg-white">
-            <h5 class="text-dark fw-bold mb-3">La tienda "{{ request.user.profile.empresa.nombre }}" está en revisión</h5>
-            <p class="text-muted mb-4" style="line-height: 1.6;">Tu cuenta ha sido pausada temporalmente por el equipo de administración. Para recuperar tu acceso y conocer los detalles, ponte en contacto con nuestro equipo de soporte técnico.</p>
-            
-            <div class="mt-4">
-                <button type="button" class="btn btn-warning btn-lg rounded-pill fw-bold w-100 text-dark d-flex align-items-center justify-content-center gap-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#supportModal">
-                    <i class="bi bi-headset"></i><span>Contactar Soporte Técnico</span>
+        <div class="card-body bloqueo-cuerpo bg-white">
+            <h2 class="text-dark fw-bold fs-5 mb-3 texto-largo">La tienda «{{ request.user.profile.empresa.nombre }}» está en revisión</h2>
+            <p class="text-muted mb-4" style="line-height: 1.6;">El equipo de administración pausó tu cuenta temporalmente. Escríbenos para conocer el motivo y recuperar el acceso.</p>
+            <div class="d-grid gap-3">
+                <button type="button" class="btn btn-warning btn-lg rounded-pill fw-bold text-dark d-flex align-items-center justify-content-center gap-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#supportModal">
+                    <i class="bi bi-headset" aria-hidden="true"></i><span>Contactar a soporte</span>
                 </button>
                 {% if config_pagos.telefono_whatsapp %}
-                <a href="https://wa.me/{{ config_pagos.telefono_whatsapp }}" target="_blank" class="btn btn-success btn-lg rounded-pill fw-bold w-100 mt-3 d-flex align-items-center justify-content-center gap-2 shadow-sm">
-                    <i class="bi bi-whatsapp"></i><span>Escribirnos a WhatsApp</span>
+                <a href="https://wa.me/{{ config_pagos.telefono_whatsapp|urlencode }}" target="_blank" rel="noopener" class="btn btn-success btn-lg rounded-pill fw-bold d-flex align-items-center justify-content-center gap-2 shadow-sm">
+                    <i class="bi bi-whatsapp" aria-hidden="true"></i><span>Escribirnos por WhatsApp</span>
                 </a>
                 {% endif %}
             </div>
@@ -445,97 +407,92 @@
 </div>
 
 {% else %}
-<!-- 3. VISTA DE EMPLEADO O GENERAL (SOLO BLOQUEO GENÉRICO) -->
+<!-- 3. EMPLEADO U OTRO USUARIO -->
 <div class="container">
-    <div class="card border-0 text-center mx-auto" style="max-width: 500px; border-radius: 32px; box-shadow: 0 20px 40px -10px rgba(0,0,0,0.08); overflow: hidden;">
-        <div class="p-5 pb-4" style="background: linear-gradient(135deg, #f1f5f9, #e2e8f0);">
-            <div class="d-inline-flex align-items-center justify-content-center bg-white rounded-circle mb-4 shadow-sm" style="width: 80px; height: 80px;">
-                <i class="bi bi-lock-fill text-slate-700" style="font-size: 2.5rem; color: #334155;"></i>
-            </div>
-            <h2 class="fw-bolder mb-0 text-slate-800" style="letter-spacing: -0.5px; color: #1e293b;">Acceso Restringido</h2>
+    <div class="card border-0 text-center mx-auto bloqueo-tarjeta" style="max-width: 520px;">
+        <div class="bloqueo-cabecera" style="background: linear-gradient(135deg, #f1f5f9, #e2e8f0);">
+            <div class="bloqueo-icono" style="color: #334155;" aria-hidden="true"><i class="bi bi-lock-fill"></i></div>
+            <h1 class="fw-bolder mb-0 fs-3" style="color: #1e293b;">Acceso restringido</h1>
         </div>
-        <div class="card-body px-5 py-5 bg-white">
-            <h5 class="text-dark fw-bold mb-3">La tienda "{{ request.user.profile.empresa.nombre }}" está en mantenimiento</h5>
-            <p class="text-muted mb-0" style="line-height: 1.6;">Por favor, comunícate con el administrador o dueño de la empresa para que resuelva el estado de la suscripción y recupere el acceso operativo.</p>
+        <div class="card-body bloqueo-cuerpo bg-white">
+            <h2 class="text-dark fw-bold fs-5 mb-3 texto-largo">La tienda «{{ request.user.profile.empresa.nombre }}» no está disponible por ahora</h2>
+            <p class="text-muted mb-0" style="line-height: 1.6;">Pide al dueño de la empresa que revise el estado de la suscripción para recuperar el acceso.</p>
         </div>
     </div>
 </div>
 {% endif %}
 
-<!-- Modal Interno de Soporte Técnico -->
-<div class="modal fade" id="supportModal" tabindex="-1" aria-hidden="true" style="backdrop-filter: blur(5px);">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content" style="border-radius: 28px; border: none; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.3);">
-            <div class="modal-header border-0 pb-0 pt-4 px-4 d-flex justify-content-between align-items-center">
-                <h4 class="fw-bold text-dark mb-0"><i class="bi bi-headset text-warning me-2"></i> Crear Ticket</h4>
-                <button type="button" class="btn-close bg-light rounded-circle p-2" data-bs-dismiss="modal" aria-label="Close"></button>
+<!-- Modal: ticket de soporte -->
+<div class="modal fade" id="supportModal" tabindex="-1" aria-labelledby="tituloSoporte" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content" style="border-radius: 22px; border: none; box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.3);">
+            <div class="modal-header border-0 pb-0 pt-4 px-4">
+                <h2 class="modal-title fw-bold text-dark fs-5" id="tituloSoporte"><i class="bi bi-headset text-warning me-2" aria-hidden="true"></i>Crear ticket</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body p-4 pt-3">
-                <p class="text-muted mb-4" style="font-size: 0.95rem;">Describe tu problema. Nuestro equipo de soporte lo revisará y se pondrá en contacto contigo a la brevedad.</p>
-                
+                <p class="text-muted mb-4" style="font-size: 0.95rem;">Cuéntanos qué pasó. Nuestro equipo de soporte lo revisará y te responderá lo antes posible.</p>
                 <form method="POST" action="{% url 'crear_ticket' %}" enctype="multipart/form-data">
                     {% csrf_token %}
                     <div class="mb-3">
-                        <label class="form-label fw-bold text-muted small text-uppercase" style="letter-spacing: 0.5px;">Asunto</label>
-                        <input type="text" name="asunto" class="form-control form-control-lg bg-light border-0" placeholder="Ej: Revisión de mi cuenta" required style="border-radius: 14px; font-size: 1rem;">
+                        <label class="form-label fw-bold text-muted small" for="ticketAsunto">Asunto</label>
+                        <input type="text" id="ticketAsunto" name="asunto" class="form-control" placeholder="Ej.: Revisión de mi cuenta" required maxlength="200">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-bold text-muted small text-uppercase" style="letter-spacing: 0.5px;">Categoría</label>
-                        <select name="categoria" class="form-select form-select-lg bg-light border-0" required style="border-radius: 14px; font-size: 1rem;">
-                            <option value="suspension" selected>Suspensión de Cuenta</option>
-                            <option value="facturacion">Problema de Facturación</option>
-                            <option value="tecnico">Problema Técnico</option>
+                        <label class="form-label fw-bold text-muted small" for="ticketCategoria">Categoría</label>
+                        <select id="ticketCategoria" name="categoria" class="form-select" required>
+                            <option value="suspension" selected>Suspensión de cuenta</option>
+                            <option value="facturacion">Problema de facturación</option>
+                            <option value="tecnico">Problema técnico</option>
                             <option value="otro">Otro</option>
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-bold text-muted small text-uppercase" style="letter-spacing: 0.5px;">Detalles del Problema</label>
-                        <textarea name="mensaje" class="form-control bg-light border-0" rows="4" placeholder="Por favor, cuéntanos qué sucedió..." required style="border-radius: 14px; resize: none;"></textarea>
+                        <label class="form-label fw-bold text-muted small" for="ticketMensaje">Detalles</label>
+                        <textarea id="ticketMensaje" name="mensaje" class="form-control" rows="4" placeholder="Cuéntanos qué sucedió..." required style="resize: vertical;"></textarea>
                     </div>
                     <div class="mb-4">
-                        <label class="form-label fw-bold text-muted small text-uppercase" style="letter-spacing: 0.5px;"><i class="bi bi-paperclip"></i> Archivo Adjunto (Opcional)</label>
-                        <input type="file" name="adjunto" class="form-control bg-light border-0" style="border-radius: 14px;" accept="image/*,.pdf,.doc,.docx">
-                        <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">Puedes adjuntar capturas de pantalla (JPG/PNG) o documentos (PDF).</small>
+                        <label class="form-label fw-bold text-muted small" for="ticketAdjunto"><i class="bi bi-paperclip" aria-hidden="true"></i> Archivo adjunto (opcional)</label>
+                        <input type="file" id="ticketAdjunto" name="adjunto" class="form-control" accept="image/*,.pdf,.doc,.docx">
+                        <small class="text-muted d-block mt-1">Capturas de pantalla (JPG o PNG) o documentos (PDF).</small>
                     </div>
-                    <div class="d-grid mt-2">
-                        <button type="submit" class="btn btn-warning py-2 rounded-pill fw-bold text-dark shadow-sm d-flex align-items-center justify-content-center gap-2 text-nowrap fs-6" onclick="this.innerHTML='<span class=\'spinner-border spinner-border-sm me-2\'></span>Enviando...';">
-                            <i class="bi bi-send-fill"></i><span>Enviar Ticket a Soporte</span>
-                        </button>
-                    </div>
+                    <button type="submit" class="btn btn-warning w-100 py-2 rounded-pill fw-bold text-dark shadow-sm d-flex align-items-center justify-content-center gap-2" onclick="this.innerHTML='<span class=\'spinner-border spinner-border-sm me-2\'></span>Enviando...';">
+                        <i class="bi bi-send-fill" aria-hidden="true"></i><span>Enviar ticket a soporte</span>
+                    </button>
                 </form>
             </div>
         </div>
     </div>
 </div>
 </div>
-
 {% endblock %}
 
 {% block extra_js %}
 <script>
 let planSeleccionadoId = null;
-let tipoPlanSeleccionado = 'mensual'; // Valor por defecto
+let tipoPlanSeleccionado = 'mensual';
 
-function prepararPago(id, nombre, precio, tipo = 'mensual') {
+const formatoDinero = n => '$' + Number(n || 0).toFixed(2);
+
+function prepararPago(id, nombre, precio, tipo) {
     planSeleccionadoId = id;
     tipoPlanSeleccionado = tipo;
-    document.getElementById('selectedPlan').innerText = nombre + (tipo === 'anual' ? ' (Anual)' : ' (Mensual)');
-    document.getElementById('selectedPrice').innerText = '$' + precio;
-    
-    // Rellenar ocultos para transferencia
-    document.getElementById('transferPlanId').value = id;
-    document.getElementById('transferTipoPlan').value = tipo;
-    
-    ocultarTransferencia(); // Resetear vista siempre que se abre el modal
+    document.getElementById('selectedPlan').textContent = nombre + (tipo === 'anual' ? ' (anual)' : ' (mensual)');
+    document.getElementById('selectedPrice').textContent = formatoDinero(precio);
+    const planOculto = document.getElementById('transferPlanId');
+    const tipoOculto = document.getElementById('transferTipoPlan');
+    if (planOculto) planOculto.value = id;
+    if (tipoOculto) tipoOculto.value = tipo;
+    ocultarTransferencia();
 }
 
 function procesarPago(metodo) {
     if (!planSeleccionadoId) {
-        showDjangoToast('Error: No se ha seleccionado un plan válido.', 'error');
+        showDjangoToast('Primero elige un plan.', 'error');
         return;
     }
-    showDjangoToast(`Conectando de forma segura con ${metodo.toUpperCase()}...`, 'info');
-    window.location.href = `/empresa/pagar/${metodo}/${planSeleccionadoId}/${tipoPlanSeleccionado}/`;
+    showDjangoToast('Conectando de forma segura con la pasarela de pago...', 'info');
+    window.location.href = `/empresa/pagar/${encodeURIComponent(metodo)}/${planSeleccionadoId}/${tipoPlanSeleccionado}/`;
 }
 
 function mostrarTransferencia() {
@@ -544,111 +501,104 @@ function mostrarTransferencia() {
 }
 
 function ocultarTransferencia() {
-    document.getElementById('transferenciaDiv').classList.add('d-none');
-    document.getElementById('paymentButtonsDiv').classList.remove('d-none');
+    const transferencia = document.getElementById('transferenciaDiv');
+    const botones = document.getElementById('paymentButtonsDiv');
+    if (transferencia) transferencia.classList.add('d-none');
+    if (botones) botones.classList.remove('d-none');
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-    const planesData = JSON.parse('{{ planes_data_json|default:"[]"|safe }}');
-    if (!planesData || planesData.length === 0) return;
+    const fuente = document.getElementById('planes-data');
+    if (!fuente) return;
+    const planes = JSON.parse(fuente.textContent);
+    if (!Array.isArray(planes) || planes.length === 0) return;
 
-    let selectedPlanId = planesData[0].id;
-    let selectedPeriod = 'mensual';
+    let planId = planes[0].id;
+    let periodo = 'mensual';
 
-    const planTabsContainer = document.getElementById('planTabs');
-    const periodToggle = document.getElementById('periodToggle');
-    const periodOptions = document.querySelectorAll('.period-option');
-    const btnContinue = document.getElementById('btnContinue');
+    const contenedorPlanes = document.getElementById('planTabs');
+    const botonesPeriodo = document.querySelectorAll('.periodo-opcion');
 
-    function init() {
-        // Create plan tabs
-        planesData.forEach((plan, index) => {
-            const tab = document.createElement('div');
-            tab.className = `plan-tab ${index === 0 ? 'active' : ''}`;
-            tab.dataset.planId = plan.id;
-            tab.textContent = plan.nombre;
-            planTabsContainer.appendChild(tab);
-        });
+    // Botones de plan, creados con textContent (los nombres no se interpretan como HTML).
+    planes.forEach((plan, i) => {
+        const boton = document.createElement('button');
+        boton.type = 'button';
+        boton.className = 'plan-opcion texto-largo';
+        boton.dataset.planId = plan.id;
+        boton.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+        boton.textContent = plan.nombre;
+        const precio = document.createElement('small');
+        precio.textContent = `desde ${formatoDinero(plan.precio_mensual)}/mes`;
+        boton.appendChild(precio);
+        contenedorPlanes.appendChild(boton);
+    });
 
-        // Add event listeners
-        planTabsContainer.addEventListener('click', handlePlanChange);
-        periodOptions.forEach(opt => opt.addEventListener('click', handlePeriodChange));
-        btnContinue.addEventListener('click', handleContinue);
+    contenedorPlanes.addEventListener('click', e => {
+        const boton = e.target.closest('.plan-opcion');
+        if (!boton) return;
+        planId = Number(boton.dataset.planId);
+        contenedorPlanes.querySelectorAll('.plan-opcion').forEach(b => b.setAttribute('aria-pressed', b === boton ? 'true' : 'false'));
+        actualizar();
+    });
 
-        // Initial render
-        updateUI();
-    }
+    botonesPeriodo.forEach(b => b.addEventListener('click', () => {
+        periodo = b.dataset.period;
+        actualizar();
+    }));
 
-    function handlePlanChange(e) {
-        const target = e.target.closest('.plan-tab');
-        if (!target) return;
+    document.getElementById('btnContinue').addEventListener('click', () => {
+        const plan = planes.find(p => p.id === planId);
+        const precio = periodo === 'anual' ? plan.precio_anual : plan.precio_mensual;
+        prepararPago(plan.id, plan.nombre, precio, periodo);
+        new bootstrap.Modal(document.getElementById('paymentModal')).show();
+    });
 
-        selectedPlanId = parseInt(target.dataset.planId);
-        document.querySelectorAll('.plan-tab').forEach(t => t.classList.remove('active'));
-        target.classList.add('active');
-        updateUI();
-    }
-
-    function handlePeriodChange(e) {
-        selectedPeriod = e.target.dataset.period;
-        updateUI();
-    }
-
-    function handleContinue() {
-        const plan = planesData.find(p => p.id === selectedPlanId);
-        const price = selectedPeriod === 'anual' ? plan.precio_anual : plan.precio_mensual;
-        
-        prepararPago(plan.id, plan.nombre, price, selectedPeriod);
-        
-        const paymentModal = new bootstrap.Modal(document.getElementById('paymentModal'));
-        paymentModal.show();
-    }
-
-    function updateUI() {
-        const plan = planesData.find(p => p.id === selectedPlanId);
+    function actualizar() {
+        const plan = planes.find(p => p.id === planId);
         if (!plan) return;
+        const anual = periodo === 'anual';
+        const regularAnual = plan.precio_mensual * 12;
+        const ahorro = Math.max(0, regularAnual - plan.precio_anual);
+        const precio = anual ? plan.precio_anual : plan.precio_mensual;
 
-        periodToggle.dataset.period = selectedPeriod;
-        periodOptions.forEach(opt => opt.classList.toggle('active', opt.dataset.period === selectedPeriod));
-
-        const monthlyPrice = plan.precio_mensual;
-        const annualPrice = plan.precio_anual;
-        const totalMonthlyForYear = monthlyPrice * 12;
-        const savings = totalMonthlyForYear - annualPrice;
-        const isAnnual = selectedPeriod === 'anual';
-        const displayPrice = isAnnual ? annualPrice : monthlyPrice;
-        const displayPeriod = isAnnual ? '/año' : '/mes';
+        botonesPeriodo.forEach(b => b.setAttribute('aria-pressed', b.dataset.period === periodo ? 'true' : 'false'));
 
         document.getElementById('planName').textContent = plan.nombre;
-        document.getElementById('planPrice').textContent = `$${displayPrice.toFixed(2)}`;
-        document.getElementById('planPeriod').textContent = displayPeriod;
-        document.getElementById('planDescription').textContent = plan.descripcion;
+        document.getElementById('planPrice').textContent = formatoDinero(precio);
+        document.getElementById('planPeriod').textContent = anual ? '/año' : '/mes';
+        const descripcion = document.getElementById('planDescription');
+        descripcion.textContent = plan.descripcion || '';
+        descripcion.classList.toggle('d-none', !plan.descripcion);
 
-        const savingsEl = document.getElementById('planSavings');
-        if (isAnnual && savings > 0) {
-            savingsEl.textContent = `Ahorras $${savings.toFixed(2)}`;
-            savingsEl.classList.remove('d-none');
-        } else {
-            savingsEl.classList.add('d-none');
-        }
+        const etiquetaAhorro = document.getElementById('planSavings');
+        etiquetaAhorro.textContent = `Ahorras ${formatoDinero(ahorro)} al año`;
+        etiquetaAhorro.classList.toggle('d-none', !(anual && ahorro > 0));
 
-        const featuresList = document.getElementById('planFeatures');
-        featuresList.innerHTML = plan.modulos.map(mod => `<li><i class="bi ${mod.icono || 'bi-check-lg'}"></i> Módulo de ${mod.nombre}</li>`).join('') + '<li><i class="bi bi-check-lg"></i> Soporte Prioritario</li>';
+        // Qué incluye: un ítem por módulo, sin HTML de los datos.
+        const lista = document.getElementById('planFeatures');
+        lista.replaceChildren();
+        const modulos = plan.modulos.length ? plan.modulos : [{ nombre: 'Funciones básicas de tu tienda', icono: '' }];
+        modulos.forEach(m => {
+            const item = document.createElement('li');
+            const icono = document.createElement('i');
+            icono.className = 'bi ' + (/^bi-[a-z0-9-]+$/.test(m.icono || '') ? m.icono : 'bi-check-lg');
+            icono.setAttribute('aria-hidden', 'true');
+            const texto = document.createElement('span');
+            texto.className = 'texto-largo';
+            texto.textContent = m.nombre;
+            item.append(icono, texto);
+            lista.appendChild(item);
+        });
 
-        document.getElementById('summaryPlanName').textContent = `${plan.nombre} (${isAnnual ? 'Anual' : 'Mensual'})`;
-        document.getElementById('summaryPlanPrice').textContent = `$${displayPrice.toFixed(2)}`;
-        
-        const discountRow = document.getElementById('summaryDiscountRow');
-        if (isAnnual && savings > 0) {
-            document.getElementById('summaryDiscountAmount').textContent = `-$${savings.toFixed(2)}`;
-            discountRow.classList.remove('d-none');
-        } else {
-            discountRow.classList.add('d-none');
-        }
-        document.getElementById('summaryTotal').textContent = `$${displayPrice.toFixed(2)}`;
+        // Resumen: en anual se muestra el precio regular, el descuento y el total, y la cuenta cierra.
+        document.getElementById('summaryPlanName').textContent = `${plan.nombre} (${anual ? '12 meses' : '1 mes'})`;
+        document.getElementById('summaryPlanPrice').textContent = formatoDinero(anual && ahorro > 0 ? regularAnual : precio);
+        document.getElementById('summaryDiscountAmount').textContent = '-' + formatoDinero(ahorro);
+        document.getElementById('summaryDiscountRow').classList.toggle('d-none', !(anual && ahorro > 0));
+        document.getElementById('summaryTotal').textContent = formatoDinero(precio);
     }
 
-    init();
+    actualizar();
 });
 </script>
 {% endblock %}
