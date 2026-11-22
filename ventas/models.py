@@ -15,6 +15,10 @@ CENTAVO = Decimal('0.01')
 # Venta.subtotal, iva, descuento, envio, otros_gastos y total son DecimalField(max_digits=10, decimal_places=2).
 MONTO_MAXIMO = Decimal('99999999.99')
 MENSAJE_TOTAL_MAXIMO = 'El total de la venta no puede superar $99,999,999.99.'
+# Estados que cuentan como venta cerrada (S3, L13): ingresos, conteos y rankings de los reportes solo suman estos.
+# Un pedido sin pagar, en preparación o listo todavía no es una venta; una anulada tampoco. Los listados siguen
+# mostrando todas las ventas.
+ESTADOS_VENTA_CERRADA = ('completada',)
 MENSAJE_DIRECCION_DOMICILIO = 'La dirección es obligatoria para la entrega a domicilio.'
 MENSAJE_EFECTIVO_SOLO_RETIRO = (
     'El pago en efectivo solo está disponible para retiro; con entrega a domicilio se paga por transferencia.'

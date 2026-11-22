@@ -8,7 +8,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.db.models import Sum, Count, Q
 from django.utils import timezone
-from ventas.models import Venta, DetalleVenta
+from ventas.models import ESTADOS_VENTA_CERRADA, Venta, DetalleVenta
 from ventas.views import RUC_CONSUMIDOR_FINAL
 from productos.models import Producto
 from .models import Cliente
@@ -88,7 +88,7 @@ def lista_clientes(request):
     clientes_incompletos = clientes_qs.filter(ruc_cedula__startswith='SYS-').order_by('-creado_en')[:20]
     
     # 1. Agrupar métricas de ventas por cliente (Top compradores)
-    ventas_agrupadas = Venta.objects.filter(empresa=empresa).exclude(estado='anulada').values('cliente_id').annotate(
+    ventas_agrupadas = Venta.objects.filter(empresa=empresa, estado__in=ESTADOS_VENTA_CERRADA).values('cliente_id').annotate(
         total=Sum('total'),
         cantidad=Count('id')
     )
@@ -163,7 +163,7 @@ def detalle_cliente(request, cliente_id):
     cliente = get_object_or_404(clientes_de_empresa(empresa), id=cliente_id)
 
     # Obtener todas las ventas del cliente
-    ventas_cliente = Venta.objects.filter(cliente=cliente, empresa=empresa).exclude(estado='anulada')
+    ventas_cliente = Venta.objects.filter(cliente=cliente, empresa=empresa, estado__in=ESTADOS_VENTA_CERRADA)
 
     # Lógica de filtrado por fecha
     filtro = request.GET.get('filtro', 'todos')
@@ -283,7 +283,7 @@ def exportar_clientes_csv(request):
     
     # OPTIMIZACIÓN: Calcular el total gastado de TODOS los clientes en 1 sola consulta
     clientes = clientes_de_empresa(empresa).annotate(
-        total_gastado=Sum('ventas__total', filter=Q(ventas__empresa=empresa) & ~Q(ventas__estado='anulada'))
+        total_gastado=Sum('ventas__total', filter=Q(ventas__empresa=empresa) & Q(ventas__estado__in=ESTADOS_VENTA_CERRADA))
     )
     
     for c in clientes:

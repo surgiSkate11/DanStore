@@ -38,7 +38,7 @@ from productos.models import Producto
 from tiendita_project.utils import form_errors_to_messages
 from usuarios.models import ModuloSaaS, RolEmpresa
 from usuarios.utils import es_superadmin
-from ventas.models import Venta, DetalleVenta
+from ventas.models import ESTADOS_VENTA_CERRADA, Venta, DetalleVenta
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +60,7 @@ def _construir_queryset_rentabilidad(empresa, fecha_inicio):
     """Base de detalles de venta para métricas de rentabilidad y rotación."""
     return (
         DetalleVenta.objects.filter(venta__empresa=empresa, venta__fecha__gte=fecha_inicio)
-        .exclude(venta__estado='anulada')
+        .filter(venta__estado__in=ESTADOS_VENTA_CERRADA)
         .annotate(fecha_venta=TruncDate('venta__fecha'))
         .annotate(
             utilidad_unitaria=Case(
@@ -997,7 +997,7 @@ def dashboard_tenant(request):
     
     ventas_mes = Venta.objects.filter(
         empresa=empresa, fecha__gte=inicio_mes
-    ).exclude(estado='anulada').aggregate(Sum('total'))['total__sum'] or 0
+    ).filter(estado__in=ESTADOS_VENTA_CERRADA).aggregate(Sum('total'))['total__sum'] or 0
     productos_activos = Producto.objects.filter(empresa=empresa, estado='disponible').count()
     nuevos_clientes = Cliente.objects.filter(empresas=empresa, creado_en__gte=inicio_mes).count()
     
@@ -1005,7 +1005,7 @@ def dashboard_tenant(request):
     ventas_diarias = Venta.objects.filter(
         empresa=empresa, 
         fecha__gte=hace_30_dias
-    ).exclude(estado='anulada').values('fecha__date').annotate(total_dia=Sum('total')).order_by('fecha__date')
+    ).filter(estado__in=ESTADOS_VENTA_CERRADA).values('fecha__date').annotate(total_dia=Sum('total')).order_by('fecha__date')
     
     # Convertir a diccionario para llenado rápido
     ventas_dict = {v['fecha__date']: float(v['total_dia']) for v in ventas_diarias}
@@ -1035,7 +1035,7 @@ def dashboard_tenant(request):
             venta__empresa=empresa,
             venta__fecha__gte=hace_30_dias,
         )
-        .exclude(venta__estado='anulada')
+        .filter(venta__estado__in=ESTADOS_VENTA_CERRADA)
         .values('producto__nombre')
         .annotate(cantidad=Count('id'), ingresos=Sum('precio_unitario'))
         .order_by('-cantidad', '-ingresos')[:8]
@@ -1081,7 +1081,10 @@ def tenant_reportes(request):
         
     fecha_inicio = timezone.now() - timedelta(days=dias)
     
-    ventas_periodo = Venta.objects.filter(empresa=empresa, fecha__gte=fecha_inicio).select_related('cliente')
+    # Solo ventas cerradas: ingresos, conteos, rankings y las exportaciones del período (S3, L13).
+    ventas_periodo = Venta.objects.filter(
+        empresa=empresa, fecha__gte=fecha_inicio, estado__in=ESTADOS_VENTA_CERRADA,
+    ).select_related('cliente')
     metricas_rentabilidad = _obtener_metricas_rentabilidad_seguras(empresa, fecha_inicio) if es_dueno else {}
     
     tipo_exportacion = request.GET.get('export')
@@ -1212,8 +1215,7 @@ def tenant_reportes(request):
             ])
         return response
         
-    # Filtrar ventas anuladas para los cálculos financieros
-    ventas_validas = ventas_periodo.exclude(estado='anulada')
+    ventas_validas = ventas_periodo
 
     # 2. KPIs Rápidos
     total_ingresos = ventas_validas.aggregate(Sum('total'))['total__sum'] or 0
@@ -1250,7 +1252,7 @@ def tenant_reportes(request):
             totales_chart.append(fechas_dict.get(fecha_iter, 0.0))
         
     # 4. Top 10 Productos Más Exitosos
-    top_productos = DetalleVenta.objects.filter(venta__empresa=empresa, venta__fecha__gte=fecha_inicio).exclude(venta__estado='anulada')\
+    top_productos = DetalleVenta.objects.filter(venta__empresa=empresa, venta__fecha__gte=fecha_inicio, venta__estado__in=ESTADOS_VENTA_CERRADA)\
         .values('producto__nombre', 'producto__tipo_producto__nombre')\
         .annotate(cantidad_vendida=Count('id'), ingresos=Sum('precio_unitario')).order_by('-cantidad_vendida')[:10]
         
