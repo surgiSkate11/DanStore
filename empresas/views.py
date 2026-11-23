@@ -21,12 +21,14 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import strip_tags
+from django.views.decorators.http import require_POST
 
 from tiendita_project.utils import cerrar_sesiones_de_usuario
 from usuarios.models import ModuloSaaS, RolEmpresa, UserProfile
+from .forms import CuentaBancariaForm
 from .mail_utils import enviar_correo_saas
 from .mixins import requiere_modulo, requiere_rol_dueño
-from .models import ConfiguracionSaaS, Empresa, MensajeTicket, Plan, SuscripcionEmpresa, Ticket
+from .models import ConfiguracionSaaS, CuentaBancaria, Empresa, MensajeTicket, Plan, SuscripcionEmpresa, Ticket
 
 logger = logging.getLogger(__name__)
 
@@ -275,6 +277,72 @@ def configuracion_tienda(request):
         return redirect('configuracion_tienda')
 
     return render(request, 'empresas/configuracion_tienda.html', {'empresa': empresa})
+
+
+def _empresa_de_la_sesion(request):
+    """La empresa sale SIEMPRE de la sesión (S9). Sin empresa (p. ej. superadmin) no hay nada que gestionar."""
+    if not request.empresa:
+        raise Http404("No hay una empresa activa.")
+    return request.empresa
+
+
+def _cuenta_de_mi_empresa(request, pk):
+    """Cuenta por id, solo si es de mi empresa: la de otra responde 404 como si no existiera (S9)."""
+    return get_object_or_404(CuentaBancaria, pk=pk, empresa=_empresa_de_la_sesion(request))
+
+
+@login_required
+@requiere_modulo('tienda', accion='editar')
+def cuentas_bancarias(request):
+    """Lista las cuentas del negocio y agrega una nueva (S5)."""
+    empresa = _empresa_de_la_sesion(request)
+    form = CuentaBancariaForm(request.POST or None)
+    if request.method == 'POST':
+        form.instance.empresa = empresa
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Cuenta bancaria agregada.')
+            return redirect('cuentas_bancarias')
+    cuentas = CuentaBancaria.objects.filter(empresa=empresa)
+    return render(request, 'empresas/cuentas_bancarias.html', {
+        'empresa': empresa, 'cuentas': cuentas, 'form': form, 'editando': None,
+    })
+
+
+@login_required
+@requiere_modulo('tienda', accion='editar')
+def cuenta_bancaria_editar(request, pk):
+    empresa = _empresa_de_la_sesion(request)
+    cuenta = _cuenta_de_mi_empresa(request, pk)
+    form = CuentaBancariaForm(request.POST or None, instance=cuenta)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Cuenta bancaria actualizada.')
+        return redirect('cuentas_bancarias')
+    cuentas = CuentaBancaria.objects.filter(empresa=empresa)
+    return render(request, 'empresas/cuentas_bancarias.html', {
+        'empresa': empresa, 'cuentas': cuentas, 'form': form, 'editando': cuenta,
+    })
+
+
+@login_required
+@requiere_modulo('tienda', accion='editar')
+@require_POST
+def cuenta_bancaria_alternar(request, pk):
+    cuenta = _cuenta_de_mi_empresa(request, pk)
+    cuenta.activa = not cuenta.activa
+    cuenta.save(update_fields=['activa'])
+    messages.success(request, 'Cuenta bancaria activada.' if cuenta.activa else 'Cuenta bancaria desactivada.')
+    return redirect('cuentas_bancarias')
+
+
+@login_required
+@requiere_modulo('tienda', accion='editar')
+@require_POST
+def cuenta_bancaria_eliminar(request, pk):
+    _cuenta_de_mi_empresa(request, pk).delete()
+    messages.success(request, 'Cuenta bancaria eliminada.')
+    return redirect('cuentas_bancarias')
 
 
 @login_required

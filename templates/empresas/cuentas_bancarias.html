@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+
+{% block title %}Cuentas bancarias | {{ empresa.nombre }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .cuentas-card { background: #fff; border-radius: 16px; padding: 1.25rem; box-shadow: 0 4px 16px rgba(0,0,0,0.05); border: 1px solid #e5e7eb; }
+    .cuenta-numero { font-family: monospace; word-break: break-all; }
+    @media (max-width: 575.98px) {
+        .cuentas-card { padding: 1rem; }
+        .cuenta-acciones .btn { padding: .4rem .6rem; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-3 py-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h4 fw-bold mb-0"><i class="bi bi-bank text-primary me-2"></i>Cuentas bancarias</h1>
+        <a href="{% url 'configuracion_tienda' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Volver a la tienda</a>
+    </div>
+    <p class="text-muted small">Son las cuentas de tu negocio donde tus clientes pagan por transferencia. Solo las cuentas activas se muestran al cliente.</p>
+
+    <div class="row g-3">
+        <div class="col-12 col-lg-7">
+            <div class="cuentas-card">
+                <h2 class="h6 fw-bold mb-3">Tus cuentas</h2>
+                {% if cuentas %}
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr><th>Banco</th><th>Cuenta</th><th>Estado</th><th class="text-end">Acciones</th></tr>
+                        </thead>
+                        <tbody>
+                        {% for c in cuentas %}
+                            <tr{% if editando and editando.pk == c.pk %} class="table-active"{% endif %}>
+                                <td>
+                                    <div class="fw-bold">{{ c.banco }}</div>
+                                    <div class="small text-muted">{{ c.titular }}</div>
+                                </td>
+                                <td>
+                                    <span class="cuenta-numero">{{ c.numero }}</span>
+                                    <div class="small text-muted">{{ c.get_tipo_display }}</div>
+                                </td>
+                                <td>
+                                    {% if c.activa %}<span class="badge text-bg-success">Activa</span>{% else %}<span class="badge text-bg-secondary">Inactiva</span>{% endif %}
+                                </td>
+                                <td class="text-end">
+                                    <div class="cuenta-acciones d-flex flex-wrap justify-content-end gap-1">
+                                        <a href="{% url 'cuenta_bancaria_editar' c.pk %}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="bi bi-pencil"></i><span class="visually-hidden">Editar</span></a>
+                                        <form method="post" action="{% url 'cuenta_bancaria_alternar' c.pk %}" class="d-inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary">{% if c.activa %}Desactivar{% else %}Activar{% endif %}</button>
+                                        </form>
+                                        <form method="post" action="{% url 'cuenta_bancaria_eliminar' c.pk %}" class="d-inline" onsubmit="return confirm('¿Eliminar esta cuenta bancaria?');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar"><i class="bi bi-trash"></i><span class="visually-hidden">Eliminar</span></button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted mb-0">Aún no tienes cuentas bancarias. Agrega la primera con el formulario.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-5">
+            <div class="cuentas-card">
+                <h2 class="h6 fw-bold mb-3">{% if editando %}Editar cuenta{% else %}Agregar cuenta{% endif %}</h2>
+                <form method="post" action="{% if editando %}{% url 'cuenta_bancaria_editar' editando.pk %}{% else %}{% url 'cuentas_bancarias' %}{% endif %}" novalidate>
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>{% endif %}
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.banco.id_for_label }}">Banco</label>
+                        <input type="text" name="banco" id="{{ form.banco.id_for_label }}" maxlength="100" class="form-control{% if form.banco.errors %} is-invalid{% endif %}" value="{{ form.banco.value|default_if_none:'' }}" placeholder="Ej: Banco Pichincha" required>
+                        {% for e in form.banco.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.tipo.id_for_label }}">Tipo de cuenta</label>
+                        <select name="tipo" id="{{ form.tipo.id_for_label }}" class="form-select{% if form.tipo.errors %} is-invalid{% endif %}">
+                            {% for valor, texto in form.fields.tipo.choices %}
+                            <option value="{{ valor }}"{% if form.tipo.value == valor %} selected{% endif %}>{{ texto }}</option>
+                            {% endfor %}
+                        </select>
+                        {% for e in form.tipo.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.numero.id_for_label }}">Número de cuenta</label>
+                        <input type="text" name="numero" id="{{ form.numero.id_for_label }}" maxlength="30" inputmode="numeric" autocomplete="off" class="form-control{% if form.numero.errors %} is-invalid{% endif %}" value="{{ form.numero.value|default_if_none:'' }}" placeholder="Solo dígitos" required>
+                        {% for e in form.numero.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.titular.id_for_label }}">Titular</label>
+                        <input type="text" name="titular" id="{{ form.titular.id_for_label }}" maxlength="150" class="form-control{% if form.titular.errors %} is-invalid{% endif %}" value="{{ form.titular.value|default_if_none:'' }}" placeholder="Nombre del titular" required>
+                        {% for e in form.titular.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" name="activa" id="{{ form.activa.id_for_label }}"{% if form.activa.value %} checked{% endif %}>
+                        <label class="form-check-label" for="{{ form.activa.id_for_label }}">Mostrar esta cuenta a los clientes</label>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary fw-bold">{% if editando %}Guardar cambios{% else %}Agregar cuenta{% endif %}</button>
+                        {% if editando %}<a href="{% url 'cuentas_bancarias' %}" class="btn btn-outline-secondary">Cancelar</a>{% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Empresa, Plan, SuscripcionEmpresa, Ticket, MensajeTicket, ConfiguracionSaaS, HorarioAtencion
+from .models import Empresa, Plan, SuscripcionEmpresa, Ticket, MensajeTicket, ConfiguracionSaaS, HorarioAtencion, CuentaBancaria
 
 
 class SinBorradoAdmin(admin.ModelAdmin):
@@ -130,3 +130,10 @@ class HorarioAtencionAdmin(admin.ModelAdmin):
     list_display = ('empresa', 'dia_semana', 'abierto', 'apertura', 'cierre')
     list_filter = ('empresa', 'abierto')
     search_fields = ('empresa__nombre',)
+
+
+@admin.register(CuentaBancaria)
+class CuentaBancariaAdmin(admin.ModelAdmin):
+    list_display = ('empresa', 'banco', 'tipo', 'numero', 'titular', 'activa')
+    list_filter = ('empresa', 'tipo', 'activa')
+    search_fields = ('empresa__nombre', 'banco', 'titular', 'numero')

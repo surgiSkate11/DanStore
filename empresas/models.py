@@ -570,3 +570,46 @@ class HorarioAtencion(models.Model):
         if not (horario.apertura <= hora < horario.cierre):
             return f"Elige una hora entre {cls._hora(horario.apertura)} y {cls._hora(horario.cierre)}."
         return None
+
+
+def validar_numero_cuenta(valor):
+    """Número de cuenta: solo dígitos, entre 6 y 20 (los bancos de Ecuador usan de 7 a 12)."""
+    if not valor.isascii() or not valor.isdigit():
+        raise ValidationError('El número de cuenta solo puede tener dígitos.', code='numero_no_digitos')
+    if not 6 <= len(valor) <= 20:
+        raise ValidationError('El número de cuenta debe tener entre 6 y 20 dígitos.', code='numero_largo')
+
+
+class CuentaBancaria(models.Model):
+    """
+    Cuenta bancaria de un negocio, donde sus clientes hacen la transferencia (S5).
+
+    Es la cuenta de cada empresa, distinta de la de `ConfiguracionSaaS`, que es la de la
+    plataforma. La empresa siempre sale de la sesión del dueño, nunca de un formulario (S9).
+    Las cuentas inactivas se conservan pero no se muestran al cliente: usar `activas_de`.
+    """
+    TIPOS = (
+        ('ahorros', 'Ahorros'),
+        ('corriente', 'Corriente'),
+    )
+
+    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='cuentas_bancarias')
+    banco = models.CharField(max_length=100, verbose_name="Banco")
+    tipo = models.CharField(max_length=10, choices=TIPOS, default='ahorros', verbose_name="Tipo de cuenta")
+    # max_length 30 (no 20): el límite real de 6 a 20 dígitos lo da el validador, con su mensaje en español.
+    numero = models.CharField(max_length=30, validators=[validar_numero_cuenta], verbose_name="Número de cuenta")
+    titular = models.CharField(max_length=150, verbose_name="Titular")
+    activa = models.BooleanField(default=True, verbose_name="Activa")
+
+    class Meta:
+        verbose_name = 'Cuenta bancaria'
+        verbose_name_plural = 'Cuentas bancarias'
+        ordering = ['banco', 'id']
+
+    def __str__(self):
+        return f"{self.banco} {self.get_tipo_display()} {self.numero} ({self.empresa})"
+
+    @classmethod
+    def activas_de(cls, empresa):
+        """Queryset de las cuentas activas de `empresa` (y solo de ella), para la página del pedido."""
+        return cls.objects.filter(empresa=empresa, activa=True)

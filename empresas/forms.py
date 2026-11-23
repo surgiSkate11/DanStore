@@ -1,6 +1,6 @@
 from django import forms
 
-from .models import HorarioAtencion
+from .models import CuentaBancaria, HorarioAtencion
 
 
 class HorarioDiaForm(forms.ModelForm):
@@ -62,3 +62,11 @@ class HorariosSemanaForm:
             horario = dia.save(commit=False)
             horario.empresa = self.empresa  # nunca la que venga en el POST
             horario.save()
+
+
+class CuentaBancariaForm(forms.ModelForm):
+    """Alta y edición de una cuenta del negocio. La empresa NO es un campo: la pone la vista (S9)."""
+
+    class Meta:
+        model = CuentaBancaria
+        fields = ['banco', 'tipo', 'numero', 'titular', 'activa']
