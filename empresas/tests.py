@@ -684,3 +684,22 @@ class PantallaPagoSuscripcionVencidaTests(TestCase):
 		ConfiguracionSaaS.objects.create(telefono_whatsapp='593999999999', transferencia_active=True)
 		html = self.pagina()
 		self.assertIn('https://wa.me/593999999999?text=Hola%2C', html)
+
+	def test_formularios_conservan_csrf_endpoints_y_campos(self):
+		self.vencer()
+		html = self.pagina()
+		self.assertIn(f'action="{reverse("reportar_transferencia")}"', html)
+		self.assertIn(f'action="{reverse("crear_ticket")}"', html)
+		self.assertGreaterEqual(html.count('name="csrfmiddlewaretoken"'), 2)
+		for campo in ('plan_id', 'tipo_plan', 'titular_cuenta', 'cedula_cuenta',
+		              'comprobante', 'asunto', 'categoria', 'mensaje', 'adjunto'):
+			self.assertIn(f'name="{campo}"', html)
+		self.assertIn('/empresa/pagar/', html)
+
+	def test_el_boton_solo_pasa_a_enviando_si_el_formulario_es_valido(self):
+		# El evento submit solo ocurre después de la validación del navegador;
+		# un onclick cambiaba el botón aunque faltara un campo obligatorio.
+		self.vencer()
+		html = self.pagina()
+		self.assertNotIn('onclick="this.innerHTML', html)
+		self.assertEqual(html.count('onsubmit="marcarEnviando(this)"'), 2)

@@ -344,7 +344,7 @@
                     {% if config_pagos.banco_guayaquil %}<div class="banco-caja"><strong class="text-danger">Banco Guayaquil</strong>{{ config_pagos.banco_guayaquil }}</div>{% endif %}
                     {% if config_pagos.banco_jep %}<div class="banco-caja"><strong class="text-success">Cooperativa JEP</strong>{{ config_pagos.banco_jep }}</div>{% endif %}
 
-                    <form action="{% url 'reportar_transferencia' %}" method="POST" enctype="multipart/form-data" class="mt-3 border-top pt-3">
+                    <form action="{% url 'reportar_transferencia' %}" method="POST" enctype="multipart/form-data" class="mt-3 border-top pt-3" onsubmit="marcarEnviando(this)">
                         {% csrf_token %}
                         <input type="hidden" name="plan_id" id="transferPlanId">
                         <input type="hidden" name="tipo_plan" id="transferTipoPlan">
@@ -361,7 +361,7 @@
                             <label class="form-label fw-bold small text-muted mb-1" for="comprobante">Comprobante (PDF o imagen)</label>
                             <input type="file" id="comprobante" name="comprobante" class="form-control" required accept="image/*,.pdf">
                         </div>
-                        <button type="submit" class="btn btn-primary w-100 fw-bold py-2 rounded-pill shadow-sm" onclick="this.innerHTML='<span class=\'spinner-border spinner-border-sm me-2\'></span>Enviando...';">Enviar comprobante</button>
+                        <button type="submit" class="btn btn-primary w-100 fw-bold py-2 rounded-pill shadow-sm">Enviar comprobante</button>
                         <p class="small text-muted text-center mt-2 mb-0">Revisamos el comprobante y reactivamos tu tienda en cuanto se confirme.</p>
                     </form>
 
@@ -432,7 +432,7 @@
             </div>
             <div class="modal-body p-4 pt-3">
                 <p class="text-muted mb-4" style="font-size: 0.95rem;">Cuéntanos qué pasó. Nuestro equipo de soporte lo revisará y te responderá lo antes posible.</p>
-                <form method="POST" action="{% url 'crear_ticket' %}" enctype="multipart/form-data">
+                <form method="POST" action="{% url 'crear_ticket' %}" enctype="multipart/form-data" onsubmit="marcarEnviando(this)">
                     {% csrf_token %}
                     <div class="mb-3">
                         <label class="form-label fw-bold text-muted small" for="ticketAsunto">Asunto</label>
@@ -456,7 +456,7 @@
                         <input type="file" id="ticketAdjunto" name="adjunto" class="form-control" accept="image/*,.pdf,.doc,.docx">
                         <small class="text-muted d-block mt-1">Capturas de pantalla (JPG o PNG) o documentos (PDF).</small>
                     </div>
-                    <button type="submit" class="btn btn-warning w-100 py-2 rounded-pill fw-bold text-dark shadow-sm d-flex align-items-center justify-content-center gap-2" onclick="this.innerHTML='<span class=\'spinner-border spinner-border-sm me-2\'></span>Enviando...';">
+                    <button type="submit" class="btn btn-warning w-100 py-2 rounded-pill fw-bold text-dark shadow-sm d-flex align-items-center justify-content-center gap-2">
                         <i class="bi bi-send-fill" aria-hidden="true"></i><span>Enviar ticket a soporte</span>
                     </button>
                 </form>
@@ -473,6 +473,15 @@ let planSeleccionadoId = null;
 let tipoPlanSeleccionado = 'mensual';
 
 const formatoDinero = n => '$' + Number(n || 0).toFixed(2);
+
+// Se llama en el evento submit, que el navegador dispara solo si el formulario es válido.
+// Bloquea el botón para evitar un doble envío y muestra "Enviando...".
+function marcarEnviando(formulario) {
+    const boton = formulario.querySelector('button[type="submit"]');
+    if (!boton) return;
+    boton.disabled = true;
+    boton.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Enviando...';
+}
 
 function prepararPago(id, nombre, precio, tipo) {
     planSeleccionadoId = id;
