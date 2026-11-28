@@ -220,7 +220,9 @@ def cuenta_suspendida(request):
     context = {
         'motivo': motivo,
         'empresa': empresa,
-        'config_pagos': config_saas
+        'config_pagos': config_saas,
+        # None si la empresa nunca tuvo suscripción (la plantilla lo explica distinto).
+        'suscripcion': SuscripcionEmpresa.objects.filter(empresa=empresa).select_related('plan').first() if empresa else None,
     }
 
     # Solo consultamos y enviamos los planes si el motivo es por pago y el usuario es dueño
@@ -238,7 +240,7 @@ def cuenta_suspendida(request):
                 'precio_anual': float(plan.precio_anual),
                 'modulos': [{'nombre': m.nombre, 'icono': m.icono} for m in plan.modulos.all()]
             })
-        context['planes_data_json'] = json.dumps(planes_data)
+        context['planes_data'] = planes_data  # va al JS con json_script (escapado)
         context['planes'] = planes_qs  # Mantener por retrocompatibilidad si es necesario
 
     return render(request, 'empresas/suspendida.html', context)

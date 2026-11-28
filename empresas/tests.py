@@ -627,3 +627,79 @@ class AdminNoBorraEmpresasNiSuscripcionesTests(TestCase):
 		modelo_admin = admin.site._registry[Plan]
 		self.assertTrue(modelo_admin.has_delete_permission(self.request))
 		self.assertIn('delete_selected', modelo_admin.get_actions(self.request))
+
+
+class PantallaPagoSuscripcionVencidaTests(TestCase):
+	"""Pantalla de pago cuando la suscripción terminó: datos seguros, textos claros y casos vacíos."""
+
+	def setUp(self):
+		from empresas.testing import crear_empresa_con_dueno
+		self.empresa, self.dueno = crear_empresa_con_dueno('pantalla-pago', suscripcion=False)
+		self.plan = Plan.objects.create(
+			nombre="Plan de Edwin's </script><b>x</b>", descripcion="Incluye todo lo que necesitas, ¡y más!",
+			precio_mensual='10.00', precio_anual='100.00',
+		)
+		self.client.force_login(self.dueno)
+
+	def vencer(self):
+		ahora = timezone.now()
+		return SuscripcionEmpresa.objects.create(
+			empresa=self.empresa, plan=self.plan,
+			fecha_inicio=ahora - timedelta(days=31), fecha_vencimiento=ahora - timedelta(days=1),
+		)
+
+	def pagina(self):
+		respuesta = self.client.get(reverse('cuenta_suspendida'))
+		self.assertEqual(respuesta.status_code, 200)
+		return respuesta.content.decode()
+
+	def test_los_planes_llegan_al_js_con_json_script_y_escapados(self):
+		self.vencer()
+		html = self.pagina()
+		self.assertIn('id="planes-data"', html)
+		self.assertNotIn("JSON.parse('", html)
+		self.assertNotIn('</script><b>x</b>', html)
+
+	def test_muestra_cuando_vencio_y_el_plan_anterior(self):
+		suscripcion = self.vencer()
+		html = self.pagina()
+		self.assertIn('Venció el', html)
+		self.assertIn(timezone.localtime(suscripcion.fecha_vencimiento).strftime('%d/%m/%Y'), html)
+
+	def test_sin_suscripcion_explica_que_no_hay_plan_activo(self):
+		html = self.pagina()
+		self.assertIn('no tiene un plan activo', html)
+		self.assertNotIn('Venció el', html)
+
+	def test_sin_planes_configurados_lo_avisa_en_vez_de_mostrar_cero(self):
+		self.vencer()
+		SuscripcionEmpresa.objects.update(plan=None)
+		Plan.objects.all().delete()
+		html = self.pagina()
+		self.assertIn('Todavía no hay planes disponibles', html)
+		self.assertNotIn('id="btnContinue"', html)
+
+	def test_el_texto_de_whatsapp_va_codificado_en_la_url(self):
+		self.vencer()
+		ConfiguracionSaaS.objects.create(telefono_whatsapp='593999999999', transferencia_active=True)
+		html = self.pagina()
+		self.assertIn('https://wa.me/593999999999?text=Hola%2C', html)
+
+	def test_formularios_conservan_csrf_endpoints_y_campos(self):
+		self.vencer()
+		html = self.pagina()
+		self.assertIn(f'action="{reverse("reportar_transferencia")}"', html)
+		self.assertIn(f'action="{reverse("crear_ticket")}"', html)
+		self.assertGreaterEqual(html.count('name="csrfmiddlewaretoken"'), 2)
+		for campo in ('plan_id', 'tipo_plan', 'titular_cuenta', 'cedula_cuenta',
+		              'comprobante', 'asunto', 'categoria', 'mensaje', 'adjunto'):
+			self.assertIn(f'name="{campo}"', html)
+		self.assertIn('/empresa/pagar/', html)
+
+	def test_el_boton_solo_pasa_a_enviando_si_el_formulario_es_valido(self):
+		# El evento submit solo ocurre después de la validación del navegador;
+		# un onclick cambiaba el botón aunque faltara un campo obligatorio.
+		self.vencer()
+		html = self.pagina()
+		self.assertNotIn('onclick="this.innerHTML', html)
+		self.assertEqual(html.count('onsubmit="marcarEnviando(this)"'), 2)
