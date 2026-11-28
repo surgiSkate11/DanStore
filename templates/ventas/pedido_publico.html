@@ -23,6 +23,13 @@
         ul.cuentas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
         ul.cuentas li { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 0.92rem; overflow-wrap: anywhere; }
         .aviso { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; }
+        .recibido { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; margin: 0 0 12px; }
+        .recibido.rechazado { background: #fef2f2; border-color: #fecaca; }
+        .error-subida { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; margin: 12px 0; }
+        form.comprobante { margin-top: 14px; display: grid; gap: 10px; }
+        form.comprobante label { font-size: 0.9rem; font-weight: 600; display: grid; gap: 4px; }
+        form.comprobante input { font: inherit; padding: 8px; border: 1px solid var(--border); border-radius: 8px; width: 100%; }
+        form.comprobante button { font: inherit; font-weight: 600; padding: 10px 14px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; cursor: pointer; }
         a.volver { display: inline-block; margin-top: 20px; color: var(--brand); }
     </style>
 </head>
@@ -61,6 +68,18 @@
 
     <section class="card" aria-labelledby="titulo-pago">
         <h2 id="titulo-pago">Pago</h2>
+        {% if comprobante %}
+            {% if comprobante.estado == 'pendiente' %}
+            <p class="recibido" role="status"><strong>Comprobante recibido, en revisión.</strong> El negocio confirmará tu pago en cuanto lo revise.</p>
+            {% elif comprobante.estado == 'aprobado' %}
+            <p class="recibido" role="status"><strong>Comprobante aprobado.</strong> ¡Gracias por tu pago!</p>
+            {% else %}
+            <p class="recibido rechazado" role="status"><strong>Comprobante rechazado.</strong> El negocio no pudo confirmar tu pago con esa foto.{% if puede_subir %} Sube otro comprobante.{% endif %}</p>
+            {% endif %}
+        {% endif %}
+        {% if errores_subida %}
+        <div class="error-subida" role="alert">{% for error in errores_subida %}<div>{{ error }}</div>{% endfor %}</div>
+        {% endif %}
         {% if not recibe_pagos %}
             <p class="aviso" style="margin:0">Este negocio no está recibiendo pedidos por ahora. Contáctalo antes de pagar.</p>
         {% elif paga_al_retirar %}
@@ -76,12 +95,19 @@
             {% else %}
             <p class="aviso" style="margin:0">El negocio aún no ha publicado sus cuentas. Contáctalo para coordinar el pago.</p>
             {% endif %}
-            {% comment %}
-            ============================================================
-            T4 (3.13.0): AQUÍ VA EL FORMULARIO PARA SUBIR EL COMPROBANTE.
-            Solo para pedidos por transferencia en estado pendiente_pago. T3 no lo construye.
-            ============================================================
-            {% endcomment %}
+            {% if puede_subir %}
+            <form class="comprobante" method="post" enctype="multipart/form-data" action="{% url 'comprobante_subir' empresa.slug venta.token %}">
+                {% csrf_token %}
+                <label>{% if comprobante %}¿Te equivocaste? Sube otra foto de tu comprobante{% else %}Sube la foto de tu comprobante{% endif %}
+                    <input type="file" name="imagen" accept="image/jpeg,image/png,image/webp" required>
+                    <span class="muted" style="font-weight:400">JPG, PNG o WEBP, máximo 5 MB.</span>
+                </label>
+                <label>Monto que transferiste ($)
+                    <input type="number" name="monto_declarado" inputmode="decimal" step="0.01" min="0.01" required value="{% if monto_previo %}{{ monto_previo }}{% else %}{{ venta.total|floatformat:"2u" }}{% endif %}">
+                </label>
+                <button type="submit">Enviar comprobante</button>
+            </form>
+            {% endif %}
         {% endif %}
     </section>
 

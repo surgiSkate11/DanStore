@@ -28,4 +28,6 @@ urlpatterns = [
     # Pedidos de la tienda pública (Sprint 1, T3): crear (POST) y página del pedido por token UUID.
     path('tienda/<slug:slug>/pedido/', views_pedidos.pedido_crear, name='pedido_crear'),
     path('tienda/<slug:slug>/pedido/<uuid:token>/', views_pedidos.pedido_publico, name='pedido_publico'),
+    # T4: subir el comprobante de transferencia (POST público, solo por el token del pedido).
+    path('tienda/<slug:slug>/pedido/<uuid:token>/comprobante/', views_pedidos.comprobante_subir, name='comprobante_subir'),
 ]

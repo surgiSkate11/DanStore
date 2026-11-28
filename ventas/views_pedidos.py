@@ -5,7 +5,7 @@
 """
 from django.db.models import Count, Sum
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from django.urls import reverse
@@ -13,15 +13,23 @@ from django_ratelimit.decorators import ratelimit
 
 from empresas.models import CuentaBancaria, Empresa
 
-from .forms_pedidos import PedidoPublicoForm
+from .forms_pedidos import (
+    MAX_BYTES_COMPROBANTE, MENSAJE_IMAGEN_PESADA, ComprobanteForm, PedidoPublicoForm,
+)
 from .models import Venta
 from .pedidos import (
-    MENSAJE_TIENDA_SUSPENDIDA, PedidoRechazado, crear_pedido_tienda, leer_cantidades,
+    MENSAJE_TIENDA_SUSPENDIDA, MENSAJE_TIENDA_SUSPENDIDA_COMPROBANTE, ComprobanteRechazado, PedidoRechazado,
+    crear_pedido_tienda, leer_cantidades, motivo_sin_comprobante, registrar_comprobante, ultimo_comprobante,
 )
 
 # S10: mismo límite (10 por minuto por IP) y misma caché `ratelimit` que las rutas públicas del Sprint 0.
 # La IP sale de RATELIMIT_IP_META_KEY (tiendita_project.utils.obtener_ip_cliente), nunca de cabeceras a mano.
 LIMITE_PEDIDOS_POR_IP = '10/m'
+# T4: subir comprobantes tiene su propio grupo (contador aparte) con el mismo límite.
+LIMITE_COMPROBANTES_POR_IP = '10/m'
+# Un envío con el cuerpo más grande que esto no puede traer un archivo de 5 MB: se corta sin leerlo.
+# El margen cubre la cabecera multipart y el campo del monto.
+MAX_BYTES_ENVIO_COMPROBANTE = MAX_BYTES_COMPROBANTE + 256 * 1024
 
 
 def _rechazo(errores, status=400):
@@ -56,12 +64,14 @@ def pedido_crear(request, slug):
     }, status=201)
 
 
-@never_cache
-def pedido_publico(request, slug, token):
-    """Página del pedido: se entra solo con el token UUID de un pedido de la tienda de ESTA empresa."""
-    venta = get_object_or_404(
+def _pedido_de_la_tienda(slug, token):
+    """El pedido de la tienda `slug` con ese token UUID, o 404. Es la única puerta de entrada (S9)."""
+    return get_object_or_404(
         Venta.objects.select_related('empresa'), token=token, empresa__slug=slug, canal='tienda',
     )
+
+
+def _pagina_del_pedido(request, venta, errores_subida=(), monto_previo='', status=200):
     empresa = venta.empresa
     lineas = (
         venta.detalles.values('producto__nombre', 'precio_unitario')
@@ -69,12 +79,58 @@ def pedido_publico(request, slug, token):
         .order_by('producto__nombre')
     )
     recibe_pagos = empresa.acceso_activo
+    paga_al_retirar = venta.metodo_pago == 'efectivo'
     context = {
         'empresa': empresa,
         'venta': venta,
         'lineas': lineas,
-        'paga_al_retirar': venta.metodo_pago == 'efectivo',
+        'paga_al_retirar': paga_al_retirar,
         'cuentas': CuentaBancaria.activas_de(empresa) if venta.metodo_pago == 'transferencia' and recibe_pagos else [],
         'recibe_pagos': recibe_pagos,
+        # T4: solo el último comprobante de ESTE pedido; la imagen no se muestra, solo su estado.
+        'comprobante': None if paga_al_retirar else ultimo_comprobante(venta),
+        'puede_subir': recibe_pagos and motivo_sin_comprobante(venta) is None,
+        'errores_subida': list(errores_subida),
+        'monto_previo': monto_previo,
     }
-    return render(request, 'ventas/pedido_publico.html', context)
+    return render(request, 'ventas/pedido_publico.html', context, status=status)
+
+
+@never_cache
+def pedido_publico(request, slug, token):
+    """Página del pedido: se entra solo con el token UUID de un pedido de la tienda de ESTA empresa."""
+    return _pagina_del_pedido(request, _pedido_de_la_tienda(slug, token))
+
+
+@never_cache
+@ratelimit(group='ventas.comprobante_subir', key='ip', rate=LIMITE_COMPROBANTES_POR_IP, method='POST', block=True)
+@require_POST
+def comprobante_subir(request, slug, token):
+    """Recibe la foto del comprobante de un pedido por transferencia (S5, S6, S9, S10).
+
+    Éxito: crea un `ComprobantePago` pendiente, el pedido sigue en `pendiente_pago` y se vuelve a la página
+    del pedido (302). Error: la misma página con el mensaje (400, o 403 si la tienda está suspendida) y sin
+    guardar nada.
+    """
+    venta = _pedido_de_la_tienda(slug, token)
+    if not venta.empresa.acceso_activo:
+        return _pagina_del_pedido(request, venta, [MENSAJE_TIENDA_SUSPENDIDA_COMPROBANTE], status=403)
+    motivo = motivo_sin_comprobante(venta)
+    if motivo:
+        return _pagina_del_pedido(request, venta, [motivo], status=400)
+    try:
+        largo = int(request.META.get('CONTENT_LENGTH') or 0)
+    except ValueError:
+        largo = 0
+    if largo > MAX_BYTES_ENVIO_COMPROBANTE:
+        return _pagina_del_pedido(request, venta, [MENSAJE_IMAGEN_PESADA], status=400)
+
+    formulario = ComprobanteForm(request.POST, request.FILES)
+    if not formulario.is_valid():
+        monto = request.POST.get('monto_declarado', '')[:20]
+        return _pagina_del_pedido(request, venta, formulario.mensajes(), monto_previo=monto, status=400)
+    try:
+        registrar_comprobante(venta, formulario.cleaned_data['imagen'], formulario.cleaned_data['monto_declarado'])
+    except ComprobanteRechazado as rechazo:
+        return _pagina_del_pedido(request, venta, [rechazo.mensaje], status=400)
+    return redirect('pedido_publico', slug=venta.empresa.slug, token=venta.token)

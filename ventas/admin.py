@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Cliente, Venta, DetalleVenta, ConfiguracionFactura
+from .models import Cliente, ComprobantePago, Venta, DetalleVenta, ConfiguracionFactura
 
 
 class DetalleVentaInline(admin.TabularInline):
@@ -22,6 +22,15 @@ class VentaAdmin(admin.ModelAdmin):
     search_fields = ['cliente__nombre']
     inlines = [DetalleVentaInline]
     readonly_fields = ['token', 'creado_en', 'actualizado_en']
+
+
+@admin.register(ComprobantePago)
+class ComprobantePagoAdmin(admin.ModelAdmin):
+    list_display = ['venta', 'monto_declarado', 'estado', 'creado_en', 'revisado_por', 'revisado_en']
+    list_filter = ['estado', 'creado_en']
+    search_fields = ['venta__numero_factura']
+    raw_id_fields = ['venta', 'revisado_por']
+    readonly_fields = ['creado_en']
 
 
 @admin.register(ConfiguracionFactura)

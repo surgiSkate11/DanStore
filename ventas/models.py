@@ -1,6 +1,8 @@
+import os
 import uuid
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -32,6 +34,10 @@ CANALES_PEDIDO = ('tienda', 'whatsapp')
 def redondear_dinero(valor):
     """Redondea a centavos con ROUND_HALF_UP (0.045 -> 0.05)."""
     return Decimal(valor).quantize(CENTAVO, rounding=ROUND_HALF_UP)
+
+
+# Extensiones que puede llevar un comprobante guardado (las fija el formato verificado con Pillow).
+EXTENSIONES_COMPROBANTE = {'.jpg', '.png', '.webp'}
 
 
 class Venta(models.Model):
@@ -279,6 +285,53 @@ class DetalleVenta(models.Model):
     
     def __str__(self):
         return f"{self.producto.tipo_producto} - ${self.precio_unitario}"
+
+
+def ruta_comprobante(instancia, nombre_original):
+    """Nombre aleatorio para el archivo del comprobante (S6): nunca se usa el nombre que mandó el cliente.
+
+    Solo se conserva la extensión si es de un formato de imagen permitido; el formulario ya la fija
+    según el formato que Pillow verificó.
+    """
+    extension = os.path.splitext(nombre_original)[1].lower()
+    if extension not in EXTENSIONES_COMPROBANTE:
+        extension = ''
+    return f'comprobantes/{timezone.now():%Y/%m}/{uuid.uuid4().hex}{extension}'
+
+
+class ComprobantePago(models.Model):
+    """Foto de la transferencia que sube el cliente para pagar un pedido (Sprint 1, S5 y S6).
+
+    Se llega a ella solo desde su pedido (por el token de la `Venta`); no hay rutas públicas por id.
+    El dueño la revisa en T5: `revisado_por` y `revisado_en` quedan vacíos hasta entonces.
+    """
+    ESTADO_CHOICES = [
+        ('pendiente', 'En revisión'),
+        ('aprobado', 'Aprobado'),
+        ('rechazado', 'Rechazado'),
+    ]
+
+    venta = models.ForeignKey(Venta, on_delete=models.CASCADE, related_name='comprobantes', verbose_name='Pedido')
+    imagen = models.ImageField(upload_to=ruta_comprobante, verbose_name='Imagen del comprobante')
+    monto_declarado = models.DecimalField(
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))],
+        verbose_name='Monto declarado',
+    )
+    estado = models.CharField(max_length=10, choices=ESTADO_CHOICES, default='pendiente', verbose_name='Estado')
+    revisado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='comprobantes_revisados', verbose_name='Revisado por',
+    )
+    revisado_en = models.DateTimeField(null=True, blank=True, verbose_name='Revisado en')
+    creado_en = models.DateTimeField(auto_now_add=True, verbose_name='Subido en')
+
+    class Meta:
+        verbose_name = 'Comprobante de pago'
+        verbose_name_plural = 'Comprobantes de pago'
+        ordering = ['-creado_en', '-id']
+
+    def __str__(self):
+        return f'Comprobante {self.get_estado_display()} de {self.venta.numero_factura} (${self.monto_declarado})'
 
 
 class ConfiguracionFactura(models.Model):

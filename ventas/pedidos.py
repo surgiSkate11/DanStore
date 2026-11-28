@@ -15,7 +15,7 @@ from django.db import transaction
 
 from clientes.models import Cliente
 from productos.models import Producto
-from ventas.models import ConfiguracionFactura, DetalleVenta, Venta
+from ventas.models import ComprobantePago, ConfiguracionFactura, DetalleVenta, Venta
 
 # Cada unidad es una fila de DetalleVenta (L3): se limita el pedido para que un solo envío no cree miles de filas.
 MAX_UNIDADES_POR_PEDIDO = 100
@@ -171,3 +171,77 @@ def crear_pedido_tienda(empresa, datos, cantidades):
     except ValidationError as error:
         raise PedidoRechazado(_errores_de_validacion(error))
     return venta
+
+
+# ── Comprobante de pago (T4: S5, S6, S9) ─────────────────────────────────────────────────────────────
+# Mientras un comprobante está en revisión el cliente puede subir otro (por ejemplo si se equivocó de foto):
+# el más reciente es el que cuenta. Se limita cuántos en revisión puede juntar un pedido para que un
+# solo enlace no llene el almacenamiento (además del límite de 10 subidas por minuto por IP).
+MAX_COMPROBANTES_EN_REVISION = 5
+MENSAJE_TIENDA_SUSPENDIDA_COMPROBANTE = 'Esta tienda no está recibiendo pagos por ahora. Contáctala antes de pagar.'
+MENSAJE_PAGO_EN_EFECTIVO = 'Este pedido se paga en efectivo al retirar: no necesita comprobante.'
+MENSAJE_PEDIDO_SIN_COMPROBANTE = 'Este pedido ya no acepta comprobantes.'
+MENSAJE_DEMASIADOS_COMPROBANTES = (
+    f'Ya subiste varios comprobantes en revisión ({MAX_COMPROBANTES_EN_REVISION}). '
+    'Espera a que el negocio los revise.'
+)
+
+
+class ComprobanteRechazado(Exception):
+    """El comprobante no se pudo registrar. `mensaje` está listo para mostrarse al cliente."""
+
+    def __init__(self, mensaje):
+        super().__init__(mensaje)
+        self.mensaje = mensaje
+
+
+def motivo_sin_comprobante(venta):
+    """Por qué un pedido no acepta comprobante, o None si lo acepta.
+
+    Solo los pedidos por transferencia en `pendiente_pago` lo aceptan. No mira la suscripción de la
+    empresa: eso lo decide la vista (`empresa.acceso_activo`).
+    """
+    if venta.metodo_pago != 'transferencia':
+        return MENSAJE_PAGO_EN_EFECTIVO
+    if venta.estado != 'pendiente_pago':
+        return MENSAJE_PEDIDO_SIN_COMPROBANTE
+    return None
+
+
+def ultimo_comprobante(venta):
+    """El comprobante más reciente de ESTE pedido (o None). Nunca mira pedidos ajenos."""
+    return venta.comprobantes.order_by('-creado_en', '-id').first()
+
+
+def _revisar_pedido(venta):
+    """Lanza `ComprobanteRechazado` si el pedido ya no puede recibir otro comprobante (estado, pago o tope)."""
+    motivo = motivo_sin_comprobante(venta)
+    if motivo:
+        raise ComprobanteRechazado(motivo)
+    if venta.comprobantes.filter(estado='pendiente').count() >= MAX_COMPROBANTES_EN_REVISION:
+        raise ComprobanteRechazado(MENSAJE_DEMASIADOS_COMPROBANTES)
+
+
+def registrar_comprobante(venta, imagen, monto_declarado):
+    """Guarda un comprobante `pendiente` para el pedido; el pedido sigue en `pendiente_pago` (S8).
+
+    `imagen` ya debe estar verificada y limpia (ver `ComprobanteForm`). Orden, para no bloquear el pedido
+    mientras el archivo viaja al almacenamiento (Cloudinary):
+    1. se revisa el pedido sin bloqueo (rechaza rápido, sin subir nada);
+    2. se sube el archivo;
+    3. con el pedido bloqueado se vuelve a revisar con los datos actuales y se crea la fila; si esa segunda
+       revisión (o la base) falla, se borra el archivo recién subido para no dejar basura.
+    """
+    _revisar_pedido(venta)
+    comprobante = ComprobantePago(venta=venta, monto_declarado=monto_declarado)
+    comprobante.imagen.save(imagen.name, imagen, save=False)
+    try:
+        with transaction.atomic():
+            actual = Venta.objects.select_for_update().get(pk=venta.pk)
+            _revisar_pedido(actual)
+            comprobante.venta = actual
+            comprobante.save()
+    except BaseException:
+        comprobante.imagen.storage.delete(comprobante.imagen.name)
+        raise
+    return comprobante
