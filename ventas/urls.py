@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import views, views_panel_pedidos
 
 urlpatterns = [
     # Lista de ventas
@@ -13,6 +13,10 @@ urlpatterns = [
     
     # Búsqueda de productos para la venta rápida
     path('api/productos/', views.api_buscar_productos, name='api_buscar_productos'),
+
+    # Panel de pedidos del dueño (T5): lista y acciones (POST)
+    path('pedidos/', views_panel_pedidos.panel_pedidos, name='panel_pedidos'),
+    path('pedidos/<int:venta_id>/<str:accion>/', views_panel_pedidos.panel_pedido_accion, name='panel_pedido_accion'),
 
     # Editar venta
     path('<int:venta_id>/editar/', views.editar_venta, name='editar_venta'),

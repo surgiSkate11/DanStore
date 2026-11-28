@@ -8,14 +8,17 @@ Reglas que este módulo no reescribe y reutiliza:
 - número de factura: `Venta.save()` (el mismo generador del mostrador);
 - reglas de domicilio, efectivo y fecha/hora de entrega: `Venta.clean()` vía `full_clean()`.
 """
+from collections import Counter, namedtuple
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.http import Http404
+from django.utils import timezone
 
 from clientes.models import Cliente
 from productos.models import Producto
-from ventas.models import ComprobantePago, ConfiguracionFactura, DetalleVenta, Venta
+from ventas.models import CANALES_PEDIDO, ComprobantePago, ConfiguracionFactura, DetalleVenta, Venta
 
 # Cada unidad es una fila de DetalleVenta (L3): se limita el pedido para que un solo envío no cree miles de filas.
 MAX_UNIDADES_POR_PEDIDO = 100
@@ -245,3 +248,201 @@ def registrar_comprobante(venta, imagen, monto_declarado):
         comprobante.imagen.storage.delete(comprobante.imagen.name)
         raise
     return comprobante
+
+
+# ── Panel del dueño (T5: S7, S9, S14) ────────────────────────────────────────────────────────────────
+# Todas las reglas de estado viven en TRANSICIONES_PEDIDO. Cada fila es (acción, estado de origen) y dice
+# a qué estado pasa el pedido, con qué método de pago se puede y qué hace con el comprobante más reciente.
+#
+# El stock NO tiene una marca aparte: se deriva del estado. Un pedido retiene stock (ya se descontó)
+# mientras está en pagado, en_preparacion, listo o completada. Pasar de un estado sin stock a uno con stock
+# descuenta; pasar de uno con stock a uno sin stock (solo cancelar) devuelve. `anulada` es terminal, así que
+# un pedido anulado no puede devolver el stock dos veces. Si alguien cambiara el estado a mano (admin), esta
+# derivación deja de ser fiable: el panel es el único camino previsto para mover un pedido.
+ESTADOS_CON_STOCK_RETENIDO = ('pagado', 'en_preparacion', 'listo', 'completada')
+
+Transicion = namedtuple(
+    'Transicion', 'hasta metodo_pago comprobante_a mensaje tipo_entrega', defaults=(None,),
+)
+# comprobante_a: estado al que pasa el comprobante más reciente (que debe estar `pendiente`), o None si
+# la acción no usa comprobante. metodo_pago y tipo_entrega: lo que exige la acción, o None si sirve cualquiera
+# (el efectivo solo se acepta con retiro: S14).
+TRANSICIONES_PEDIDO = {
+    ('confirmar_pago', 'pendiente_pago'): Transicion('pagado', 'transferencia', 'aprobado', 'Pago confirmado.'),
+    ('rechazar_pago', 'pendiente_pago'): Transicion(
+        'pendiente_pago', 'transferencia', 'rechazado', 'Pago rechazado: el cliente puede subir otro comprobante.'),
+    ('aceptar_efectivo', 'pendiente_pago'): Transicion(
+        'en_preparacion', 'efectivo', None, 'Pedido aceptado: pasa a preparación.', tipo_entrega='retiro'),
+    ('avanzar', 'pagado'): Transicion('en_preparacion', None, None, 'El pedido está en preparación.'),
+    ('avanzar', 'en_preparacion'): Transicion('listo', None, None, 'El pedido está listo.'),
+    ('avanzar', 'listo'): Transicion('completada', None, None, 'El pedido fue entregado.'),
+    ('cancelar', 'pendiente_pago'): Transicion('anulada', None, None, 'Pedido cancelado.'),
+    ('cancelar', 'pagado'): Transicion('anulada', None, None, 'Pedido cancelado.'),
+    ('cancelar', 'en_preparacion'): Transicion('anulada', None, None, 'Pedido cancelado.'),
+    ('cancelar', 'listo'): Transicion('anulada', None, None, 'Pedido cancelado.'),
+}
+ACCIONES_PEDIDO = tuple(dict.fromkeys(accion for accion, _ in TRANSICIONES_PEDIDO))
+
+MENSAJE_ACCION_NO_VALIDA = 'Esa acción no se puede hacer con el pedido en su estado actual. No se cambió nada.'
+MENSAJE_SIN_COMPROBANTE_EN_REVISION = 'El pedido no tiene un comprobante en revisión. No se cambió nada.'
+MENSAJE_METODO_NO_VALIDO = 'Esa acción no corresponde al método de pago de este pedido. No se cambió nada.'
+MENSAJE_EFECTIVO_SOLO_RETIRO = 'Los pedidos en efectivo solo se aceptan para retiro en el local. No se cambió nada.'
+# D1: el formulario del panel manda el estado que el dueño tenía en pantalla; si ya no coincide, no se hace nada.
+MENSAJE_PEDIDO_CAMBIO = 'El pedido ya cambió de estado; revisa el panel.'
+# D2: confirmar y rechazar actúan sobre el comprobante que el dueño estaba viendo, no sobre uno que llegó después.
+MENSAJE_COMPROBANTE_CAMBIO = 'El comprobante cambió: el cliente subió otro. Revisa el panel e inténtalo de nuevo.'
+MENSAJE_PRODUCTOS_CAMBIARON = 'Los productos del pedido cambiaron mientras se procesaba. Revisa el panel; no se cambió nada.'
+
+
+class AccionRechazada(Exception):
+    """La acción no se aplicó y nada cambió. `mensaje` está listo para mostrarse al dueño."""
+
+    def __init__(self, mensaje):
+        super().__init__(mensaje)
+        self.mensaje = mensaje
+
+
+def _problema_de_transicion(venta, transicion, comprobante):
+    """Mensaje si `transicion` no se puede aplicar a `venta` ahora; None si se puede."""
+    if transicion is None:
+        return MENSAJE_ACCION_NO_VALIDA
+    if transicion.metodo_pago and venta.metodo_pago != transicion.metodo_pago:
+        return MENSAJE_METODO_NO_VALIDO
+    if transicion.tipo_entrega and venta.tipo_entrega != transicion.tipo_entrega:
+        return MENSAJE_EFECTIVO_SOLO_RETIRO
+    if transicion.comprobante_a and (comprobante is None or comprobante.estado != 'pendiente'):
+        return MENSAJE_SIN_COMPROBANTE_EN_REVISION
+    return None
+
+
+def acciones_disponibles(venta, comprobante):
+    """Acciones que el panel ofrece para este pedido, salidas de la misma tabla que las valida."""
+    return [
+        accion for accion in ACCIONES_PEDIDO
+        if _problema_de_transicion(venta, TRANSICIONES_PEDIDO.get((accion, venta.estado)), comprobante) is None
+    ]
+
+
+def _unidades_del_pedido(venta):
+    """{producto_id: unidades} según las filas de detalle (una por unidad). No bloquea nada."""
+    return Counter(venta.detalles.values_list('producto_id', flat=True))
+
+
+def _bloquear_productos(venta, unidades):
+    """{producto_id: producto} de la empresa de la venta, bloqueados en orden de pk."""
+    return {
+        p.pk: p
+        for p in Producto.objects.select_for_update().filter(pk__in=unidades, empresa=venta.empresa).order_by('pk')
+    }
+
+
+def _descontar_stock(venta, productos, unidades):
+    """Descuenta una unidad por fila de detalle. Si algo no alcanza no toca nada (`AccionRechazada`).
+
+    Misma regla de estado que el mostrador: sin stock el producto queda `vendido` (a nombre del cliente);
+    si queda stock conserva su estado, salvo un `vendido` con stock (dato viejo), que pasa a `disponible`.
+    """
+    for producto_id, cantidad in sorted(unidades.items()):
+        producto = productos.get(producto_id)
+        if producto is None:
+            raise AccionRechazada('Uno de los productos del pedido ya no existe. No se cambió nada.')
+        if cantidad > producto.stock:
+            quedan = f'solo quedan {producto.stock}' if producto.stock else 'está agotado'
+            raise AccionRechazada(
+                f'No hay stock suficiente de "{producto.nombre}": el pedido pide {cantidad} y {quedan}. '
+                'No se cambió nada.'
+            )
+    for producto_id, cantidad in unidades.items():
+        producto = productos[producto_id]
+        producto.stock -= cantidad
+        if producto.stock <= 0:
+            producto.estado = 'vendido'
+            producto.vendido_a = venta.nombre_cliente
+        elif producto.estado == 'vendido':
+            # Dato viejo incoherente (vendido con stock): al quedar stock, la regla de Producto lo pide disponible.
+            producto.estado = 'disponible'
+            producto.vendido_a = ''
+        producto.save(update_fields=['estado', 'stock', 'vendido_a', 'actualizado_en'])
+
+
+def _devolver_stock(productos, unidades):
+    """Devuelve las unidades descontadas. Un producto `vendido` vuelve a `disponible` (regla de Producto)."""
+    for producto_id, cantidad in unidades.items():
+        producto = productos.get(producto_id)
+        if producto is None:
+            continue  # el producto se borró: no hay stock que devolver
+        producto.stock += cantidad
+        if producto.estado == 'vendido' and producto.stock > 0:
+            producto.estado = 'disponible'
+            producto.vendido_a = ''
+        producto.save(update_fields=['estado', 'stock', 'vendido_a', 'actualizado_en'])
+
+
+def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None, comprobante_id=None):
+    """Aplica una acción del dueño a un pedido de SU empresa y devuelve el mensaje de éxito.
+
+    `estado_actual` y `comprobante_id` son lo que el dueño tenía en pantalla (campos ocultos del formulario).
+    Si el pedido ya cambió de estado, o llegó otro comprobante, no se hace nada: así un doble toque no avanza
+    dos pasos y nunca se aprueba un comprobante que el dueño no vio.
+
+    - Otra empresa, venta de mostrador o id inexistente: `Http404` (nada se revela ni cambia).
+    - Acción no válida para el estado, método de pago, entrega, comprobante o stock: `AccionRechazada`, sin cambios.
+
+    Orden de bloqueos (el mismo que la venta de mostrador, productos y luego venta, para no cruzarse con ella):
+    1. se leen sin bloquear la venta y sus unidades por producto, y se decide si la acción mueve stock;
+    2. si lo mueve, se bloquean los productos por pk;
+    3. se bloquea la venta, se vuelve a leer y se rechaza si cambió el estado o los productos.
+    SQLite no emite FOR UPDATE: la concurrencia real solo se puede probar en PostgreSQL.
+    """
+    if accion not in ACCIONES_PEDIDO:
+        raise Http404('Acción desconocida.')
+    with transaction.atomic():
+        previa = Venta.objects.filter(pk=venta_id, empresa=empresa, canal__in=CANALES_PEDIDO).first()
+        if previa is None:
+            raise Http404('Pedido no encontrado.')
+        transicion = TRANSICIONES_PEDIDO.get((accion, previa.estado))
+        unidades = _unidades_del_pedido(previa)
+        mueve_stock = transicion is not None and (
+            (previa.estado in ESTADOS_CON_STOCK_RETENIDO) != (transicion.hasta in ESTADOS_CON_STOCK_RETENIDO)
+        )
+        productos = _bloquear_productos(previa, unidades) if mueve_stock else {}
+
+        venta = (
+            Venta.objects.select_for_update()
+            .filter(pk=venta_id, empresa=empresa, canal__in=CANALES_PEDIDO)
+            .first()
+        )
+        if venta is None:
+            raise Http404('Pedido no encontrado.')
+        if estado_actual != venta.estado or venta.estado != previa.estado:
+            raise AccionRechazada(MENSAJE_PEDIDO_CAMBIO)
+        if _unidades_del_pedido(venta) != unidades:
+            raise AccionRechazada(MENSAJE_PRODUCTOS_CAMBIARON)
+
+        comprobante = ultimo_comprobante(venta)
+        problema = _problema_de_transicion(venta, transicion, comprobante)
+        if problema:
+            raise AccionRechazada(problema)
+        if transicion.comprobante_a and str(comprobante.pk) != str(comprobante_id or '').strip():
+            raise AccionRechazada(MENSAJE_COMPROBANTE_CAMBIO)
+
+        retenia = venta.estado in ESTADOS_CON_STOCK_RETENIDO
+        retiene = transicion.hasta in ESTADOS_CON_STOCK_RETENIDO
+        if retiene and not retenia:
+            _descontar_stock(venta, productos, unidades)
+        elif retenia and not retiene:
+            _devolver_stock(productos, unidades)
+
+        if transicion.comprobante_a:
+            revisado_en = timezone.now()
+            # Los demás comprobantes en revisión del mismo pedido quedan resueltos: ninguno queda pendiente para siempre.
+            venta.comprobantes.filter(estado='pendiente').exclude(pk=comprobante.pk).update(
+                estado='rechazado', revisado_por=usuario, revisado_en=revisado_en)
+            comprobante.estado = transicion.comprobante_a
+            comprobante.revisado_por = usuario
+            comprobante.revisado_en = revisado_en
+            comprobante.save(update_fields=['estado', 'revisado_por', 'revisado_en'])
+        if transicion.hasta != venta.estado:
+            venta.estado = transicion.hasta
+            venta.save(update_fields=['estado', 'actualizado_en'])
+    return transicion.mensaje

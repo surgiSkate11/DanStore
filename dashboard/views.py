@@ -881,6 +881,9 @@ def saas_editar_registro(request, app_label, model_name, object_id):
         FormularioDinamico = modelform_factory(
             Modelo, exclude=['fecha_inicio', 'fecha_vencimiento'], help_texts=AYUDA_SUSCRIPCION,
         )
+    elif Modelo is Venta:
+        # El estado de un pedido solo cambia desde el panel de pedidos: el stock descontado se deriva de él.
+        FormularioDinamico = modelform_factory(Modelo, exclude=['estado'])
     else:
         FormularioDinamico = modelform_factory(Modelo, exclude=[])
 

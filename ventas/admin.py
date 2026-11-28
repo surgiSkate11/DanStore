@@ -21,7 +21,8 @@ class VentaAdmin(admin.ModelAdmin):
     list_filter = ['canal', 'estado', 'fecha', 'creado_en']
     search_fields = ['cliente__nombre']
     inlines = [DetalleVentaInline]
-    readonly_fields = ['token', 'creado_en', 'actualizado_en']
+    # El estado solo cambia desde el panel de pedidos: el stock descontado se deriva de él (ventas/pedidos.py).
+    readonly_fields = ['token', 'estado', 'creado_en', 'actualizado_en']
 
 
 @admin.register(ComprobantePago)

@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+
+{% block title %}Pedidos - {{ empresa.nombre|default:app_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .pedidos-tabs { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .5rem; margin-bottom: 1rem; }
+    .pedidos-tabs a { white-space: nowrap; }
+    .pedido-card { border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.06); margin-bottom: 1rem; overflow: hidden; }
+    .pedido-card .pedido-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .75rem 1rem; border-bottom: 1px solid #f1f1f1; }
+    .pedido-card .pedido-cuerpo { padding: 1rem; display: grid; gap: 1rem; grid-template-columns: 1fr; }
+    @media (min-width: 768px) { .pedido-card .pedido-cuerpo { grid-template-columns: 1fr 1fr 220px; } }
+    .pedido-card dl { margin: 0; font-size: .92rem; }
+    .pedido-card dt { font-weight: 600; color: #6b7280; font-size: .78rem; text-transform: uppercase; letter-spacing: .02em; margin-top: .5rem; }
+    .pedido-card dt:first-child { margin-top: 0; }
+    .pedido-card dd { margin: 0; overflow-wrap: anywhere; }
+    .pedido-comprobante img { width: 100%; max-height: 260px; object-fit: contain; border: 1px solid #e5e7eb; border-radius: 8px; background: #f9fafb; }
+    .pedido-acciones { display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem 1rem; border-top: 1px solid #f1f1f1; background: #fafafa; }
+    .pedido-acciones form { margin: 0; }
+    .pedido-acciones .btn { min-height: 44px; }
+    @media (max-width: 575px) { .pedido-acciones form, .pedido-acciones .btn { width: 100%; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-2 px-md-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h1 class="h3 mb-0"><i class="bi bi-bag-check"></i> Pedidos</h1>
+        <a href="{% url 'lista_ventas' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-receipt"></i> Ver facturas</a>
+    </div>
+
+    <nav class="pedidos-tabs" aria-label="Filtrar pedidos por estado">
+        {% for codigo, nombre, cantidad in pestanas %}
+        <a href="{% url 'panel_pedidos' %}?estado={{ codigo }}"
+           class="btn btn-sm {% if codigo == filtro %}btn-primary{% else %}btn-outline-primary{% endif %}">
+            {{ nombre }} <span class="badge bg-light text-dark">{{ cantidad }}</span>
+        </a>
+        {% endfor %}
+    </nav>
+
+    {% for venta in pedidos %}
+    <article class="pedido-card">
+        <div class="pedido-cabecera">
+            <strong>{{ venta.numero_factura }}</strong>
+            <span class="badge {% if venta.estado == 'anulada' %}bg-secondary{% elif venta.estado == 'completada' %}bg-success{% elif venta.estado == 'pendiente_pago' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">{{ venta.get_estado_display }}</span>
+        </div>
+        <div class="pedido-cuerpo">
+            <dl>
+                <dt>Cliente</dt>
+                <dd>{{ venta.nombre_cliente|default:venta.cliente.nombre }}</dd>
+                <dt>Teléfono</dt>
+                <dd>{{ venta.telefono_contacto|default:"—" }}</dd>
+                <dt>Entrega</dt>
+                <dd>{{ venta.get_tipo_entrega_display }}{% if venta.fecha_hora_entrega %} · {{ venta.fecha_hora_entrega|date:"d/m/Y" }} {{ venta.fecha_hora_entrega|time:"H:i" }}{% endif %}</dd>
+                {% if venta.tipo_entrega == 'domicilio' %}
+                <dt>Dirección</dt>
+                <dd>{{ venta.direccion_entrega }}</dd>
+                {% endif %}
+            </dl>
+            <dl>
+                <dt>Productos</dt>
+                <dd>{% for p in venta.productos_resumen %}{{ p.cantidad }} × {{ p.nombre }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>
+                <dt>Método de pago</dt>
+                <dd>{{ venta.get_metodo_pago_display }}</dd>
+                <dt>Total</dt>
+                <dd><strong>${{ venta.total|floatformat:2 }}</strong></dd>
+            </dl>
+            <div class="pedido-comprobante">
+                {% if venta.metodo_pago == 'transferencia' %}
+                    {% if venta.comprobante %}
+                    <a href="{{ venta.comprobante.imagen.url }}" target="_blank" rel="noopener">
+                        <img src="{{ venta.comprobante.imagen.url }}" alt="Comprobante de {{ venta.numero_factura }}" loading="lazy">
+                    </a>
+                    <div class="small mt-1">
+                        Declaró ${{ venta.comprobante.monto_declarado|floatformat:2 }} ·
+                        <span class="fw-semibold">{{ venta.comprobante.get_estado_display }}</span>
+                    </div>
+                    {% else %}
+                    <p class="text-muted small mb-0">El cliente aún no subió su comprobante.</p>
+                    {% endif %}
+                {% else %}
+                    <p class="text-muted small mb-0">Paga en efectivo al retirar. No lleva comprobante.</p>
+                {% endif %}
+            </div>
+        </div>
+        {% if venta.acciones %}
+        <div class="pedido-acciones">
+            {% for accion in venta.acciones %}
+            <form method="post" action="{% url 'panel_pedido_accion' venta.id accion.codigo %}"
+                  {% if accion.confirmacion %}onsubmit="return confirm('{{ accion.confirmacion|escapejs }}');"{% endif %}>
+                {% csrf_token %}
+                <input type="hidden" name="filtro" value="{{ filtro }}">
+                <input type="hidden" name="estado_actual" value="{{ venta.estado }}">
+                {% if accion.usa_comprobante and venta.comprobante %}<input type="hidden" name="comprobante_id" value="{{ venta.comprobante.id }}">{% endif %}
+                <button type="submit" class="btn {{ accion.estilo }}">{{ accion.etiqueta }}</button>
+            </form>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </article>
+    {% empty %}
+    <div class="alert alert-light border text-center">No hay pedidos en esta vista.</div>
+    {% endfor %}
+
+    {% if pedidos|length >= limite %}
+    <p class="text-muted small">Se muestran los {{ limite }} pedidos más recientes de esta vista.</p>
+    {% endif %}
+</div>
+{% endblock %}
