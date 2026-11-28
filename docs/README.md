@@ -16,7 +16,7 @@ El orden de los Sprints 7 a 12 lo deciden los clientes del piloto. Las versiones
 | Sprint | Documento | Objetivo | Estado |
 | --- | --- | --- | --- |
 | 0 | Resumen en `odd/tasks/sprint-0-cimientos.md` (pasos en la sección 5 de la guía) | Cerrar los riesgos C1 a C7: seguro y con pruebas | Terminado |
-| 1 | [Sprint 1 — Pedidos con transferencia](Sprint%201%20—%20Pedidos%20con%20transferencia.md) | Facturación rápida en mostrador y pedidos con pago por transferencia | En curso |
+| 1 | [Sprint 1 — Pedidos con transferencia](Sprint%201%20—%20Pedidos%20con%20transferencia.md) | Facturación rápida en mostrador y pedidos con pago por transferencia (tareas 3.10–3.17 hechas; falta la prueba en staging) | En curso |
 | 2 | [Sprint 2 — Avisos al dueño y panel del día](Sprint%202%20—%20Avisos%20al%20dueño%20y%20panel%20del%20día.md) | Avisos de pedidos por WhatsApp y panel del día | Pendiente |
 | 3 | [Sprint 3 — Asistente, consultas por WhatsApp](Sprint%203%20—%20Asistente,%20consultas%20por%20WhatsApp.md) | El asistente responde consultas del cliente | Pendiente |
 | 4 | [Sprint 4 — Asistente, pedidos por WhatsApp](Sprint%204%20—%20Asistente,%20pedidos%20por%20WhatsApp.md) | El asistente toma pedidos y comprobantes; privacidad y límites | Pendiente |
@@ -36,3 +36,4 @@ El orden de los Sprints 7 a 12 lo deciden los clientes del piloto. Las versiones
 - Definición de terminado: criterios de aceptación como pruebas, prueba de aislamiento entre empresas, CI en verde, funciona en 400 px, textos en español y probado en staging (`https://danstore-staging.onrender.com`) por alguien que no lo programó.
 - Infraestructura: Render, base de datos Neon PostgreSQL y Cloudflare delante.
 - Toda dependencia nueva requiere aprobación del dueño y versión fija.
+- Antes de desplegar, `migrate` va primero; las notas de cada sprint están en su documento.
