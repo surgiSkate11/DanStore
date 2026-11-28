@@ -10,6 +10,7 @@ Reglas que este módulo no reescribe y reutiliza:
 """
 from collections import Counter, namedtuple
 from decimal import Decimal
+from urllib.parse import quote
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -37,6 +38,22 @@ class PedidoRechazado(Exception):
     def __init__(self, errores):
         super().__init__(errores)
         self.errores = errores
+
+
+def enlace_whatsapp_pedido(venta, url_pedido):
+    """Enlace `wa.me` para que el cliente avise al negocio de su pedido (S12), o '' si no hay número.
+
+    El número es solo el de `venta.empresa` (nunca otro) y se reduce a dígitos, como pide wa.me. `url_pedido`
+    debe ser absoluta. El pedido ya está guardado: el aviso es opcional y no cambia nada en el servidor.
+    """
+    numero = ''.join(c for c in (venta.empresa.telefono_whatsapp or '') if c.isdigit())
+    if not numero:
+        return ''
+    mensaje = (
+        f'¡Hola! Acabo de hacer el pedido {venta.numero_factura} en {venta.empresa.nombre}. '
+        f'Puedes ver los detalles aquí: {url_pedido}'
+    )
+    return f'https://wa.me/{numero}?text={quote(mensaje, safe="")}'
 
 
 def porcentaje_iva_tienda(empresa):

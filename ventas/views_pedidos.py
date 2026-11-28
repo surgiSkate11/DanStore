@@ -19,7 +19,7 @@ from .forms_pedidos import (
 from .models import Venta
 from .pedidos import (
     MENSAJE_TIENDA_SUSPENDIDA, MENSAJE_TIENDA_SUSPENDIDA_COMPROBANTE, ComprobanteRechazado, PedidoRechazado,
-    crear_pedido_tienda, leer_cantidades, motivo_sin_comprobante, registrar_comprobante, ultimo_comprobante,
+    crear_pedido_tienda, enlace_whatsapp_pedido, leer_cantidades, motivo_sin_comprobante, registrar_comprobante, ultimo_comprobante,
 )
 
 # S10: mismo límite (10 por minuto por IP) y misma caché `ratelimit` que las rutas públicas del Sprint 0.
@@ -57,10 +57,13 @@ def pedido_crear(request, slug):
     except PedidoRechazado as rechazo:
         return _rechazo(rechazo.errores)
 
+    url = reverse('pedido_publico', args=[empresa.slug, venta.token])
     return JsonResponse({
         'ok': True,
         'numero': venta.numero_factura,
-        'url': reverse('pedido_publico', args=[empresa.slug, venta.token]),
+        'url': url,
+        # S12: aviso opcional; '' si el negocio no tiene WhatsApp. El pedido ya está guardado.
+        'whatsapp_url': enlace_whatsapp_pedido(venta, request.build_absolute_uri(url)),
     }, status=201)
 
 
@@ -92,6 +95,8 @@ def _pagina_del_pedido(request, venta, errores_subida=(), monto_previo='', statu
         'puede_subir': recibe_pagos and motivo_sin_comprobante(venta) is None,
         'errores_subida': list(errores_subida),
         'monto_previo': monto_previo,
+        'whatsapp_url': enlace_whatsapp_pedido(
+            venta, request.build_absolute_uri(reverse('pedido_publico', args=[empresa.slug, venta.token]))),
     }
     return render(request, 'ventas/pedido_publico.html', context, status=status)
 

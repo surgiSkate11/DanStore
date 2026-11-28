@@ -885,6 +885,15 @@
         .order-summary .order-total { font-weight: 700; font-size: 1.05rem; }
         .order-errors { color: #b91c1c; background: #fee2e2; border-radius: var(--radius-sm); padding: 10px 12px; font-size: 0.85rem; }
         .order-errors ul { margin: 0; padding-left: 18px; }
+        .order-done { display: none; flex-direction: column; gap: 12px; padding: 24px 20px; flex: 1; overflow-y: auto; }
+        .cart-drawer.order-sent .order-form,
+        .cart-drawer.order-sent .cart-body,
+        .cart-drawer.order-sent .cart-footer { display: none !important; }
+        .cart-drawer.order-sent .order-done { display: flex; }
+        .order-done [hidden] { display: none !important; }
+        .order-done h3 { margin: 0; font-size: 1.1rem; }
+        .order-done p { margin: 0; font-size: 0.9rem; color: var(--ink-muted); }
+        .order-done a.btn-checkout { text-decoration: none; text-align: center; justify-content: center; }
         .order-actions { padding: 14px 20px; border-top: 1px solid var(--border); background: var(--surface); }
 
         /* ============================================================
@@ -1403,6 +1412,16 @@
             </button>
         </div>
     </form>
+
+    <!-- Pedido enviado (T7, S12): el pedido ya está guardado; el aviso por WhatsApp es opcional. -->
+    <div class="order-done" id="orderDone" role="status">
+        <h3>¡Pedido <span id="doneNumero"></span> recibido!</h3>
+        <p>Ya quedó guardado. Ahora puedes pagar y seguirlo en la página de tu pedido.</p>
+        <a class="btn-checkout" id="doneLink" href="#"><i class="bi bi-receipt"></i> Ver mi pedido</a>
+        <a class="btn-checkout btn-secondary-checkout" id="doneWhatsapp" href="#" target="_blank" rel="noopener" hidden>
+            <i class="bi bi-whatsapp"></i> Avisar por WhatsApp
+        </a>
+    </div>
 </aside>
 
 <!-- TOAST STACK -->
@@ -1520,6 +1539,7 @@
 
     // ─── CART LOGIC ───────────────────────────────────────────
     function openCart() {
+        cartDrawer.classList.remove('order-sent');
         cartDrawer.classList.add('open');
         cartOverlay.classList.add('open');
         document.body.style.overflow = 'hidden';
@@ -1707,6 +1727,22 @@
     });
     $('btnVolverCarrito').addEventListener('click', () => cartDrawer.classList.remove('checkout-mode'));
 
+    // S12: el pedido ya está guardado; el enlace de WhatsApp lo arma el servidor y es opcional.
+    function showOrderDone(body) {
+        $('doneNumero').textContent = body.numero;
+        $('doneLink').href = body.url;
+        const wa = $('doneWhatsapp');
+        const waUrl = typeof body.whatsapp_url === 'string' && body.whatsapp_url.startsWith('https://wa.me/') ? body.whatsapp_url : '';
+        wa.hidden = !waUrl;
+        if (waUrl) wa.href = waUrl;
+        state.cart = {};
+        renderCart();
+        orderForm.reset();
+        syncEntrega();
+        cartDrawer.classList.remove('checkout-mode');
+        cartDrawer.classList.add('order-sent');
+    }
+
     orderForm.addEventListener('submit', async e => {
         e.preventDefault();
         const items = Object.values(state.cart);
@@ -1727,7 +1763,7 @@
             let body = null;
             try { body = await resp.json(); } catch (_) { /* respuesta que no es JSON */ }
             if (body && body.ok) {
-                window.location.href = body.url;
+                showOrderDone(body);
                 return;
             }
             const messages = body && body.errores ? Object.values(body.errores).flat() : [];

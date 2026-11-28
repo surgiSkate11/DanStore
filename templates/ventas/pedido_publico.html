@@ -30,6 +30,7 @@
         form.comprobante label { font-size: 0.9rem; font-weight: 600; display: grid; gap: 4px; }
         form.comprobante input { font: inherit; padding: 8px; border: 1px solid var(--border); border-radius: 8px; width: 100%; }
         form.comprobante button { font: inherit; font-weight: 600; padding: 10px 14px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; cursor: pointer; }
+        a.whatsapp { display: inline-block; margin-top: 12px; padding: 10px 14px; border-radius: 8px; background: #25D366; color: #fff; font-weight: 600; text-decoration: none; }
         a.volver { display: inline-block; margin-top: 20px; color: var(--brand); }
     </style>
 </head>
@@ -111,6 +112,11 @@
         {% endif %}
     </section>
 
+    {% if whatsapp_url %}
+    <p class="muted" style="margin:16px 0 0">Tu pedido ya está guardado. Si quieres, avisa al negocio por WhatsApp.</p>
+    <a class="whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Avisar por WhatsApp</a>
+    <br>
+    {% endif %}
     <a class="volver" href="{% url 'tienda_publica' empresa.slug %}">Volver a la tienda</a>
 </main>
 </body>
