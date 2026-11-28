@@ -1,0 +1,173 @@
+"""Creación de pedidos de la tienda pública (Sprint 1, T3: S2, S4, S14, S15).
+
+Toda la lógica del pedido vive aquí para que la reutilicen la vista pública, la subida del
+comprobante (T4), la confirmación del dueño (T5) y el aviso por WhatsApp (T7).
+
+Reglas que este módulo no reescribe y reutiliza:
+- precios e IVA: `Venta.calcular_total()` (IVA al final, porcentaje guardado en la venta);
+- número de factura: `Venta.save()` (el mismo generador del mostrador);
+- reglas de domicilio, efectivo y fecha/hora de entrega: `Venta.clean()` vía `full_clean()`.
+"""
+from decimal import Decimal
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+
+from clientes.models import Cliente
+from productos.models import Producto
+from ventas.models import ConfiguracionFactura, DetalleVenta, Venta
+
+# Cada unidad es una fila de DetalleVenta (L3): se limita el pedido para que un solo envío no cree miles de filas.
+MAX_UNIDADES_POR_PEDIDO = 100
+MENSAJE_SIN_PRODUCTOS = 'Agrega al menos un producto al pedido.'
+MENSAJE_PRODUCTO_NO_DISPONIBLE = 'Uno de los productos del carrito ya no está disponible.'
+MENSAJE_TIENDA_SUSPENDIDA = 'Esta tienda no está recibiendo pedidos por ahora.'
+MENSAJE_DEMASIADAS_UNIDADES = f'El pedido no puede tener más de {MAX_UNIDADES_POR_PEDIDO} unidades en total.'
+# Más de 9 dígitos no puede ser un id real ni una cantidad válida; se descarta antes de int() (límite de
+# conversión de Python para cadenas enormes) y antes de la consulta (desbordamiento del entero de la base).
+MAX_DIGITOS = 9
+
+
+class PedidoRechazado(Exception):
+    """El pedido no se pudo crear. `errores` es {campo: [mensajes]} (`__all__` para errores generales)."""
+
+    def __init__(self, errores):
+        super().__init__(errores)
+        self.errores = errores
+
+
+def porcentaje_iva_tienda(empresa):
+    """Porcentaje de IVA que la tienda muestra como estimado; el servidor siempre recalcula.
+
+    Lee la configuración sin crearla (es una página pública que solo consulta). Si el negocio aún no
+    tiene configuración usa el mismo valor por defecto que `ConfiguracionFactura`.
+    """
+    porcentaje = ConfiguracionFactura.objects.filter(empresa=empresa).values_list('porcentaje_iva', flat=True).first()
+    if porcentaje is None:
+        porcentaje = ConfiguracionFactura._meta.get_field('porcentaje_iva').default
+    return Decimal(str(porcentaje))
+
+
+def leer_cantidades(datos):
+    """Lee `cantidad_<id>` del POST → ({producto_id: cantidad}, [errores]). No toca la base de datos.
+
+    Solo se aceptan ids y cantidades enteras positivas; los precios que mande el navegador no se leen.
+    """
+    cantidades, errores = {}, []
+    for clave, valor in datos.items():
+        if not clave.startswith('cantidad_'):
+            continue
+        identificador = clave[len('cantidad_'):]
+        valor = (valor or '').strip()
+        if not (identificador.isascii() and identificador.isdigit() and valor.isascii() and valor.isdigit()):
+            errores.append('Revisa las cantidades del carrito: deben ser números enteros mayores a cero.')
+            continue
+        if len(identificador) > MAX_DIGITOS:
+            errores.append(MENSAJE_PRODUCTO_NO_DISPONIBLE)
+            continue
+        if len(valor) > MAX_DIGITOS:
+            errores.append(MENSAJE_DEMASIADAS_UNIDADES)
+            continue
+        if int(valor) <= 0:
+            errores.append('Revisa las cantidades del carrito: deben ser números enteros mayores a cero.')
+            continue
+        cantidades[int(identificador)] = int(valor)
+    if not cantidades and not errores:
+        errores.append(MENSAJE_SIN_PRODUCTOS)
+    if sum(cantidades.values()) > MAX_UNIDADES_POR_PEDIDO:
+        errores.append(MENSAJE_DEMASIADAS_UNIDADES)
+    return cantidades, list(dict.fromkeys(errores))
+
+
+def _productos_del_pedido(empresa, cantidades):
+    """Productos de ESTA empresa con su cantidad; valida existencia, disponibilidad y stock (sin descontar)."""
+    productos = {p.id: p for p in Producto.objects.filter(pk__in=cantidades, empresa=empresa)}
+    errores = []
+    if len(productos) != len(cantidades):
+        # Mismo mensaje para un id inexistente y para el de otra empresa: no se revela que existe.
+        errores.append(MENSAJE_PRODUCTO_NO_DISPONIBLE)
+    for producto_id, producto in sorted(productos.items()):
+        cantidad = cantidades[producto_id]
+        if producto.estado != 'disponible':
+            errores.append(f'El producto "{producto.nombre}" ya no está disponible.')
+        elif (producto.precio or 0) <= 0:
+            # Un producto sin precio no se vende por la tienda: el pedido saldría en $0.00.
+            errores.append(f'El producto "{producto.nombre}" no se puede pedir en línea porque no tiene precio.')
+        elif producto.stock <= 0:
+            errores.append(f'El producto "{producto.nombre}" está agotado.')
+        elif cantidad > producto.stock:
+            unidades = 'unidad' if producto.stock == 1 else 'unidades'
+            errores.append(f'Solo quedan {producto.stock} {unidades} de "{producto.nombre}".')
+    if errores:
+        raise PedidoRechazado({'productos': errores})
+    return productos
+
+
+def _cliente_del_pedido(empresa, config, cedula, nombre, telefono):
+    """Cliente de la venta según S4. Un cliente que ya existe nunca se modifica.
+
+    - sin cédula: el consumidor final de la configuración (una sola fila para todas las empresas);
+    - cédula que ya existe: se vincula a la empresa con `empresas.add`, sin tocar sus datos;
+    - cédula nueva: se crea con el nombre y teléfono del pedido y se vincula.
+    """
+    if cedula:
+        cliente, _ = Cliente.objects.get_or_create(
+            ruc_cedula=cedula, defaults={'nombre': nombre, 'telefono': telefono},
+        )
+    else:
+        cliente, _ = Cliente.objects.get_or_create(
+            ruc_cedula=(config.id_consumidor_final or '9999999999').strip() or '9999999999',
+            defaults={'nombre': (config.texto_consumidor_final or 'CONSUMIDOR FINAL').strip() or 'CONSUMIDOR FINAL'},
+        )
+    cliente.empresas.add(empresa)
+    return cliente
+
+
+def _errores_de_validacion(error):
+    if hasattr(error, 'message_dict'):
+        return {campo: list(mensajes) for campo, mensajes in error.message_dict.items()}
+    return {'__all__': list(error.messages)}
+
+
+@transaction.atomic
+def crear_pedido_tienda(empresa, datos, cantidades):
+    """Crea el pedido de la tienda pública y devuelve la `Venta` (estado `pendiente_pago`, canal `tienda`).
+
+    `datos` son los `cleaned_data` de `PedidoPublicoForm`; `cantidades` sale de `leer_cantidades`.
+    Todo ocurre en una transacción: si algo falla (`PedidoRechazado`) no queda venta, detalle ni cliente.
+    No descuenta stock: eso lo hace la confirmación del dueño (T5).
+    """
+    productos = _productos_del_pedido(empresa, cantidades)
+    config = ConfiguracionFactura.obtener_configuracion(empresa.id)
+    cedula = datos.get('cedula', '')
+    cliente = _cliente_del_pedido(empresa, config, cedula, datos['nombre'], datos['telefono'])
+
+    venta = Venta(
+        empresa=empresa,
+        cliente=cliente,
+        canal='tienda',
+        estado='pendiente_pago',
+        metodo_pago=datos['metodo_pago'],
+        tipo_entrega=datos['tipo_entrega'],
+        direccion_entrega=datos.get('direccion_entrega', ''),
+        fecha_hora_entrega=datos.get('fecha_hora_entrega'),
+        nombre_cliente=datos['nombre'],
+        telefono_contacto=datos['telefono'],
+        ruc_cliente=cedula or (config.id_consumidor_final or '9999999999'),
+    )
+    try:
+        # El número de factura lo genera save(); la unicidad (empresa, número) se revisa al guardar.
+        venta.full_clean(exclude=['numero_factura'])
+    except ValidationError as error:
+        raise PedidoRechazado(_errores_de_validacion(error))
+    venta.save()
+
+    DetalleVenta.objects.bulk_create([
+        DetalleVenta(venta=venta, producto=productos[producto_id], precio_unitario=productos[producto_id].precio or 0)
+        for producto_id in sorted(cantidades) for _ in range(cantidades[producto_id])
+    ])
+    try:
+        venta.calcular_total()
+    except ValidationError as error:
+        raise PedidoRechazado(_errores_de_validacion(error))
+    return venta

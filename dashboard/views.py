@@ -39,6 +39,7 @@ from tiendita_project.utils import form_errors_to_messages
 from usuarios.models import ModuloSaaS, RolEmpresa
 from usuarios.utils import es_superadmin
 from ventas.models import ESTADOS_VENTA_CERRADA, Venta, DetalleVenta
+from ventas.pedidos import porcentaje_iva_tienda
 
 logger = logging.getLogger(__name__)
 
@@ -1305,7 +1306,11 @@ def tienda_publica(request, slug):
     # OPTIMIZACIÓN: Delegar la agrupación a la Base de Datos (Ahorro de CPU y RAM)
     categorias = Producto.objects.filter(empresa=empresa).exclude(categoria='').values_list('categoria', flat=True).distinct().order_by('categoria')
     
-    context = {'empresa': empresa, 'productos': productos, 'categorias': categorias, 'suspendida': False}
+    context = {
+        'empresa': empresa, 'productos': productos, 'categorias': categorias, 'suspendida': False,
+        # Solo para el desglose estimado del carrito; el servidor recalcula IVA y total al crear el pedido (S2).
+        'porcentaje_iva': porcentaje_iva_tienda(empresa),
+    }
     return render(request, 'dashboard/tienda_publica.html', context)
 
 

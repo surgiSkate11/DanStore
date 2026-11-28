@@ -861,6 +861,33 @@
         .btn-checkout i { font-size: 1.1rem; }
 
         /* ============================================================
+           PEDIDO EN LÍNEA (Sprint 1, T3)
+        ============================================================ */
+        .btn-checkout + .btn-checkout { margin-top: 10px; }
+        .btn-checkout.btn-secondary-checkout {
+            background: transparent; color: var(--ink); border: 1px solid var(--border);
+        }
+        .btn-checkout.btn-secondary-checkout:hover { background: var(--surface-alt); box-shadow: none; }
+        .btn-checkout:disabled { opacity: 0.6; cursor: wait; transform: none; box-shadow: none; }
+        .order-form { display: none; flex-direction: column; flex: 1; min-height: 0; }
+        .cart-drawer.checkout-mode .order-form { display: flex; }
+        .cart-drawer.checkout-mode .cart-body,
+        .cart-drawer.checkout-mode .cart-footer { display: none !important; }
+        .order-fields { flex: 1; overflow-y: auto; padding: 16px 20px; display: grid; gap: 12px; align-content: start; }
+        .order-fields label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--ink-muted); margin-bottom: 4px; }
+        .order-fields input, .order-fields select, .order-fields textarea {
+            width: 100%; box-sizing: border-box; padding: 11px 12px; font: inherit; font-size: 16px;
+            color: var(--ink); background: #fff; border: 1px solid var(--border); border-radius: var(--radius-sm);
+        }
+        .order-fields textarea { resize: vertical; min-height: 64px; }
+        .order-summary { font-size: 0.88rem; border-top: 1px dashed var(--border); padding-top: 12px; display: grid; gap: 4px; }
+        .order-summary div { display: flex; justify-content: space-between; }
+        .order-summary .order-total { font-weight: 700; font-size: 1.05rem; }
+        .order-errors { color: #b91c1c; background: #fee2e2; border-radius: var(--radius-sm); padding: 10px 12px; font-size: 0.85rem; }
+        .order-errors ul { margin: 0; padding-left: 18px; }
+        .order-actions { padding: 14px 20px; border-top: 1px solid var(--border); background: var(--surface); }
+
+        /* ============================================================
            TOAST NOTIFICATIONS
         ============================================================ */
         .toast-stack {
@@ -1310,12 +1337,72 @@
             <span>Total estimado</span>
             <span id="cartTotal">$0.00</span>
         </div>
-        <p class="cart-note"><i class="bi bi-info-circle me-1"></i>El pedido se completa por WhatsApp</p>
-        <button class="btn-checkout" id="btnCheckout">
+        <p class="cart-note"><i class="bi bi-info-circle me-1"></i>Haz tu pedido aquí o escríbenos por WhatsApp</p>
+        <button type="button" class="btn-checkout" id="btnPedido">
+            <i class="bi bi-bag-check"></i>
+            Hacer pedido
+        </button>
+        <button class="btn-checkout btn-secondary-checkout" id="btnCheckout">
             <i class="bi bi-whatsapp"></i>
             Pedir por WhatsApp
         </button>
     </div>
+
+    <!-- Pedido en línea (T3): el carrito se envía por POST a la ruta del pedido; el servidor calcula precios, IVA y total. -->
+    <form class="order-form" id="orderForm" method="post" action="{% url 'pedido_crear' empresa.slug %}" novalidate>
+        {% csrf_token %}
+        <div class="order-fields">
+            <div id="orderErrors" class="order-errors" role="alert" hidden></div>
+            <div>
+                <label for="pedNombre">Nombre</label>
+                <input type="text" id="pedNombre" name="nombre" maxlength="200" autocomplete="name" required>
+            </div>
+            <div>
+                <label for="pedTelefono">Teléfono</label>
+                <input type="tel" id="pedTelefono" name="telefono" maxlength="30" autocomplete="tel" required>
+            </div>
+            <div>
+                <label for="pedCedula">Cédula (opcional)</label>
+                <input type="text" id="pedCedula" name="cedula" maxlength="20" inputmode="numeric" autocomplete="off">
+            </div>
+            <div>
+                <label for="pedTipoEntrega">¿Cómo lo recibes?</label>
+                <select id="pedTipoEntrega" name="tipo_entrega">
+                    <option value="retiro">Retiro en el local</option>
+                    <option value="domicilio">Entrega a domicilio</option>
+                </select>
+            </div>
+            <div id="pedDireccionWrap" hidden>
+                <label for="pedDireccion">Dirección de entrega</label>
+                <textarea id="pedDireccion" name="direccion_entrega" maxlength="500" autocomplete="street-address"></textarea>
+            </div>
+            <div>
+                <label for="pedFecha">Fecha y hora de entrega</label>
+                <input type="datetime-local" id="pedFecha" name="fecha_hora_entrega" step="900" required>
+            </div>
+            <div>
+                <label for="pedMetodo">Método de pago</label>
+                <select id="pedMetodo" name="metodo_pago">
+                    <option value="transferencia">Transferencia</option>
+                    <option value="efectivo">Efectivo al retirar</option>
+                </select>
+            </div>
+            <div class="order-summary" id="orderSummary" data-iva="{{ porcentaje_iva|floatformat:'2u' }}">
+                <div><span>Subtotal</span><span id="sumSubtotal">$0.00</span></div>
+                <div><span>IVA (<span id="sumIvaPct">{{ porcentaje_iva|floatformat:'-2u' }}</span>%)</span><span id="sumIva">$0.00</span></div>
+                <div class="order-total"><span>Total</span><span id="sumTotal">$0.00</span></div>
+            </div>
+        </div>
+        <div class="order-actions">
+            <button type="submit" class="btn-checkout" id="btnConfirmar">
+                <i class="bi bi-check2-circle"></i>
+                Confirmar pedido
+            </button>
+            <button type="button" class="btn-checkout btn-secondary-checkout" id="btnVolverCarrito">
+                Volver al carrito
+            </button>
+        </div>
+    </form>
 </aside>
 
 <!-- TOAST STACK -->
@@ -1565,6 +1652,91 @@
             return;
         }
         window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, '_blank');
+    });
+
+    // ─── PEDIDO EN LÍNEA (T3) ─────────────────────────────────
+    // Se envían solo ids y cantidades: el servidor toma precios, IVA y total de Producto. El resumen es una estimación.
+    const orderForm = $('orderForm');
+    const orderErrors = $('orderErrors');
+    const tipoEntrega = $('pedTipoEntrega');
+    const metodoPago = $('pedMetodo');
+    const btnConfirmar = $('btnConfirmar');
+
+    function money(n) { return '$' + n.toFixed(2); }
+
+    function updateOrderSummary() {
+        const sub = Math.round(getCartTotal() * 100) / 100;
+        const pct = parseFloat($('orderSummary').dataset.iva) || 0;
+        const iva = Math.round(sub * pct) / 100;
+        $('sumSubtotal').textContent = money(sub);
+        $('sumIva').textContent = money(iva);
+        $('sumTotal').textContent = money(sub + iva);
+    }
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function setMinDate() {
+        const d = new Date();
+        $('pedFecha').min = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function syncEntrega() {
+        const domicilio = tipoEntrega.value === 'domicilio';
+        $('pedDireccionWrap').hidden = !domicilio;
+        // Efectivo solo con retiro (S14).
+        metodoPago.querySelector('option[value="efectivo"]').disabled = domicilio;
+        if (domicilio && metodoPago.value === 'efectivo') metodoPago.value = 'transferencia';
+    }
+    tipoEntrega.addEventListener('change', syncEntrega);
+    syncEntrega();
+
+    function showOrderErrors(messages) {
+        orderErrors.replaceChildren();
+        const list = document.createElement('ul');
+        messages.forEach(m => { const li = document.createElement('li'); li.textContent = m; list.appendChild(li); });
+        orderErrors.appendChild(list);
+        orderErrors.hidden = false;
+        orderErrors.scrollIntoView({ block: 'nearest' });
+    }
+
+    $('btnPedido').addEventListener('click', () => {
+        if (!getCartCount()) return;
+        orderErrors.hidden = true;
+        updateOrderSummary();
+        setMinDate();
+        cartDrawer.classList.add('checkout-mode');
+    });
+    $('btnVolverCarrito').addEventListener('click', () => cartDrawer.classList.remove('checkout-mode'));
+
+    orderForm.addEventListener('submit', async e => {
+        e.preventDefault();
+        const items = Object.values(state.cart);
+        if (!items.length) { showOrderErrors(['Tu carrito está vacío.']); return; }
+        const data = new FormData(orderForm);
+        items.forEach(item => data.append('cantidad_' + item.id, item.qty));
+        btnConfirmar.disabled = true;
+        orderErrors.hidden = true;
+        try {
+            const resp = await fetch(orderForm.action, {
+                method: 'POST', body: data, credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' },
+            });
+            if (resp.status === 429) {
+                showOrderErrors(['Demasiados intentos. Espera un minuto y vuelve a intentar.']);
+                return;
+            }
+            let body = null;
+            try { body = await resp.json(); } catch (_) { /* respuesta que no es JSON */ }
+            if (body && body.ok) {
+                window.location.href = body.url;
+                return;
+            }
+            const messages = body && body.errores ? Object.values(body.errores).flat() : [];
+            showOrderErrors(messages.length ? messages : ['No pudimos crear tu pedido. Intenta de nuevo.']);
+        } catch (_) {
+            showOrderErrors(['No hay conexión. Revisa tu internet e intenta de nuevo.']);
+        } finally {
+            btnConfirmar.disabled = false;
+        }
     });
 
     // ─── TOAST ────────────────────────────────────────────────

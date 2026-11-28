@@ -203,6 +203,12 @@ class Venta(models.Model):
     
     def _generar_numero(self):
         with transaction.atomic():
+            # Se bloquea primero la fila de la empresa: bloquear solo la última venta no serializa dos
+            # pedidos simultáneos (ambos leen la fila N y calculan N+1) y con cero ventas no hay fila que
+            # bloquear. La empresa siempre existe. El bloqueo dura hasta el final de la transacción de
+            # quien guarda (mostrador y pedido público guardan dentro de su transacción), así el INSERT
+            # ocurre antes de que otro pedido lea el último número.
+            Empresa.objects.select_for_update().get(pk=self.empresa_id)
             # Ordenar por numero_factura es más confiable que por fecha
             ultima = (
                 Venta.objects.filter(empresa=self.empresa)
