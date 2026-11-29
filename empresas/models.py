@@ -1,5 +1,6 @@
 import calendar
 import math
+import uuid
 from datetime import datetime, time, timedelta
 
 from django.core.exceptions import ValidationError
@@ -207,6 +208,55 @@ class SuscripcionEmpresa(models.Model):
     def __str__(self):
         nombre_plan = self.plan.nombre if self.plan else "Sin Plan"
         return f"Suscripción {nombre_plan} ({self.get_tipo_plan_display()}) - {self.empresa.nombre}"
+
+
+class PagoSuscripcion(models.Model):
+    """Pago de una suscripción hecho con una pasarela (T8, S9).
+
+    Nace `pendiente` al crear el checkout y pasa a `confirmado` solo cuando el servidor
+    verifica el pago con la pasarela. `id_pago` es único por pasarela: un mismo pago
+    nunca renueva dos veces.
+    """
+    PASARELA_CHOICES = [
+        ('stripe', 'Stripe'),
+        ('paypal', 'PayPal'),
+        ('mercadopago', 'Mercado Pago'),
+        ('razorpay', 'Razorpay'),
+    ]
+    ESTADO_CHOICES = [
+        ('pendiente', 'Pendiente'),
+        ('confirmado', 'Confirmado'),
+    ]
+
+    codigo = models.UUIDField(default=uuid.uuid4, unique=True, editable=False,
+                              help_text="Referencia interna que se envía a la pasarela.")
+    empresa = models.ForeignKey(Empresa, on_delete=models.RESTRICT, related_name='pagos_suscripcion')
+    plan = models.ForeignKey(Plan, on_delete=models.RESTRICT, related_name='pagos_suscripcion')
+    tipo_plan = models.CharField(max_length=20, choices=SuscripcionEmpresa.TIPO_PLAN_CHOICES)
+    pasarela = models.CharField(max_length=20, choices=PASARELA_CHOICES)
+    referencia = models.CharField(max_length=255, help_text="Id del checkout en la pasarela.")
+    id_pago = models.CharField(max_length=255, null=True, blank=True,
+                               help_text="Id del pago en la pasarela, una vez verificado.")
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+    moneda = models.CharField(max_length=3, default='USD')
+    estado = models.CharField(max_length=20, choices=ESTADO_CHOICES, default='pendiente')
+    creado = models.DateTimeField(auto_now_add=True)
+    confirmado_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Pago de suscripción"
+        verbose_name_plural = "Pagos de suscripción"
+        ordering = ['-creado']
+        constraints = [
+            models.UniqueConstraint(fields=['pasarela', 'referencia'],
+                                    name='pago_suscripcion_referencia_unica'),
+            models.UniqueConstraint(fields=['pasarela', 'id_pago'],
+                                    condition=models.Q(id_pago__isnull=False),
+                                    name='pago_suscripcion_id_pago_unico'),
+        ]
+
+    def __str__(self):
+        return f"{self.get_pasarela_display()} {self.referencia} - {self.empresa.nombre} ({self.estado})"
 
 
 class Ticket(models.Model):
