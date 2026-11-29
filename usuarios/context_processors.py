@@ -72,11 +72,4 @@ def vocabulario(request):
     else:
         contexto['tiene_credentials_google'] = False
 
-    contexto['iniciar_tour'] = bool(
-        contexto.get('rol_usuario') == 'owner'
-        and not contexto.get('onboarding_completado', True)
-        and hasattr(request, 'empresa') and request.empresa
-        and getattr(request.resolver_match, 'url_name', None) == 'dashboard_tenant'
-    )
-
     return contexto
