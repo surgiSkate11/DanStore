@@ -417,9 +417,7 @@ def onboarding(request):
     if not perfil or perfil.rol != 'owner':
         return redirect('dashboard_router')
 
-    # Si ya completó el onboarding antes, no tiene que volver a verlo
-    # desde acá (para volver a verlo manualmente existe la opción en
-    # Configuración, que resetea onboarding_completado a False).
+    # Si ya completó el onboarding antes, no tiene que volver a verlo.
     if perfil.onboarding_completado:
         return redirect('dashboard_router')
 

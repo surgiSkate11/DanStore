@@ -20,7 +20,7 @@ from django.views.decorators.http import require_GET
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from productos.models import Producto, normalizar_busqueda
 from .forms import PorcentajeIvaForm, leer_gastos
-from .models import ESTADOS_VENTA_CERRADA, Venta, DetalleVenta, ConfiguracionFactura
+from .models import ESTADOS_COBRADOS, Venta, DetalleVenta, ConfiguracionFactura
 from clientes.models import Cliente
 from empresas.mixins import requiere_modulo
 
@@ -43,15 +43,15 @@ def lista_ventas(request):
         'detalles__producto__tipo_producto'
     ).order_by('-fecha')
 
-    # Estadísticas — usando agregaciones en lugar de sum en Python. Solo cuentan las ventas cerradas;
+    # Estadísticas — usando agregaciones en lugar de sum en Python. Solo cuentan las ventas cobradas;
     # la lista de arriba sigue mostrando todos los pedidos.
-    total_ventas = Venta.objects.filter(empresa=empresa, estado__in=ESTADOS_VENTA_CERRADA).aggregate(
+    total_ventas = Venta.objects.filter(empresa=empresa, estado__in=ESTADOS_COBRADOS).aggregate(
         total=Sum('total')
     )['total'] or 0
 
     total_facturas_pagadas = Venta.objects.filter(
         empresa=empresa,
-        estado__in=ESTADOS_VENTA_CERRADA,
+        estado__in=ESTADOS_COBRADOS,
         detalles__producto__estado='vendido'
     ).distinct().count()
 
@@ -380,7 +380,7 @@ def crear_venta(request):
     config = ConfiguracionFactura.obtener_configuracion(empresa.id) if empresa else None
     # El consumidor final es compartido entre empresas: no se ofrece como cliente.
     clientes_bd = Cliente.objects.filter(empresas=empresa).exclude(ruc_cedula=RUC_CONSUMIDOR_FINAL).annotate(
-        num_compras=Count('ventas', filter=Q(ventas__empresa=empresa) & Q(ventas__estado__in=ESTADOS_VENTA_CERRADA))
+        num_compras=Count('ventas', filter=Q(ventas__empresa=empresa) & Q(ventas__estado__in=ESTADOS_COBRADOS))
     )
     
     clientes_dict = {}

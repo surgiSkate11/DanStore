@@ -195,15 +195,16 @@ class TotalesPedidoTests(PedidoBase):
 
 
 class ReportesYPedidosTests(PedidoBase):
-    """S3: los reportes que cuentan completada no cuentan pedidos sin cerrar."""
+    """S3 (L28): los reportes cuentan una venta cuando se cobra (ESTADOS_COBRADOS)."""
 
-    def test_el_conteo_de_ventas_por_producto_solo_cuenta_completadas(self):
+    def test_el_conteo_de_ventas_por_producto_cuenta_solo_las_cobradas(self):
         for estado in ('completada', 'pendiente_pago', 'pagado', 'en_preparacion', 'listo', 'anulada'):
             venta = self.crear_venta(estado=estado)
             self.agregar_detalles(venta, '100.00')
         request = SimpleNamespace(empresa=self.empresa)
         productos = enrich_and_sort_products(request, [Producto.objects.get(pk=self.producto.pk)], 'nombre')
-        self.assertEqual(productos[0].ventas_count, 1)
+        # completada, pagado, en_preparacion y listo; pendiente_pago y anulada no.
+        self.assertEqual(productos[0].ventas_count, 4)
 
 
 class AdminPedidosTests(PedidoBase):

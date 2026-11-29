@@ -30,14 +30,14 @@ class Cliente(models.Model):
 
     # Un cliente puede comprar en varias empresas: los totales siempre son por empresa.
     def cantidad_ventas(self, empresa):
-        """Cantidad de ventas cerradas del cliente en la empresa indicada."""
-        from ventas.models import ESTADOS_VENTA_CERRADA, Venta
-        return Venta.objects.filter(cliente=self, empresa=empresa, estado__in=ESTADOS_VENTA_CERRADA).count()
+        """Cantidad de ventas cobradas del cliente en la empresa indicada."""
+        from ventas.models import ESTADOS_COBRADOS, Venta
+        return Venta.objects.filter(cliente=self, empresa=empresa, estado__in=ESTADOS_COBRADOS).count()
 
     def total_compras(self, empresa):
-        """Suma de las ventas cerradas del cliente en la empresa indicada (reportes y sorteos)."""
-        from ventas.models import ESTADOS_VENTA_CERRADA, Venta
+        """Suma de las ventas cobradas del cliente en la empresa indicada (reportes y sorteos)."""
+        from ventas.models import ESTADOS_COBRADOS, Venta
         from django.db.models import Sum
         return Venta.objects.filter(
-            cliente=self, empresa=empresa, estado__in=ESTADOS_VENTA_CERRADA,
+            cliente=self, empresa=empresa, estado__in=ESTADOS_COBRADOS,
         ).aggregate(total=Sum('total'))['total'] or 0

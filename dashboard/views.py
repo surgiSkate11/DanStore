@@ -19,7 +19,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Case, Count, DecimalField, ExpressionWrapper, F, Q, Sum, Value, When
 from django.db.models.deletion import ProtectedError, RestrictedError
-from django.db.models.functions import Coalesce, TruncDate, TruncMonth
+from django.db.models.functions import Coalesce, TruncDate
 from django.forms import modelform_factory
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
@@ -38,8 +38,10 @@ from productos.models import Producto
 from tiendita_project.utils import form_errors_to_messages
 from usuarios.models import ModuloSaaS, RolEmpresa
 from usuarios.utils import es_superadmin
-from ventas.models import ESTADOS_VENTA_CERRADA, Venta, DetalleVenta
+from ventas.models import ESTADOS_COBRADOS, Venta, DetalleVenta
 from ventas.pedidos import porcentaje_iva_tienda
+
+from dashboard import estadisticas as est
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +50,9 @@ logger = logging.getLogger(__name__)
 # verdad para eso — ver usuarios.utils.es_superadmin.
 ROLE_OWNER = 'owner'
 ROLE_EMPLOYEE = 'employee'
+
+# Períodos (en días) que ofrece el selector de Reportes.
+PERIODOS_REPORTE = (7, 30, 90, 365)
 
 
 DECIMAL_OUTPUT = DecimalField(max_digits=12, decimal_places=2)
@@ -61,7 +66,7 @@ def _construir_queryset_rentabilidad(empresa, fecha_inicio):
     """Base de detalles de venta para métricas de rentabilidad y rotación."""
     return (
         DetalleVenta.objects.filter(venta__empresa=empresa, venta__fecha__gte=fecha_inicio)
-        .filter(venta__estado__in=ESTADOS_VENTA_CERRADA)
+        .filter(venta__estado__in=ESTADOS_COBRADOS)
         .annotate(fecha_venta=TruncDate('venta__fecha'))
         .annotate(
             utilidad_unitaria=Case(
@@ -265,26 +270,44 @@ def dashboard_saas(request):
     total_empresas = Empresa.objects.count()
     empresas_activas = Empresa.objects.filter(activa=True).count()
     
+    ahora = timezone.now()
     suscripciones = SuscripcionEmpresa.objects.select_related('empresa', 'plan').all()
-    mrr_estimado = suscripciones.aggregate(total=Sum('plan__precio_mensual'))['total'] or 0
-    
-    # --- DATOS REALES PARA GRÁFICAS SaaS ---
-    # Distribución real de empresas activas por plan
-    planes_stats = Plan.objects.annotate(
-        num_suscripciones=Count('suscripciones', filter=Q(suscripciones__empresa__activa=True))
-    ).values('nombre', 'num_suscripciones')
-    
-    planes_labels = [p['nombre'] for p in planes_stats] if planes_stats else ['Sin Planes']
-    planes_series = [p['num_suscripciones'] for p in planes_stats] if planes_stats else [1]
-    # ----------------------------------------
+    # MRR de hoy: solo suscripciones con plan, de empresas activas y no vencidas.
+    # Las anuales aportan 1/12 de su precio por mes (misma regla que el historial).
+    mrr_estimado = sum(
+        (est.mrr_suscripcion(s.plan.precio_mensual, s.plan.precio_anual, s.tipo_plan)
+         for s in suscripciones.filter(
+             plan__isnull=False, empresa__activa=True, fecha_vencimiento__gte=ahora)),
+        Decimal('0'),
+    )
+
+    # Historial de MRR (estimado según suscripciones vigentes en cada mes)
+    mrr_historico = est.mrr_historico(12)
+    valores_mrr = mrr_historico['valores']
+    mrr_variacion = est.variacion_pct(valores_mrr[-1], valores_mrr[-2]) if len(valores_mrr) >= 2 else None
+
+    # Distribución real de empresas activas por plan. Sin suscripciones, listas
+    # vacías: la plantilla muestra el estado vacío en vez de un dato inventado.
+    planes_stats = list(
+        Plan.objects.annotate(
+            num_suscripciones=Count('suscripciones', filter=Q(suscripciones__empresa__activa=True))
+        ).values('nombre', 'num_suscripciones')
+    )
+    if any(p['num_suscripciones'] for p in planes_stats):
+        planes_labels = [p['nombre'] for p in planes_stats]
+        planes_series = [p['num_suscripciones'] for p in planes_stats]
+    else:
+        planes_labels, planes_series = [], []
 
     context = {
         'total_empresas': total_empresas,
         'empresas_activas': empresas_activas,
         'suscripciones': suscripciones,
         'mrr_estimado': mrr_estimado,
-        'planes_labels': json.dumps(planes_labels),
-        'planes_series': json.dumps(planes_series),
+        'mrr_historico': mrr_historico,
+        'mrr_variacion': mrr_variacion,
+        'planes_labels': planes_labels,
+        'planes_series': planes_series,
     }
     return render(request, 'dashboard/saas_dashboard.html', context)
 
@@ -995,68 +1018,28 @@ def dashboard_tenant(request):
         return redirect('onboarding')
 
     es_dueno = getattr(getattr(request.user, 'profile', None), 'rol', '') == ROLE_OWNER
-        
-    hoy = timezone.now()
-    inicio_mes = hoy.replace(day=1, hour=0, minute=0, second=0)
-    
-    ventas_mes = Venta.objects.filter(
-        empresa=empresa, fecha__gte=inicio_mes
-    ).filter(estado__in=ESTADOS_VENTA_CERRADA).aggregate(Sum('total'))['total__sum'] or 0
-    productos_activos = Producto.objects.filter(empresa=empresa, estado='disponible').count()
-    nuevos_clientes = Cliente.objects.filter(empresas=empresa, creado_en__gte=inicio_mes).count()
-    
-    hace_30_dias = hoy - timedelta(days=29) # 30 días incluyendo hoy
-    ventas_diarias = Venta.objects.filter(
-        empresa=empresa, 
-        fecha__gte=hace_30_dias
-    ).filter(estado__in=ESTADOS_VENTA_CERRADA).values('fecha__date').annotate(total_dia=Sum('total')).order_by('fecha__date')
-    
-    # Convertir a diccionario para llenado rápido
-    ventas_dict = {v['fecha__date']: float(v['total_dia']) for v in ventas_diarias}
-    
-    fechas_chart = []
-    totales_chart = []
-    
-    # Iterar los últimos 30 días garantizando que no haya huecos en la gráfica
-    for i in range(29, -1, -1):
-        fecha_iter = (hoy - timedelta(days=i)).date()
-        fechas_chart.append(fecha_iter.strftime('%d %b'))
-        totales_chart.append(ventas_dict.get(fecha_iter, 0.0))
-    # -------------------------------------------------------------
 
-    metricas_rentabilidad = _obtener_metricas_rentabilidad_seguras(
-        empresa, hoy - timedelta(days=29)
-    ) if es_dueno else {}
+    # Dashboard = "¿cómo voy hoy?": comparativas cortas y alertas operativas.
+    # El análisis profundo (tendencias, rentabilidad, rankings) vive en Reportes.
+    ahora = timezone.now()
+    resumen = est.resumen_hoy(empresa, ahora)
+    inicio_mes = timezone.localtime(ahora).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
-    inventario_estados = list(
-        Producto.objects.filter(empresa=empresa)
-        .values('estado')
-        .annotate(cantidad=Count('id'))
-        .order_by('estado')
-    ) if es_dueno else []
-    productos_mas_vendidos = list(
-        DetalleVenta.objects.filter(
-            venta__empresa=empresa,
-            venta__fecha__gte=hace_30_dias,
-        )
-        .filter(venta__estado__in=ESTADOS_VENTA_CERRADA)
-        .values('producto__nombre')
-        .annotate(cantidad=Count('id'), ingresos=Sum('precio_unitario'))
-        .order_by('-cantidad', '-ingresos')[:8]
-    ) if es_dueno else []
+    utilidad_mes = None
+    if es_dueno:
+        resumen_rent = _obtener_metricas_rentabilidad_seguras(empresa, inicio_mes).get('resumen', {})
+        utilidad_mes = resumen_rent.get('utilidad_total', 0)
 
     context = {
         'empresa': empresa,
-        'ventas_mes': ventas_mes,
-        'productos_activos': productos_activos,
-        'nuevos_clientes': nuevos_clientes,
-        'fechas_chart': json.dumps(fechas_chart),
-        'totales_chart': json.dumps(totales_chart),
         'es_dueno': es_dueno,
-        'metricas_rentabilidad': metricas_rentabilidad,
-        'metricas_rentabilidad_json': _serializar_metricas_rentabilidad(metricas_rentabilidad),
-        'inventario_estados_json': json.dumps(inventario_estados),
-        'productos_mas_vendidos_json': json.dumps(productos_mas_vendidos, default=float),
+        'resumen': resumen,
+        'utilidad_mes': utilidad_mes,
+        'productos_activos': Producto.objects.filter(empresa=empresa, estado='disponible').count(),
+        'nuevos_clientes': Cliente.objects.filter(empresas=empresa, creado_en__gte=inicio_mes).count(),
+        'stock_bajo': est.productos_stock_bajo(empresa),
+        'acumulado_json': est.acumulado_mes_vs_anterior(empresa, ahora),
+        'estados_json': est.ventas_por_estado(empresa, ahora - timedelta(days=30)),
     }
     return render(request, 'dashboard/tenant_dashboard.html', context)
 
@@ -1082,12 +1065,15 @@ def tenant_reportes(request):
         dias = int(request.GET.get('dias', 30))
     except ValueError:
         dias = 30
+    if dias not in PERIODOS_REPORTE:
+        dias = 30
         
-    fecha_inicio = timezone.now() - timedelta(days=dias)
+    # Desde el inicio del día, para que los KPIs coincidan con la serie diaria.
+    fecha_inicio = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=dias - 1)
     
-    # Solo ventas cerradas: ingresos, conteos, rankings y las exportaciones del período (S3, L13).
+    # Solo ventas cobradas: ingresos, conteos, rankings y las exportaciones del período (S3, L28).
     ventas_periodo = Venta.objects.filter(
-        empresa=empresa, fecha__gte=fecha_inicio, estado__in=ESTADOS_VENTA_CERRADA,
+        empresa=empresa, fecha__gte=fecha_inicio, estado__in=ESTADOS_COBRADOS,
     ).select_related('cliente')
     metricas_rentabilidad = _obtener_metricas_rentabilidad_seguras(empresa, fecha_inicio) if es_dueno else {}
     
@@ -1219,70 +1205,41 @@ def tenant_reportes(request):
             ])
         return response
         
-    ventas_validas = ventas_periodo
+    # Reportes = análisis del período elegido. Ingreso = solo lo cobrado.
+    ahora = timezone.now()
+    kpis = est.kpis_periodo(empresa, fecha_inicio)
+    kpis_anterior = est.kpis_periodo(empresa, fecha_inicio - timedelta(days=dias), fecha_inicio)
+    resumen_rent = metricas_rentabilidad.get('resumen', {})
 
-    # 2. KPIs Rápidos
-    total_ingresos = ventas_validas.aggregate(Sum('total'))['total__sum'] or 0
-    total_ventas = ventas_validas.count()
-    ticket_promedio = (total_ingresos / total_ventas) if total_ventas > 0 else 0
-    
-    # 3. Gráfica de Ingresos Organizados y Rellenos
-    fechas_chart, totales_chart = [], []
-    
-    hoy = timezone.now().date()
-    if dias == 365:
-        ventas_agrupadas = ventas_validas.annotate(mes=TruncMonth('fecha')).values('mes').annotate(total_mes=Sum('total')).order_by('mes')
-        datos_dict = {v['mes'].strftime('%Y-%m'): float(v['total_mes']) for v in ventas_agrupadas if v['mes']}
-        
-        meses_es = {1: 'Ene', 2: 'Feb', 3: 'Mar', 4: 'Abr', 5: 'May', 6: 'Jun', 7: 'Jul', 8: 'Ago', 9: 'Sep', 10: 'Oct', 11: 'Nov', 12: 'Dic'}
-        
-        for i in range(11, -1, -1):
-            m = hoy.month - i
-            y = hoy.year
-            while m <= 0:
-                m += 12
-                y -= 1
-                
-            llave = f"{y}-{m:02d}"
-            fechas_chart.append(f"{meses_es[m]} {y}")
-            totales_chart.append(datos_dict.get(llave, 0.0))
-    else:
-        ventas_diarias = ventas_validas.values('fecha__date').annotate(total_dia=Sum('total')).order_by('fecha__date')
-        fechas_dict = {v['fecha__date']: float(v['total_dia']) for v in ventas_diarias if v['fecha__date']}
-        
-        for i in range(dias - 1, -1, -1):
-            fecha_iter = hoy - timedelta(days=i)
-            fechas_chart.append(fecha_iter.strftime('%d %b'))
-            totales_chart.append(fechas_dict.get(fecha_iter, 0.0))
-        
-    # 4. Top 10 Productos Más Exitosos
-    top_productos = DetalleVenta.objects.filter(venta__empresa=empresa, venta__fecha__gte=fecha_inicio, venta__estado__in=ESTADOS_VENTA_CERRADA)\
-        .values('producto__nombre', 'producto__tipo_producto__nombre')\
-        .annotate(cantidad_vendida=Count('id'), ingresos=Sum('precio_unitario')).order_by('-cantidad_vendida')[:10]
-        
-    # 5. Top 10 Mejores Clientes
-    top_clientes = ventas_validas.filter(cliente__isnull=False)\
-        .values('cliente__nombre', 'cliente__ruc_cedula')\
-        .annotate(num_compras=Count('id'), total_comprado=Sum('total')).order_by('-total_comprado')[:10]
+    top_clientes = (
+        est.ventas_cobradas(empresa, fecha_inicio).filter(cliente__isnull=False)
+        .values('cliente__nombre', 'cliente__ruc_cedula')
+        .annotate(num_compras=Count('id'), total_comprado=Sum('total'))
+        .order_by('-total_comprado')[:10]
+    )
 
-    top_rentabilidad = metricas_rentabilidad.get('top_rentabilidad', [])
-    top_rotacion = metricas_rentabilidad.get('top_rotacion', [])
-    categorias_rentables = metricas_rentabilidad.get('categorias_rentables', [])
+    serie = est.serie_ingresos_utilidad(empresa, dias, ahora)
+    if not es_dueno:
+        # La utilidad y el margen son solo del dueño: ni siquiera viajan en el HTML.
+        serie.pop('utilidad', None)
+        serie.pop('margen', None)
 
     context = {
-        'empresa': empresa, 'dias': dias, 'total_ingresos': total_ingresos, 'total_ventas': total_ventas,
-        'ticket_promedio': ticket_promedio, 'top_productos': top_productos, 'top_clientes': top_clientes,
-        'fechas_chart': json.dumps(fechas_chart), 'totales_chart': json.dumps(totales_chart),
-        'es_dueno': es_dueno,
-        'metricas_rentabilidad': metricas_rentabilidad,
-        'metricas_rentabilidad_json': _serializar_metricas_rentabilidad(metricas_rentabilidad),
-        'rentabilidad_promedio': metricas_rentabilidad.get('resumen', {}).get('rentabilidad_promedio', 0),
-        'utilidad_total': metricas_rentabilidad.get('resumen', {}).get('utilidad_total', 0),
-        'producto_mayor_rentabilidad': metricas_rentabilidad.get('producto_mayor_rentabilidad'),
-        'alta_rotacion_count': metricas_rentabilidad.get('alta_rotacion_count', 0),
-        'top_productos_rentables': top_rentabilidad,
-        'top_productos_rotacion': top_rotacion,
-        'categorias_mas_rentables': categorias_rentables,
+        'empresa': empresa, 'dias': dias, 'periodos': PERIODOS_REPORTE, 'es_dueno': es_dueno,
+        'kpis': kpis,
+        'var_ingresos': est.variacion_pct(kpis['ingresos'], kpis_anterior['ingresos']),
+        'var_ventas': est.variacion_pct(kpis['ventas'], kpis_anterior['ventas']),
+        'var_ticket': est.variacion_pct(kpis['ticket'], kpis_anterior['ticket']),
+        'var_clientes': est.variacion_pct(kpis['clientes'], kpis_anterior['clientes']),
+        'utilidad_total': resumen_rent.get('utilidad_total', 0),
+        'rentabilidad_promedio': resumen_rent.get('rentabilidad_promedio', 0),
+        'top_clientes': top_clientes,
+        'top_productos_rentables': metricas_rentabilidad.get('top_rentabilidad', [])[:8],
+        'serie_json': serie,
+        'mapa_calor': est.mapa_calor(empresa, fecha_inicio),
+        'pareto': est.pareto_productos(empresa, fecha_inicio),
+        'clientes_tipo': est.clientes_nuevos_vs_recurrentes(empresa, fecha_inicio),
+        'categorias_json': metricas_rentabilidad.get('categorias_rentables', []) if es_dueno else [],
     }
     return render(request, 'dashboard/tenant_reportes.html', context)
 
