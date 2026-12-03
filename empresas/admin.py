@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Empresa, PagoSuscripcion, Plan, SuscripcionEmpresa, Ticket, MensajeTicket, ConfiguracionSaaS, HorarioAtencion, CuentaBancaria
+from .models import Empresa, PagoSuscripcion, Plan, SuscripcionEmpresa, Ticket, MensajeTicket, ConfiguracionSaaS, HorarioAtencion, CuentaBancaria, PagoTransferencia
 
 
 class SinBorradoAdmin(admin.ModelAdmin):
@@ -109,6 +109,23 @@ class SuscripcionEmpresaAdmin(SinBorradoAdmin):
             request,
             f"{renovadas} suscripción(es) renovada(s); {reactivadas} empresa(s) reactivada(s).",
         )
+
+
+@admin.register(PagoTransferencia)
+class PagoTransferenciaAdmin(admin.ModelAdmin):
+    """Solo consulta: aprobar o rechazar un pago renueva la suscripción y se hace en el panel SaaS."""
+    list_display = ('id', 'empresa', 'plan', 'tipo_plan', 'monto', 'estado', 'creado_en', 'revisado_por')
+    list_filter = ('estado', 'tipo_plan')
+    search_fields = ('empresa__nombre', 'titular', 'cedula')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 class MensajeTicketInline(admin.TabularInline):

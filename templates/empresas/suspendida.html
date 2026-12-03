@@ -205,6 +205,18 @@
         </div>
         {% endif %}
         <p class="estado-seguridad"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>Tus productos, ventas y clientes siguen guardados. El acceso vuelve cuando se confirma el pago.</p>
+        {% if pago_pendiente %}
+        <div class="alert alert-info text-start mt-3 mb-0" role="status">
+            <strong><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Tu comprobante está en revisión</strong>
+            <div class="small texto-largo">Lo enviaste el {{ pago_pendiente.creado_en|date:"d/m/Y H:i" }} para el plan {{ pago_pendiente.plan.nombre }} ({{ pago_pendiente.get_tipo_plan_display|lower }}). Apenas lo confirmemos, tu tienda se reactiva.</div>
+        </div>
+        {% elif pago_rechazado %}
+        <div class="alert alert-danger text-start mt-3 mb-0" role="alert">
+            <strong><i class="bi bi-x-octagon me-1" aria-hidden="true"></i>Tu comprobante fue rechazado</strong>
+            <div class="small texto-largo">Motivo: {{ pago_rechazado.motivo_rechazo }}</div>
+            <div class="small">Puedes enviar uno nuevo desde «Continuar al pago».</div>
+        </div>
+        {% endif %}
     </header>
 
     {% if planes_data %}

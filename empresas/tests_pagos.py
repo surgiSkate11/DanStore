@@ -35,6 +35,7 @@ class BasePagos(TestCase):
             id=1, stripe_secret_key='sk_test_x', paypal_client_id='pp_id',
             paypal_secret_key='pp_secret', mercadopago_token='TEST-mp',
             razorpay_key_id='rzp_test_id', razorpay_key_secret='rzp_secret',
+            stripe_active=True, paypal_active=True, mercadopago_active=True, razorpay_active=True,
         )
         self.empresa, self.dueno = crear_empresa_con_dueno('pagos', suscripcion=False)
         self.plan = Plan.objects.create(nombre='Pro', precio_mensual=Decimal('10.00'),

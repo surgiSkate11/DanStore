@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+{% load l10n %}
+
+{% block title %}Pagos por transferencia | {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background-color: #f1f5f9; }
+    .saas-page-header {
+        background: #ffffff; border: 1px solid #e2e8f0; padding: 2rem; margin-bottom: 2rem;
+        border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02);
+    }
+    .table-card {
+        background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02); overflow: hidden;
+    }
+    .table-card th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b; white-space: nowrap; }
+    .texto-largo { overflow-wrap: anywhere; }
+    .form-rechazo { min-width: 220px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-xl-5">
+
+    <div class="saas-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="bg-success bg-opacity-10 border border-success border-opacity-25 rounded-circle d-flex align-items-center justify-content-center fs-4 text-success" style="width: 60px; height: 60px;">
+                <i class="bi bi-cash-coin" aria-hidden="true"></i>
+            </div>
+            <div>
+                <h1 class="fw-bolder mb-1 text-dark fs-3" style="letter-spacing: -0.5px;">Pagos por transferencia</h1>
+                <p class="text-muted mb-0">Revisa cada comprobante. Al aprobar, la suscripción se renueva y la empresa se reactiva.</p>
+            </div>
+        </div>
+        <div>
+            <span class="badge rounded-pill {% if pendientes %}text-bg-warning{% else %}text-bg-light border{% endif %} fs-6">
+                {{ pendientes }} pendiente{{ pendientes|pluralize }}
+            </span>
+        </div>
+    </div>
+
+    <div class="table-card">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0 w-100">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Empresa</th>
+                        <th>Plan</th>
+                        <th>Período</th>
+                        <th>Monto</th>
+                        <th>Titular</th>
+                        <th>Fecha</th>
+                        <th>Comprobante</th>
+                        <th>Estado</th>
+                        <th class="text-end pe-4">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for pago in pagos %}
+                    <tr>
+                        <td class="ps-4 fw-bold text-dark texto-largo">{{ pago.empresa.nombre }}</td>
+                        <td class="texto-largo">{{ pago.plan.nombre }}</td>
+                        <td>{{ pago.get_tipo_plan_display }}</td>
+                        <td class="fw-semibold">${{ pago.monto|unlocalize }}</td>
+                        <td class="texto-largo">
+                            {{ pago.titular }}
+                            <div class="small text-muted">{{ pago.cedula }}</div>
+                        </td>
+                        <td class="text-nowrap">{{ pago.creado_en|date:"d/m/Y H:i" }}</td>
+                        <td>
+                            <a href="{{ pago.comprobante.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-light border rounded-pill">
+                                <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Ver
+                            </a>
+                        </td>
+                        <td>
+                            {% if pago.estado == 'pendiente' %}
+                            <span class="badge text-bg-warning">Pendiente</span>
+                            {% elif pago.estado == 'aprobado' %}
+                            <span class="badge text-bg-success">Aprobado</span>
+                            {% else %}
+                            <span class="badge text-bg-danger">Rechazado</span>
+                            {% endif %}
+                            {% if pago.revisado_en %}
+                            <div class="small text-muted">{{ pago.revisado_en|date:"d/m/Y H:i" }}{% if pago.revisado_por %} · {{ pago.revisado_por.username }}{% endif %}</div>
+                            {% endif %}
+                            {% if pago.motivo_rechazo %}
+                            <div class="small text-danger texto-largo">{{ pago.motivo_rechazo }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="text-end pe-4">
+                            {% if pago.estado == 'pendiente' %}
+                            <div class="d-flex flex-column flex-xl-row gap-2 justify-content-end align-items-xl-start">
+                                <form method="post" action="{% url 'saas_aprobar_pago' pago.id %}" onsubmit="return confirmarEnvio(this, '¿Aprobar este pago y renovar la suscripción?')">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-success rounded-pill fw-semibold px-3">
+                                        <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Aprobar
+                                    </button>
+                                </form>
+                                <form method="post" action="{% url 'saas_rechazar_pago' pago.id %}" class="form-rechazo d-flex gap-2" onsubmit="return confirmarEnvio(this)">
+                                    {% csrf_token %}
+                                    <input type="text" name="motivo" class="form-control form-control-sm" required maxlength="500" placeholder="Motivo del rechazo" aria-label="Motivo del rechazo">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill fw-semibold px-3">
+                                        <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Rechazar
+                                    </button>
+                                </form>
+                            </div>
+                            {% else %}
+                            <span class="text-muted small">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="text-center text-muted py-5">Todavía no hay comprobantes reportados.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+// Evita el doble clic: tras confirmar, los botones del formulario quedan desactivados.
+function confirmarEnvio(formulario, pregunta) {
+    if (pregunta && !window.confirm(pregunta)) return false;
+    formulario.querySelectorAll('button[type="submit"]').forEach(function (b) { b.disabled = true; });
+    return true;
+}
+</script>
+{% endblock %}

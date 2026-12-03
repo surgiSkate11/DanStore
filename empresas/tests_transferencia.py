@@ -38,7 +38,7 @@ class ReportarPagoTransferenciaTests(TestCase):
     def _enviar(self, **cambios):
         datos = {'plan_id': str(self.plan.id), 'tipo_plan': 'mensual', 'titular_cuenta': 'Ana',
                  'cedula_cuenta': '0102030405',
-                 'comprobante': SimpleUploadedFile('comprobante.png', b'\x89PNG', content_type='image/png')}
+                 'comprobante': SimpleUploadedFile('comprobante.png', b'\x89PNG\r\n\x1a\n', content_type='image/png')}
         datos.update(cambios)
         datos = {clave: valor for clave, valor in datos.items() if valor is not None}
         return self.client.post(reverse('reportar_transferencia'), datos)

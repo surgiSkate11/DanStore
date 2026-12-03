@@ -14,5 +14,7 @@ urlpatterns = [
     path('soporte/crear/', views.crear_ticket, name='crear_ticket'),
     path('pagar/<str:metodo>/<int:plan_id>/<str:tipo_plan>/', views.procesar_pago_saas, name='procesar_pago_saas'),
     path('pago-exitoso/<int:plan_id>/<str:tipo_plan>/', views.pago_exitoso, name='pago_exitoso'),
-    path('reportar-transferencia/', views.reportar_pago_transferencia, name='reportar_transferencia'),
+    # Cuelga de 'pagar/' a propósito: el middleware deja pasar '/empresa/pagar/' a las empresas
+    # suspendidas, y quien reporta una transferencia está justamente suspendido por falta de pago.
+    path('pagar/transferencia/', views.reportar_pago_transferencia, name='reportar_transferencia'),
 ]

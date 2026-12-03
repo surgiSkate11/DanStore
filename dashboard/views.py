@@ -33,7 +33,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from clientes.models import Cliente
 from empresas.mail_utils import enviar_correo_saas, obtener_config_smtp
 from empresas.mixins import requiere_modulo
-from empresas.models import Empresa, SuscripcionEmpresa, Plan, Ticket, MensajeTicket, ConfiguracionSaaS
+from empresas.models import Empresa, SuscripcionEmpresa, Plan, Ticket, MensajeTicket, ConfiguracionSaaS, PagoTransferencia
 from productos.models import Producto
 from tiendita_project.utils import form_errors_to_messages
 from usuarios.models import ModuloSaaS, RolEmpresa
@@ -882,6 +882,104 @@ def saas_renovar_suscripcion(request, subscription_id):
     return _volver_de_renovar(request)
 
 
+def _requiere_superadmin_post(request):
+    """Las acciones sobre pagos son solo del superadmin y solo por POST (nunca por GET)."""
+    if not es_superadmin(request.user) or request.method != 'POST':
+        raise PermissionDenied("Acción no permitida.")
+
+
+@login_required
+def saas_pagos_transferencia(request):
+    """Comprobantes de transferencia reportados por las empresas: pendientes primero (S11)."""
+    if not es_superadmin(request.user):
+        raise PermissionDenied("Acceso exclusivo para administradores globales.")
+
+    pagos = (
+        PagoTransferencia.objects.select_related('empresa', 'plan', 'creado_por', 'revisado_por')
+        .annotate(orden=Case(When(estado='pendiente', then=Value(0)), default=Value(1)))
+        .order_by('orden', '-creado_en')[:200]
+    )
+    pendientes = PagoTransferencia.objects.filter(estado='pendiente').count()
+    return render(request, 'dashboard/saas_pagos.html', {'pagos': pagos, 'pendientes': pendientes})
+
+
+def _pago_ya_revisado(request, pago):
+    messages.warning(
+        request,
+        f"El pago de {pago.empresa.nombre} ya fue revisado ({pago.get_estado_display().lower()}): no se hizo ningún cambio.",
+    )
+    return redirect('saas_pagos_transferencia')
+
+
+@login_required
+def saas_aprobar_pago(request, pago_id):
+    """Aprueba un comprobante: renueva la suscripción con el plan y tipo pagados y reactiva la empresa.
+
+    Un pago pagado extiende el plan aunque falten más de 7 días para vencer (la ventana de S3 es
+    para la renovación manual sin pago): `renovar()` suma desde `fecha_vencimiento`, así que la
+    empresa no pierde ningún día. Se aprueba una sola vez: la fila se bloquea y se revisa su estado.
+    """
+    _requiere_superadmin_post(request)
+
+    with transaction.atomic():
+        pago = get_object_or_404(PagoTransferencia.objects.select_for_update(), id=pago_id)
+        if pago.estado != 'pendiente':
+            return _pago_ya_revisado(request, pago)
+
+        empresa = pago.empresa
+        suscripcion = SuscripcionEmpresa.objects.select_for_update().filter(empresa=empresa).first()
+        if suscripcion is None:
+            suscripcion = SuscripcionEmpresa(empresa=empresa, plan=pago.plan, tipo_plan=pago.tipo_plan)
+            suscripcion.iniciar_periodo()
+            suscripcion.save()
+        else:
+            suscripcion.renovar(plan=pago.plan, tipo_plan=pago.tipo_plan)
+
+        reactivada = False
+        if not empresa.suspension_manual and not empresa.activa:
+            empresa.activa = True
+            empresa.save(update_fields=['activa'])
+            reactivada = True
+
+        pago.estado = 'aprobado'
+        pago.revisado_por = request.user
+        pago.revisado_en = timezone.now()
+        pago.save(update_fields=['estado', 'revisado_por', 'revisado_en'])
+
+    periodo = 'un año' if pago.tipo_plan == 'anual' else 'un mes'
+    mensaje = f"Pago aprobado: {empresa.nombre} renovó el plan {pago.plan.nombre} por {periodo}."
+    if reactivada:
+        mensaje += " La empresa fue reactivada automáticamente."
+    elif empresa.suspension_manual:
+        mensaje += " La suspensión administrativa se mantiene."
+    messages.success(request, mensaje)
+    return redirect('saas_pagos_transferencia')
+
+
+@login_required
+def saas_rechazar_pago(request, pago_id):
+    """Rechaza un comprobante con un motivo que el dueño verá en su pantalla de pago."""
+    _requiere_superadmin_post(request)
+
+    motivo = request.POST.get('motivo', '').strip()[:500]
+    if not motivo:
+        messages.error(request, "Escribe el motivo del rechazo para que el dueño sepa qué corregir.")
+        return redirect('saas_pagos_transferencia')
+
+    with transaction.atomic():
+        pago = get_object_or_404(PagoTransferencia.objects.select_for_update(), id=pago_id)
+        if pago.estado != 'pendiente':
+            return _pago_ya_revisado(request, pago)
+        pago.estado = 'rechazado'
+        pago.motivo_rechazo = motivo
+        pago.revisado_por = request.user
+        pago.revisado_en = timezone.now()
+        pago.save(update_fields=['estado', 'motivo_rechazo', 'revisado_por', 'revisado_en'])
+
+    messages.success(request, f"Pago de {pago.empresa.nombre} rechazado. El dueño verá el motivo.")
+    return redirect('saas_pagos_transferencia')
+
+
 @login_required
 def saas_editar_registro(request, app_label, model_name, object_id):
     """Fábrica de Edición: Edita cualquier registro existente de manera automática"""
@@ -895,6 +993,10 @@ def saas_editar_registro(request, app_label, model_name, object_id):
         return redirect('saas_control_panel')
 
     instancia = get_object_or_404(Modelo, id=object_id)
+    if Modelo is PagoTransferencia:
+        # S11: aprobar o rechazar renueva o informa al dueño; editar el estado a mano no haría nada de eso.
+        messages.error(request, "Los pagos por transferencia no se editan: apruébalos o recházalos desde Pagos.")
+        return redirect('saas_pagos_transferencia')
     es_modelo_user = Modelo is User
 
     if es_modelo_user:
@@ -958,8 +1060,9 @@ def saas_editar_registro(request, app_label, model_name, object_id):
 
 
 # S7: borrar una empresa arrastra todos sus datos y borrar su suscripción deja acceso gratis.
-MODELOS_SIN_BORRADO = (Empresa, SuscripcionEmpresa)
+MODELOS_SIN_BORRADO = (Empresa, SuscripcionEmpresa, PagoTransferencia)
 MENSAJE_SIN_BORRADO = "Las empresas y sus suscripciones no se borran: para dar de baja una empresa, desactívala."
+MENSAJE_PAGO_SIN_BORRADO = "Los pagos por transferencia no se borran: son el historial de cobros."
 
 
 @login_required
@@ -977,7 +1080,7 @@ def saas_eliminar_registro(request, app_label, model_name, object_id):
     instancia = get_object_or_404(Modelo, id=object_id)
     if request.method == 'POST':
         if Modelo in MODELOS_SIN_BORRADO:
-            messages.error(request, MENSAJE_SIN_BORRADO)
+            messages.error(request, MENSAJE_PAGO_SIN_BORRADO if Modelo is PagoTransferencia else MENSAJE_SIN_BORRADO)
             return redirect('saas_listar_registros', app_label=app_label, model_name=model_name)
         try:
             instancia.delete()

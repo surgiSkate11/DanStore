@@ -316,6 +316,44 @@ class MensajeTicket(models.Model):
     def __str__(self):
         return f"Mensaje en Ticket #{self.ticket.id} por {self.remitente.username if self.remitente else 'Desconocido'}"
 
+class PagoTransferencia(models.Model):
+    """Comprobante de transferencia bancaria que reporta el dueño de una empresa (S11).
+
+    Queda `pendiente` hasta que el superadmin lo aprueba (renueva la suscripción) o lo
+    rechaza con un motivo. Se revisa una sola vez. Convive con `PagoSuscripcion`, que es
+    el pago hecho con una pasarela y se verifica contra ella.
+    """
+    ESTADOS = [
+        ('pendiente', 'Pendiente'),
+        ('aprobado', 'Aprobado'),
+        ('rechazado', 'Rechazado'),
+    ]
+
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name='pagos_transferencia')
+    plan = models.ForeignKey(Plan, on_delete=models.PROTECT, related_name='pagos_transferencia')
+    tipo_plan = models.CharField(max_length=20, choices=SuscripcionEmpresa.TIPO_PLAN_CHOICES)
+    # Precio del plan al momento de reportar el pago: no cambia si el plan cambia después.
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+    titular = models.CharField(max_length=150, verbose_name="Titular de la cuenta")
+    cedula = models.CharField(max_length=20, verbose_name="Cédula o RUC")
+    comprobante = models.FileField(upload_to='pagos/comprobantes/')
+    estado = models.CharField(max_length=20, choices=ESTADOS, default='pendiente', db_index=True)
+    motivo_rechazo = models.TextField(blank=True)
+    ticket = models.ForeignKey(Ticket, on_delete=models.SET_NULL, null=True, blank=True, related_name='pagos')
+    creado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='pagos_transferencia_reportados')
+    creado_en = models.DateTimeField(auto_now_add=True)
+    revisado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='pagos_transferencia_revisados')
+    revisado_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Pago por transferencia"
+        verbose_name_plural = "Pagos por transferencia"
+        ordering = ['-creado_en']
+
+    def __str__(self):
+        return f"Pago #{self.pk} - {self.empresa.nombre} - {self.get_estado_display()}"
+
+
 class ConfiguracionSaaS(models.Model):
     """Configuración global del sistema SaaS (Pasarelas de pago, APIs)"""
     stripe_secret_key = EncryptedTextField(blank=True, verbose_name="Stripe Secret Key")
