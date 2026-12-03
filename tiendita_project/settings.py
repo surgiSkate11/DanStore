@@ -216,6 +216,13 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
 
+    # Content-Security-Policy (django-csp). Va antes que CabecerasSeguridadMiddleware
+    # (que le pasa ajustes por respuesta) y que whitenoise.
+    'csp.middleware.CSPMiddleware',
+
+    # Permissions-Policy y frame-ancestors de las vistas SAMEORIGIN.
+    'tiendita_project.middleware.CabecerasSeguridadMiddleware',
+
     'whitenoise.middleware.WhiteNoiseMiddleware',
 
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -548,6 +555,65 @@ else:
 # DENY en todo el sitio; tienda_publica usa SAMEORIGIN para la vista previa
 # de configuracion_tienda.html.
 X_FRAME_OPTIONS = 'DENY'
+
+
+# ============================================================
+# CABECERAS DE SEGURIDAD (Sprint 1, T6: S11 y S18)
+# ============================================================
+
+# Django ya envía same-origin por defecto: nada de Referer a otros sitios, más
+# estricto que strict-origin-when-cross-origin. Se deja explícito para que no
+# dependa del valor por defecto de la versión de Django.
+SECURE_REFERRER_POLICY = 'same-origin'
+
+# Permissions-Policy (lo envía tiendita_project.middleware). Los pagos con
+# Stripe, PayPal, PayPhone, MercadoPago, Coinbase y Razorpay son redirecciones
+# de página completa, no usan la Payment Request API ni iframes; la cámara de
+# "subir foto" es un <input type=file capture> (selector nativo).
+PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=()'
+
+# Content-Security-Policy. Se arma con lo que las plantillas cargan hoy:
+#   - jsDelivr: Bootstrap, Bootstrap Icons, ApexCharts, Select2, Shepherd (JS/CSS/fuentes)
+#   - code.jquery.com: jQuery
+#   - Google Fonts: CSS en fonts.googleapis.com, archivos en fonts.gstatic.com
+#   - Cloudinary: imágenes de productos y logos (res.cloudinary.com)
+#   - data: y blob: en img-src (fondos SVG en línea y vista previa de la foto
+#     de un producto con URL.createObjectURL)
+# Todos los fetch() de las plantillas son del mismo origen. Stripe, PayPal y el
+# resto de pasarelas se abren por navegación (window.location), que CSP no limita.
+# 'unsafe-inline' en script-src y style-src: hay <script>/<style> en línea,
+# onclick= y style= en decenas de plantillas. Se quita cuando se muevan a /static/.
+CSP_REPORT_ONLY = config('CSP_REPORT_ONLY', default=True, cast=bool)
+
+CSP_POLITICA = {
+    'DIRECTIVES': {
+        'default-src': ["'self'"],
+        'script-src': [
+            "'self'", "'unsafe-inline'",
+            'https://cdn.jsdelivr.net', 'https://code.jquery.com',
+        ],
+        'style-src': [
+            "'self'", "'unsafe-inline'",
+            'https://cdn.jsdelivr.net', 'https://fonts.googleapis.com',
+        ],
+        'font-src': [
+            "'self'", 'https://fonts.gstatic.com', 'https://cdn.jsdelivr.net',
+        ],
+        'img-src': ["'self'", 'data:', 'blob:', 'https://res.cloudinary.com'],
+        'connect-src': ["'self'"],
+        'frame-src': ["'self'"],
+        'object-src': ["'none'"],
+        'base-uri': ["'self'"],
+        'form-action': ["'self'"],
+        'frame-ancestors': ["'none'"],
+    },
+}
+
+# Con CSP_REPORT_ONLY=True (por defecto) solo se envía
+# Content-Security-Policy-Report-Only: el navegador informa y no bloquea.
+# Con False se envía Content-Security-Policy y el navegador bloquea.
+CONTENT_SECURITY_POLICY = None if CSP_REPORT_ONLY else CSP_POLITICA
+CONTENT_SECURITY_POLICY_REPORT_ONLY = CSP_POLITICA if CSP_REPORT_ONLY else None
 
 
 # ============================================================

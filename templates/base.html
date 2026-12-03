@@ -366,7 +366,7 @@
             <a class="navbar-brand text-primary" href="{% url 'dashboard_router' %}" style="letter-spacing: -0.5px;">
                 <i class="bi bi-layers-fill me-1"></i> <span class="text-dark">{{ app_name|default:"Tiendita SaaS" }}</span>
             </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Abrir menú de navegación">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
@@ -495,6 +495,9 @@
                         {% if 'ver' in permisos.ventas or 'crear' in permisos.ventas %}
                             <li><a class="dropdown-item" href="{% url 'lista_ventas' %}">
                                 <i class="bi bi-list-ul"></i> Ver Facturas
+                            </a></li>
+                            <li><a class="dropdown-item" href="{% url 'panel_pedidos' %}">
+                                <i class="bi bi-bag-check"></i> Pedidos
                             </a></li>
                         {% endif %}
                         {% if 'crear' in permisos.ventas %}
@@ -648,7 +651,7 @@
             <div class="modal-content" style="border-radius: 16px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
                 <div class="modal-header border-bottom-0 pb-0">
                     <h5 class="modal-title fw-bold"><i class="bi bi-headset text-primary me-2"></i> Centro de Soporte</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body p-4">
                     <form action="{% url 'crear_ticket' %}" method="POST" enctype="multipart/form-data" id="supportForm" novalidate>

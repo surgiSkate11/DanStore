@@ -56,6 +56,17 @@ class IngresosCobradosTests(EstadisticasBase):
         self.assertEqual(kpis['ventas'], 1)
         self.assertEqual(kpis['ticket'], Decimal('100'))
 
+    def test_pedidos_en_curso_suman_desde_que_se_cobran(self):
+        # L28: "cuando se cobra": pagado, en preparación y listo ya cuentan, sin esperar a la entrega.
+        self.venta(local(2026, 3, 10, 10), '100')
+        for estado in ('pagado', 'en_preparacion', 'listo'):
+            self.venta(local(2026, 3, 10, 11), '50', estado=estado)
+
+        kpis = est.kpis_periodo(self.empresa, local(2026, 3, 1))
+
+        self.assertEqual(kpis['ingresos'], Decimal('250'))
+        self.assertEqual(kpis['ventas'], 4)
+
     def test_por_cobrar_suma_solo_pendientes_de_la_empresa(self):
         self.venta(local(2026, 3, 10, 12), '30', estado='pendiente_pago')
         self.venta(local(2026, 1, 2, 12), '20', estado='pendiente_pago')

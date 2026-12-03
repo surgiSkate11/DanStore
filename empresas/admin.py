@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Empresa, Plan, SuscripcionEmpresa, Ticket, MensajeTicket, ConfiguracionSaaS
+from .models import Empresa, PagoSuscripcion, Plan, SuscripcionEmpresa, Ticket, MensajeTicket, ConfiguracionSaaS, HorarioAtencion, CuentaBancaria
 
 
 class SinBorradoAdmin(admin.ModelAdmin):
@@ -26,6 +26,20 @@ class EmpresaAdmin(SinBorradoAdmin):
 class PlanAdmin(admin.ModelAdmin):
     list_display = ('nombre', 'precio_mensual', 'precio_anual')
     filter_horizontal = ('modulos',)
+
+
+@admin.register(PagoSuscripcion)
+class PagoSuscripcionAdmin(SinBorradoAdmin):
+    """Solo lectura (T8): los pagos los crea el checkout y los confirma la pasarela."""
+    list_display = ('creado', 'empresa', 'plan', 'tipo_plan', 'pasarela', 'monto', 'estado', 'id_pago')
+    list_filter = ('estado', 'pasarela')
+    search_fields = ('empresa__nombre', 'referencia', 'id_pago')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(SuscripcionEmpresa)
@@ -123,3 +137,17 @@ class ConfiguracionSaaSAdmin(admin.ModelAdmin):
             return not ConfiguracionSaaS.objects.exists()
         except Exception:
             return True
+
+
+@admin.register(HorarioAtencion)
+class HorarioAtencionAdmin(admin.ModelAdmin):
+    list_display = ('empresa', 'dia_semana', 'abierto', 'apertura', 'cierre')
+    list_filter = ('empresa', 'abierto')
+    search_fields = ('empresa__nombre',)
+
+
+@admin.register(CuentaBancaria)
+class CuentaBancariaAdmin(admin.ModelAdmin):
+    list_display = ('empresa', 'banco', 'tipo', 'numero', 'titular', 'activa')
+    list_filter = ('empresa', 'tipo', 'activa')
+    search_fields = ('empresa__nombre', 'banco', 'titular', 'numero')

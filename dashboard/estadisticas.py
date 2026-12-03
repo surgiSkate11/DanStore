@@ -3,8 +3,9 @@
 Todas las funciones de tenant reciben la empresa y filtran por ella: los
 datos de una empresa nunca se mezclan con los de otra.
 
-Ingreso = solo ventas cobradas. Las anuladas no cuentan y las que están
-pendientes de pago se informan aparte como "por cobrar".
+Ingreso = ventas cobradas (ventas.models.ESTADOS_COBRADOS: pagado, en
+preparación, listo y completada). Las anuladas no cuentan y lo pendiente de
+pago se informa aparte como "por cobrar".
 """
 from datetime import timedelta
 from decimal import Decimal
@@ -15,9 +16,9 @@ from django.utils import timezone
 
 from empresas.models import SuscripcionEmpresa
 from productos.models import Producto
-from ventas.models import DetalleVenta, Venta
+# La regla de «cuándo se cobra» vive solo en ventas.models; aquí se reexporta para quien importe `est`.
+from ventas.models import ESTADOS_COBRADOS, ESTADOS_NO_COBRADOS, DetalleVenta, Venta  # noqa: F401
 
-ESTADOS_NO_COBRADOS = ('anulada', 'pendiente_pago')
 ESTADO_POR_COBRAR = 'pendiente_pago'
 
 MESES_CORTOS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
@@ -53,7 +54,7 @@ def variacion_pct(actual, anterior):
 
 
 def ventas_cobradas(empresa, desde=None, hasta=None):
-    qs = Venta.objects.filter(empresa=empresa).exclude(estado__in=ESTADOS_NO_COBRADOS)
+    qs = Venta.objects.filter(empresa=empresa, estado__in=ESTADOS_COBRADOS)
     if desde is not None:
         qs = qs.filter(fecha__gte=desde)
     if hasta is not None:
@@ -62,7 +63,7 @@ def ventas_cobradas(empresa, desde=None, hasta=None):
 
 
 def detalles_cobrados(empresa, desde=None, hasta=None):
-    qs = DetalleVenta.objects.filter(venta__empresa=empresa).exclude(venta__estado__in=ESTADOS_NO_COBRADOS)
+    qs = DetalleVenta.objects.filter(venta__empresa=empresa, venta__estado__in=ESTADOS_COBRADOS)
     if desde is not None:
         qs = qs.filter(venta__fecha__gte=desde)
     if hasta is not None:

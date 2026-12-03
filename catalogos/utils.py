@@ -401,10 +401,11 @@ def enrich_product(producto, sales_by_product):
 
 
 def enrich_and_sort_products(request, productos, sort_by):
-    from ventas.models import DetalleVenta
+    # "Más vendidos" usa la misma regla de ingresos que los reportes (S3, L28), no solo `completada`.
+    from ventas.models import ESTADOS_COBRADOS, DetalleVenta
 
     sales_by_product = dict(
-        DetalleVenta.objects.filter(venta__empresa=request.empresa, venta__estado='completada')
+        DetalleVenta.objects.filter(venta__empresa=request.empresa, venta__estado__in=ESTADOS_COBRADOS)
         .values('producto_id')
         .annotate(total=Count('id'))
         .values_list('producto_id', 'total')

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Pedido {{ venta.numero_factura }} · {{ empresa.nombre }}</title>
+    <style>
+        :root { --brand: {{ empresa.color_primario|default:'#0d6efd' }}; --ink: #1a1611; --muted: #6b6560; --border: #e5e1db; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #faf9f7; }
+        main { max-width: 560px; margin: 0 auto; padding: 20px 16px 48px; }
+        h1 { font-size: 1.35rem; margin: 0 0 4px; }
+        h2 { font-size: 1rem; margin: 0 0 10px; }
+        .muted { color: var(--muted); font-size: 0.9rem; }
+        .card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-top: 16px; }
+        .estado { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 0.85rem; font-weight: 600; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+        td { padding: 6px 0; vertical-align: top; }
+        td:last-child { text-align: right; white-space: nowrap; }
+        .desglose td { color: var(--muted); }
+        .total td { font-weight: 700; font-size: 1.05rem; color: var(--ink); border-top: 1px solid var(--border); padding-top: 10px; }
+        ul.cuentas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+        ul.cuentas li { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 0.92rem; overflow-wrap: anywhere; }
+        .aviso { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; }
+        .recibido { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; margin: 0 0 12px; }
+        .recibido.rechazado { background: #fef2f2; border-color: #fecaca; }
+        .error-subida { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; margin: 12px 0; }
+        form.comprobante { margin-top: 14px; display: grid; gap: 10px; }
+        form.comprobante label { font-size: 0.9rem; font-weight: 600; display: grid; gap: 4px; }
+        form.comprobante input { font: inherit; padding: 8px; border: 1px solid var(--border); border-radius: 8px; width: 100%; }
+        form.comprobante button { font: inherit; font-weight: 600; padding: 10px 14px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; cursor: pointer; }
+        a.whatsapp { display: inline-block; margin-top: 12px; padding: 10px 14px; border-radius: 8px; background: #25D366; color: #fff; font-weight: 600; text-decoration: none; }
+        a.volver { display: inline-block; margin-top: 20px; color: var(--brand); }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Pedido {{ venta.numero_factura }}</h1>
+    <p class="muted">{{ empresa.nombre }}</p>
+    <p><span class="estado">{{ venta.get_estado_display }}</span></p>
+
+    <section class="card" aria-labelledby="titulo-detalle">
+        <h2 id="titulo-detalle">Detalle</h2>
+        <table>
+            {% for linea in lineas %}
+            <tr>
+                <td>{{ linea.producto__nombre }} <span class="muted">× {{ linea.cantidad }}</span></td>
+                <td>${{ linea.importe|floatformat:"2u" }}</td>
+            </tr>
+            {% endfor %}
+            <tr class="desglose"><td>Subtotal</td><td>${{ venta.subtotal|floatformat:"2u" }}</td></tr>
+            {% if venta.descuento %}
+            <tr class="desglose"><td>Descuento</td><td>-${{ venta.descuento|floatformat:"2u" }}</td></tr>
+            {% endif %}
+            <tr class="desglose"><td>IVA ({{ venta.porcentaje_iva|floatformat:"-2u" }}%)</td><td>${{ venta.iva|floatformat:"2u" }}</td></tr>
+            {% if venta.envio %}
+            <tr class="desglose"><td>Envío</td><td>${{ venta.envio|floatformat:"2u" }}</td></tr>
+            {% endif %}
+            <tr class="total"><td>Total</td><td>${{ venta.total|floatformat:"2u" }}</td></tr>
+        </table>
+    </section>
+
+    <section class="card" aria-labelledby="titulo-entrega">
+        <h2 id="titulo-entrega">Entrega</h2>
+        <p style="margin:0">{{ venta.get_tipo_entrega_display }}{% if venta.fecha_hora_entrega %} · {{ venta.fecha_hora_entrega|date:"d/m/Y H:i" }}{% endif %}</p>
+        {% if venta.tipo_entrega == 'domicilio' %}<p class="muted" style="margin:6px 0 0">{{ venta.direccion_entrega }}</p>{% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="titulo-pago">
+        <h2 id="titulo-pago">Pago</h2>
+        {% if comprobante %}
+            {% if comprobante.estado == 'pendiente' %}
+            <p class="recibido" role="status"><strong>Comprobante recibido, en revisión.</strong> El negocio confirmará tu pago en cuanto lo revise.</p>
+            {% elif comprobante.estado == 'aprobado' %}
+            <p class="recibido" role="status"><strong>Comprobante aprobado.</strong> ¡Gracias por tu pago!</p>
+            {% else %}
+            <p class="recibido rechazado" role="status"><strong>Comprobante rechazado.</strong> El negocio no pudo confirmar tu pago con esa foto.{% if puede_subir %} Sube otro comprobante.{% endif %}</p>
+            {% endif %}
+        {% endif %}
+        {% if errores_subida %}
+        <div class="error-subida" role="alert">{% for error in errores_subida %}<div>{{ error }}</div>{% endfor %}</div>
+        {% endif %}
+        {% if not recibe_pagos %}
+            <p class="aviso" style="margin:0">Este negocio no está recibiendo pedidos por ahora. Contáctalo antes de pagar.</p>
+        {% elif paga_al_retirar %}
+            <p style="margin:0"><strong>Pagas al retirar.</strong> Paga en efectivo cuando recojas tu pedido.</p>
+        {% else %}
+            <p class="muted" style="margin-top:0">Transfiere ${{ venta.total|floatformat:"2u" }} a una de estas cuentas:</p>
+            {% if cuentas %}
+            <ul class="cuentas">
+                {% for cuenta in cuentas %}
+                <li><strong>{{ cuenta.banco }}</strong> · {{ cuenta.get_tipo_display }}<br>N.º {{ cuenta.numero }}<br>Titular: {{ cuenta.titular }}</li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="aviso" style="margin:0">El negocio aún no ha publicado sus cuentas. Contáctalo para coordinar el pago.</p>
+            {% endif %}
+            {% if puede_subir %}
+            <form class="comprobante" method="post" enctype="multipart/form-data" action="{% url 'comprobante_subir' empresa.slug venta.token %}">
+                {% csrf_token %}
+                <label>{% if comprobante %}¿Te equivocaste? Sube otra foto de tu comprobante{% else %}Sube la foto de tu comprobante{% endif %}
+                    <input type="file" name="imagen" accept="image/jpeg,image/png,image/webp" required>
+                    <span class="muted" style="font-weight:400">JPG, PNG o WEBP, máximo 5 MB.</span>
+                </label>
+                <label>Monto que transferiste ($)
+                    <input type="number" name="monto_declarado" inputmode="decimal" step="0.01" min="0.01" required value="{% if monto_previo %}{{ monto_previo }}{% else %}{{ venta.total|floatformat:"2u" }}{% endif %}">
+                </label>
+                <button type="submit">Enviar comprobante</button>
+            </form>
+            {% endif %}
+        {% endif %}
+    </section>
+
+    {% if whatsapp_url %}
+    <p class="muted" style="margin:16px 0 0">Tu pedido ya está guardado. Si quieres, avisa al negocio por WhatsApp.</p>
+    <a class="whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Avisar por WhatsApp</a>
+    <br>
+    {% endif %}
+    <a class="volver" href="{% url 'tienda_publica' empresa.slug %}">Volver a la tienda</a>
+</main>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # DanStore
 
-Tienda multiempresa hecha en Django 5.2. Cada empresa maneja sus propios productos, catálogos en PDF, clientes, ventas y sorteos, y cobra con Stripe o PayPal. Los datos de una empresa nunca son visibles para otra. Las imágenes se guardan en Cloudinary y la aplicación se despliega en Render.
+Tienda multiempresa hecha en Django 5.2. Cada empresa maneja sus propios productos, catálogos en PDF, clientes, ventas y sorteos, y cobra con Stripe o PayPal. Los clientes hacen pedidos desde la tienda pública (retiro o domicilio, pago por transferencia con comprobante o efectivo al retirar) y el dueño los confirma desde su panel de pedidos. Los datos de una empresa nunca son visibles para otra. Las imágenes se guardan en Cloudinary y la aplicación se despliega en Render.
 
 ## Instalación local
 
@@ -47,6 +47,7 @@ Se leen del archivo `.env` o del entorno, con `python-decouple`. Nunca subas val
 | `CSRF_TRUSTED_ORIGINS` | No | Orígenes de confianza para formularios, separados por coma. |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | En producción | Almacenamiento de imágenes. |
 | `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `EMAIL_TIMEOUT`, `DEFAULT_FROM_EMAIL`, `SERVER_EMAIL` | En producción | Envío de correos. Con `DEBUG=True` los correos se muestran en la consola. |
+| `CSP_REPORT_ONLY` | No (`True`) | Con `True` la política de seguridad de contenido (CSP) solo reporta y no bloquea. Pásala a `False` cuando la consola del navegador en staging no muestre errores de CSP. |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Solo para Google Sheets | Sincronización de productos con hojas de cálculo. |
 
 Seguridad: el login, recuperar contraseña y recuperar usuario aceptan 10 intentos (POST) por minuto desde cada IP; el 11 recibe 429. Los contadores viven en la tabla `ratelimit_cache`, que crea `migrate` (sin variables de entorno nuevas).
@@ -93,6 +94,8 @@ Render arranca la aplicación con gunicorn detrás de Cloudflare y de su propio 
 2. En **Environment**, define las variables obligatorias, más `DEBUG=False`, `ALLOWED_HOSTS` (incluye tu dominio `*.onrender.com`), `CSRF_TRUSTED_ORIGINS`, Cloudinary y correo.
 3. En **Settings → Build Command**, usa `pip install -r requirements.txt && python manage.py collectstatic --noinput`.
 4. En **Settings → Start Command**, usa `python manage.py migrate --noinput && gunicorn tiendita_project.wsgi:application`. Así cada despliegue migra antes de recibir tráfico; si la migración falla, la app no arranca. (El *Pre-Deploy Command* de Render hace lo mismo, pero solo existe en los planes pagos.)
+
+Los pedidos del Sprint 1 traen migraciones (`ventas` 0012–0016 y `empresas` 0026–0027): deben aplicarse antes de que arranque el código nuevo. El detalle, la lista de staging y los riesgos abiertos están en `docs/Sprint 1 — Pedidos con transferencia.md`.
 
 El límite de intentos por IP mira el último valor de `X-Forwarded-For`, que agrega el proxy de Render: si es un borde de Cloudflare, usa `CF-Connecting-IP` (o `True-Client-IP`); si no, alguien entró directo a Render y se usa esa IP, porque los headers de Cloudflare los pudo inventar.
 

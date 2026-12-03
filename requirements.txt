@@ -18,3 +18,4 @@ cloudinary==1.41.0
 django-cloudinary-storage==0.3.0
 django-ratelimit==4.1.0
 django-otp==1.7.5
+django-csp==4.0

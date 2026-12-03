@@ -38,7 +38,8 @@ from productos.models import Producto
 from tiendita_project.utils import form_errors_to_messages
 from usuarios.models import ModuloSaaS, RolEmpresa
 from usuarios.utils import es_superadmin
-from ventas.models import Venta, DetalleVenta
+from ventas.models import ESTADOS_COBRADOS, Venta, DetalleVenta
+from ventas.pedidos import porcentaje_iva_tienda
 
 from dashboard import estadisticas as est
 
@@ -65,7 +66,7 @@ def _construir_queryset_rentabilidad(empresa, fecha_inicio):
     """Base de detalles de venta para métricas de rentabilidad y rotación."""
     return (
         DetalleVenta.objects.filter(venta__empresa=empresa, venta__fecha__gte=fecha_inicio)
-        .exclude(venta__estado__in=est.ESTADOS_NO_COBRADOS)
+        .filter(venta__estado__in=ESTADOS_COBRADOS)
         .annotate(fecha_venta=TruncDate('venta__fecha'))
         .annotate(
             utilidad_unitaria=Case(
@@ -903,6 +904,9 @@ def saas_editar_registro(request, app_label, model_name, object_id):
         FormularioDinamico = modelform_factory(
             Modelo, exclude=['fecha_inicio', 'fecha_vencimiento'], help_texts=AYUDA_SUSCRIPCION,
         )
+    elif Modelo is Venta:
+        # El estado de un pedido solo cambia desde el panel de pedidos: el stock descontado se deriva de él.
+        FormularioDinamico = modelform_factory(Modelo, exclude=['estado'])
     else:
         FormularioDinamico = modelform_factory(Modelo, exclude=[])
 
@@ -1067,7 +1071,10 @@ def tenant_reportes(request):
     # Desde el inicio del día, para que los KPIs coincidan con la serie diaria.
     fecha_inicio = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=dias - 1)
     
-    ventas_periodo = Venta.objects.filter(empresa=empresa, fecha__gte=fecha_inicio).select_related('cliente')
+    # Solo ventas cobradas: ingresos, conteos, rankings y las exportaciones del período (S3, L28).
+    ventas_periodo = Venta.objects.filter(
+        empresa=empresa, fecha__gte=fecha_inicio, estado__in=ESTADOS_COBRADOS,
+    ).select_related('cliente')
     metricas_rentabilidad = _obtener_metricas_rentabilidad_seguras(empresa, fecha_inicio) if es_dueno else {}
     
     tipo_exportacion = request.GET.get('export')
@@ -1259,7 +1266,11 @@ def tienda_publica(request, slug):
     # OPTIMIZACIÓN: Delegar la agrupación a la Base de Datos (Ahorro de CPU y RAM)
     categorias = Producto.objects.filter(empresa=empresa).exclude(categoria='').values_list('categoria', flat=True).distinct().order_by('categoria')
     
-    context = {'empresa': empresa, 'productos': productos, 'categorias': categorias, 'suspendida': False}
+    context = {
+        'empresa': empresa, 'productos': productos, 'categorias': categorias, 'suspendida': False,
+        # Solo para el desglose estimado del carrito; el servidor recalcula IVA y total al crear el pedido (S2).
+        'porcentaje_iva': porcentaje_iva_tienda(empresa),
+    }
     return render(request, 'dashboard/tienda_publica.html', context)
 
 

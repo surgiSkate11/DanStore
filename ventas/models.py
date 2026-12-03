@@ -1,12 +1,15 @@
+import os
+import uuid
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 from django.db import transaction
 from productos.models import Producto
-from empresas.models import Empresa
+from empresas.models import Empresa, HorarioAtencion
 from clientes.models import Cliente
 
 
@@ -14,11 +17,28 @@ CENTAVO = Decimal('0.01')
 # Venta.subtotal, iva, descuento, envio, otros_gastos y total son DecimalField(max_digits=10, decimal_places=2).
 MONTO_MAXIMO = Decimal('99999999.99')
 MENSAJE_TOTAL_MAXIMO = 'El total de la venta no puede superar $99,999,999.99.'
+# Regla única de ingresos (S3, L28 "cuando se cobra"): una venta cuenta en ingresos, conteos, rankings, exportaciones,
+# clientes y sorteos desde que se cobra. Un pedido sin pagar (`pendiente_pago`) o anulado no cuenta. Todo el sistema
+# importa estas constantes; los listados siguen mostrando todas las ventas.
+ESTADOS_COBRADOS = ('pagado', 'en_preparacion', 'listo', 'completada')
+ESTADOS_NO_COBRADOS = ('pendiente_pago', 'anulada')
+MENSAJE_DIRECCION_DOMICILIO = 'La dirección es obligatoria para la entrega a domicilio.'
+MENSAJE_EFECTIVO_SOLO_RETIRO = (
+    'El pago en efectivo solo está disponible para retiro; con entrega a domicilio se paga por transferencia.'
+)
+MENSAJE_ENTREGA_OBLIGATORIA = 'Elige la fecha y hora de entrega.'
+MENSAJE_ENTREGA_PASADA = 'La fecha y hora de entrega ya pasó.'
+# Canales cuyo pedido se entrega más tarde y por eso exige fecha y hora (S15); el mostrador vende en el momento.
+CANALES_PEDIDO = ('tienda', 'whatsapp')
 
 
 def redondear_dinero(valor):
     """Redondea a centavos con ROUND_HALF_UP (0.045 -> 0.05)."""
     return Decimal(valor).quantize(CENTAVO, rounding=ROUND_HALF_UP)
+
+
+# Extensiones que puede llevar un comprobante guardado (las fija el formato verificado con Pillow).
+EXTENSIONES_COMPROBANTE = {'.jpg', '.png', '.webp'}
 
 
 class Venta(models.Model):
@@ -93,9 +113,45 @@ class Venta(models.Model):
     ESTADO_CHOICES = [
         ('completada', 'Completada'),
         ('anulada', 'Anulada'),
+        # Pedidos de la tienda (Sprint 1, S3). `completada` equivale a "entregado" y `anulada` a "cancelado";
+        # así los reportes que filtran por esos dos estados no cambian.
+        ('pendiente_pago', 'Pendiente de pago'),
+        ('pagado', 'Pagado'),
+        ('en_preparacion', 'En preparación'),
+        ('listo', 'Listo'),
     ]
     estado = models.CharField(
         max_length=20, choices=ESTADO_CHOICES, default='completada', verbose_name="Estado"
+    )
+
+    # Pedidos de la tienda (Sprint 1, S2). Las ventas de mostrador conservan los valores por defecto.
+    CANAL_CHOICES = [
+        ('mostrador', 'Mostrador'),
+        ('tienda', 'Tienda en línea'),
+        ('whatsapp', 'WhatsApp'),
+    ]
+    canal = models.CharField(
+        max_length=20, choices=CANAL_CHOICES, default='mostrador', verbose_name="Canal"
+    )
+    TIPO_ENTREGA_CHOICES = [
+        ('retiro', 'Retiro en el local'),
+        ('domicilio', 'Entrega a domicilio'),
+    ]
+    tipo_entrega = models.CharField(
+        max_length=20, choices=TIPO_ENTREGA_CHOICES, default='retiro', verbose_name="Tipo de entrega"
+    )
+    fecha_hora_entrega = models.DateTimeField(
+        null=True, blank=True, verbose_name="Fecha y hora de entrega",
+        help_text="Obligatoria en pedidos (tienda y WhatsApp); la venta de mostrador no la usa.",
+    )
+    telefono_contacto = models.CharField(max_length=30, blank=True, default='', verbose_name="Teléfono de contacto")
+    direccion_entrega = models.TextField(
+        blank=True, default='', verbose_name="Dirección de entrega",
+        help_text="Obligatoria solo para entrega a domicilio.",
+    )
+    token = models.UUIDField(
+        default=uuid.uuid4, unique=True, editable=False, verbose_name="Token del pedido",
+        help_text="Identifica la página pública del pedido; nunca se usa el id numérico.",
     )
     
     creado_en = models.DateTimeField(auto_now_add=True, verbose_name="Creado")
@@ -117,6 +173,35 @@ class Venta(models.Model):
     def __str__(self):
         return f"Factura {self.numero_factura} - {self.cliente.nombre} - ${self.total}"
     
+    def clean(self):
+        super().clean()
+        errores = {}
+        if self.tipo_entrega == 'domicilio':
+            if not (self.direccion_entrega or '').strip():
+                errores['direccion_entrega'] = MENSAJE_DIRECCION_DOMICILIO
+            if self.metodo_pago == 'efectivo':
+                errores['metodo_pago'] = MENSAJE_EFECTIVO_SOLO_RETIRO
+        if self.canal in CANALES_PEDIDO:
+            mensaje = self._error_de_entrega()
+            if mensaje:
+                errores['fecha_hora_entrega'] = mensaje
+        if errores:
+            raise ValidationError(errores)
+
+    def _error_de_entrega(self):
+        """Mensaje de error de la fecha y hora de entrega de un pedido (S15); None si es válida.
+
+        Mismo día y días futuros se aceptan; la regla del horario vive en HorarioAtencion.
+        """
+        entrega = self.fecha_hora_entrega
+        if entrega is None:
+            return MENSAJE_ENTREGA_OBLIGATORIA
+        if timezone.is_naive(entrega):
+            entrega = timezone.make_aware(entrega)
+        if entrega < timezone.now():
+            return MENSAJE_ENTREGA_PASADA
+        return HorarioAtencion.validar_entrega(self.empresa, entrega)
+
     def save(self, *args, **kwargs):
         """Generar número de factura antes de guardar"""
         if not self.numero_factura:
@@ -125,6 +210,12 @@ class Venta(models.Model):
     
     def _generar_numero(self):
         with transaction.atomic():
+            # Se bloquea primero la fila de la empresa: bloquear solo la última venta no serializa dos
+            # pedidos simultáneos (ambos leen la fila N y calculan N+1) y con cero ventas no hay fila que
+            # bloquear. La empresa siempre existe. El bloqueo dura hasta el final de la transacción de
+            # quien guarda (mostrador y pedido público guardan dentro de su transacción), así el INSERT
+            # ocurre antes de que otro pedido lea el último número.
+            Empresa.objects.select_for_update().get(pk=self.empresa_id)
             # Ordenar por numero_factura es más confiable que por fecha
             ultima = (
                 Venta.objects.filter(empresa=self.empresa)
@@ -195,6 +286,53 @@ class DetalleVenta(models.Model):
     
     def __str__(self):
         return f"{self.producto.tipo_producto} - ${self.precio_unitario}"
+
+
+def ruta_comprobante(instancia, nombre_original):
+    """Nombre aleatorio para el archivo del comprobante (S6): nunca se usa el nombre que mandó el cliente.
+
+    Solo se conserva la extensión si es de un formato de imagen permitido; el formulario ya la fija
+    según el formato que Pillow verificó.
+    """
+    extension = os.path.splitext(nombre_original)[1].lower()
+    if extension not in EXTENSIONES_COMPROBANTE:
+        extension = ''
+    return f'comprobantes/{timezone.now():%Y/%m}/{uuid.uuid4().hex}{extension}'
+
+
+class ComprobantePago(models.Model):
+    """Foto de la transferencia que sube el cliente para pagar un pedido (Sprint 1, S5 y S6).
+
+    Se llega a ella solo desde su pedido (por el token de la `Venta`); no hay rutas públicas por id.
+    El dueño la revisa en T5: `revisado_por` y `revisado_en` quedan vacíos hasta entonces.
+    """
+    ESTADO_CHOICES = [
+        ('pendiente', 'En revisión'),
+        ('aprobado', 'Aprobado'),
+        ('rechazado', 'Rechazado'),
+    ]
+
+    venta = models.ForeignKey(Venta, on_delete=models.CASCADE, related_name='comprobantes', verbose_name='Pedido')
+    imagen = models.ImageField(upload_to=ruta_comprobante, verbose_name='Imagen del comprobante')
+    monto_declarado = models.DecimalField(
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))],
+        verbose_name='Monto declarado',
+    )
+    estado = models.CharField(max_length=10, choices=ESTADO_CHOICES, default='pendiente', verbose_name='Estado')
+    revisado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='comprobantes_revisados', verbose_name='Revisado por',
+    )
+    revisado_en = models.DateTimeField(null=True, blank=True, verbose_name='Revisado en')
+    creado_en = models.DateTimeField(auto_now_add=True, verbose_name='Subido en')
+
+    class Meta:
+        verbose_name = 'Comprobante de pago'
+        verbose_name_plural = 'Comprobantes de pago'
+        ordering = ['-creado_en', '-id']
+
+    def __str__(self):
+        return f'Comprobante {self.get_estado_display()} de {self.venta.numero_factura} (${self.monto_declarado})'
 
 
 class ConfiguracionFactura(models.Model):
