@@ -1,6 +1,6 @@
 # Sprint 2 — Avisos al dueño y panel del día
 
-Versión 4.x.x · Rama sugerida `feat/sprint-2-avisos-panel` · Depende de: Sprint 1 (pedidos con estados y pago confirmado) y de la verificación del negocio en Meta Business · Calendario original: semanas 4–5
+Versión 4.x.x · Rama sugerida `feat/sprint-2-avisos-panel` · Depende de: Sprint 1 (pedidos con estados y pago confirmado) y de una app de Meta con número de prueba de WhatsApp · Calendario original: semanas 4–5
 
 ## 1. Qué cambia en una línea
 
@@ -39,8 +39,8 @@ Como dueño nuevo quiero configurar mi tienda en menos de 15 minutos con un asis
 | Plantilla de mensaje | Tipo *utilidad*, aprobada por Meta, para el aviso de pedido (fuera de la ventana de 24 horas solo se envían plantillas aprobadas) |
 | Panel tipo tablero | Columnas Por pagar, Pagado, En preparación, Listo; reutiliza los estados del Sprint 1 |
 | Registro de seguridad (RS-14) | Logins fallidos, rutas trampa y errores enviados a Sentry |
-| Copia de la base (RS-16) | Copia diaria fuera del servidor y restauración probada en staging |
-| Dependencia nueva | `sentry-sdk` — **requiere aprobación** y versión fija |
+| Copia de la base (RS-16) | Copias e historial de Neon (restauración a un momento anterior); procedimiento escrito y restauración probada en staging |
+| Dependencia nueva | `sentry-sdk` — aprobada por el dueño (2026-12-04), con versión fija en `requirements.txt` |
 
 Alta del número de WhatsApp: con los primeros clientes se hace a mano, junto al dueño. El registro integrado (Tech Provider de Meta) queda para cuando haya más clientes (Sprint 8).
 
@@ -77,13 +77,15 @@ Desglose propuesto; se ajusta al planificar el sprint.
 4. Restaurar una copia de la base en staging.
 5. Medir el tiempo de configuración de una tienda nueva (meta: 15 minutos).
 
-## 8. Decisiones pendientes del dueño
+## 8. Decisiones del dueño (2026-12-04)
 
-- **`sentry-sdk`:** aprobar la dependencia y su versión fija.
-- **Verificación de Meta Business:** debe estar completa; si no, el aviso real queda sin probar.
-- **Envío del aviso:** Celery y Redis llegan en el Sprint 3. Decidir si el aviso se envía directo con reintento o si Celery se adelanta a este sprint.
-- **Qué es "poco stock":** el umbral no está definido en las fuentes.
-- **Copia diaria (RS-16):** dónde se guarda (la base es Neon PostgreSQL) y quién la restaura.
+Estas decisiones son la única fuente: si un agente pregunta algo que está acá, la respuesta es esta sección. Un cambio de opinión se escribe acá, no en la conversación con un solo agente.
+
+- **`sentry-sdk`:** aprobado. Se fija su versión en `requirements.txt`.
+- **Meta Business:** no hace falta verificarlo para empezar. Palabras del dueño: "No viene verificado por defecto y no es obligatorio estar verificado para empezar a probar o enviar mensajes de WhatsApp." El sprint usa el número de prueba de Meta, que solo envía a los números de destino autorizados en la app. La verificación queda para usarlo con clientes reales.
+- **Envío del aviso:** directo con reintento (hasta 3 intentos). Celery y Redis siguen en el Sprint 3.
+- **"Poco stock":** lo elige cada negocio en la configuración de su tienda; empieza en 2 unidades. El Dashboard actual usa 2 fijo (`dashboard/estadisticas.py`, `productos_stock_bajo`) y pasa a leer ese valor.
+- **Copia diaria (RS-16):** se usan las copias e historial de Neon. La tarea escribe el procedimiento de restauración y lo prueba en staging. También anota cuánto tiempo hacia atrás guarda el historial según el plan de Neon contratado (en el plan gratuito es corto). Quién la restaura: el superadmin, siguiendo ese procedimiento (supuesto; el dueño puede corregirlo acá).
 
 ## 9. Fuera de alcance
 
