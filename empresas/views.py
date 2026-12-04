@@ -557,6 +557,10 @@ def reportar_pago_transferencia(request):
     return redirect('cuenta_suspendida')
 
 
+# Pasarelas que procesar_pago_saas sabe cobrar; cada una tiene su interruptor en ConfiguracionSaaS.
+PASARELAS_CON_INTERRUPTOR = ('stripe', 'paypal', 'payphone', 'mercadopago', 'coinbase', 'razorpay')
+
+
 @login_required
 @requiere_rol_dueño
 def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
@@ -586,6 +590,12 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
     config_saas = ConfiguracionSaaS.objects.first()
     if not config_saas:
         messages.error(request, "Las pasarelas de pago no están configuradas en el sistema SaaS.")
+        return redirect('cuenta_suspendida')
+
+    # 3.9.15: la pantalla de pago oculta las pasarelas apagadas, pero esta URL se puede escribir
+    # a mano. Una pasarela con su interruptor `<metodo>_active` apagado no crea checkout ni pago.
+    if metodo in PASARELAS_CON_INTERRUPTOR and not getattr(config_saas, f'{metodo}_active', False):
+        messages.error(request, "Ese método de pago no está disponible por ahora. Elige otro.")
         return redirect('cuenta_suspendida')
 
     # T8 (S9): el pago queda pendiente con la referencia del checkout; al volver,
