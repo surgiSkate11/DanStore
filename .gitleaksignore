@@ -1,0 +1,3 @@
+# Falsos positivos revisados a mano. Formato: commit:archivo:regla:línea
+# Contraseña de prueba (Clave-prueba-123) de un usuario creado en un test; no es un secreto.
+54c91cf9e6383930a442ce2f4bba96669509db75:empresas/tests.py:generic-api-key:882

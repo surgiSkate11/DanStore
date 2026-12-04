@@ -879,7 +879,7 @@ class ReportarComprobanteTests(ComprobanteSuscripcionBase):
 		self.assertEqual(self.conteos(), (0, 0, 0))
 
 	def test_un_empleado_no_puede_subir_comprobantes(self):
-		empleado = User.objects.create_user('empleado_comprobante', password='Clave-prueba-123')
+		empleado = User.objects.create_user('empleado_comprobante', None, 'Clave-prueba-123')
 		UserProfile.objects.update_or_create(user=empleado, defaults={'empresa': self.empresa, 'rol': 'employee'})
 		self.client.force_login(empleado)
 		respuesta = self.client.post(self.url, self.datos())
