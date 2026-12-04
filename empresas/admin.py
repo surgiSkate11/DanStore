@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Empresa, PagoSuscripcion, Plan, SuscripcionEmpresa, Ticket, MensajeTicket, ConfiguracionSaaS, HorarioAtencion, CuentaBancaria
+from .models import ComprobantePagoSuscripcion, Empresa, PagoSuscripcion, Plan, SuscripcionEmpresa, Ticket, MensajeTicket, ConfiguracionSaaS, HorarioAtencion, CuentaBancaria
 
 
 class SinBorradoAdmin(admin.ModelAdmin):
@@ -34,6 +34,25 @@ class PagoSuscripcionAdmin(SinBorradoAdmin):
     list_display = ('creado', 'empresa', 'plan', 'tipo_plan', 'pasarela', 'monto', 'estado', 'id_pago')
     list_filter = ('estado', 'pasarela')
     search_fields = ('empresa__nombre', 'referencia', 'id_pago')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ComprobantePagoSuscripcion)
+class ComprobantePagoSuscripcionAdmin(SinBorradoAdmin):
+    """Solo lectura (S11): el dueño los sube y el superadmin los aprueba o rechaza desde el panel Pagos."""
+    list_display = ('creado_en', 'empresa', 'plan', 'tipo_plan', 'metodo', 'monto', 'estado', 'revisado_por')
+    list_filter = ('estado', 'metodo', 'tipo_plan')
+    search_fields = ('empresa__nombre', 'titular', 'cedula', 'sha256')
+    readonly_fields = (
+        'metodo', 'empresa', 'plan', 'tipo_plan', 'monto', 'titular', 'cedula', 'comprobante',
+        'nombre_original', 'tipo_contenido', 'tamano', 'sha256', 'estado', 'motivo_rechazo',
+        'ticket', 'creado_por', 'creado_en', 'revisado_por', 'revisado_en',
+    )
 
     def has_add_permission(self, request):
         return False

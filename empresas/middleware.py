@@ -83,10 +83,17 @@ class TenantMiddleware(MiddlewareMixin):
 
             if suspendida_admin or suspendida_pago:
                 try:
-                    rutas_permitidas = [reverse('logout'), reverse('cuenta_suspendida'), reverse('crear_ticket')]
+                    rutas_permitidas = [
+                        reverse('logout'), reverse('cuenta_suspendida'), reverse('crear_ticket'),
+                        # El dueño suspendido sube aquí el comprobante de su pago (S11).
+                        reverse('reportar_transferencia'),
+                    ]
                 except NoReverseMatch:
                     logger.exception("No se pudieron resolver las rutas permitidas de cuenta suspendida")
-                    rutas_permitidas = ['/logout/', '/empresa/suspendida/', '/empresa/soporte/crear/']
+                    rutas_permitidas = [
+                        '/logout/', '/empresa/suspendida/', '/empresa/soporte/crear/',
+                        '/empresa/reportar-transferencia/',
+                    ]
 
                 es_ruta_pago = request.path.startswith((
                     '/empresa/pagar/',
