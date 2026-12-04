@@ -35,6 +35,8 @@ class BasePagos(TestCase):
             id=1, stripe_secret_key='sk_test_x', paypal_client_id='pp_id',
             paypal_secret_key='pp_secret', mercadopago_token='TEST-mp',
             razorpay_key_id='rzp_test_id', razorpay_key_secret='rzp_secret',
+            # Estas pruebas usan estas pasarelas: tienen que estar activadas (3.9.15).
+            stripe_active=True, paypal_active=True, mercadopago_active=True, razorpay_active=True,
         )
         self.empresa, self.dueno = crear_empresa_con_dueno('pagos', suscripcion=False)
         self.plan = Plan.objects.create(nombre='Pro', precio_mensual=Decimal('10.00'),
@@ -406,3 +408,48 @@ class RetornoSinPasarelaTests(BasePagos):
         respuesta = self._retorno({'pasarela': 'stripe', 'session_id': 'cs_no_existe'})
         self.assertEqual(self._vencimiento(), vencimiento)
         self.assertTrue(any(MENSAJE_PENDIENTE in m for m in self._mensajes(respuesta)))
+
+
+class PasarelaApagadaTests(BasePagos):
+    """3.9.15: el servidor no crea el checkout de una pasarela cuyo interruptor está apagado.
+
+    La pantalla de pago ya la oculta, pero la URL `pagar/<metodo>/...` se puede escribir a mano.
+    """
+
+    MENSAJE = "Ese método de pago no está disponible por ahora. Elige otro."
+    PASARELAS = ('stripe', 'paypal', 'payphone', 'mercadopago', 'coinbase', 'razorpay')
+
+    def _pagar(self, metodo):
+        return self.client.get(reverse('procesar_pago_saas', args=[metodo, self.plan.id, 'mensual']))
+
+    def _apagar(self, *metodos):
+        ConfiguracionSaaS.objects.filter(id=1).update(**{f'{m}_active': False for m in metodos})
+
+    @mock.patch('empresas.views.PayPalHttpClient')
+    @mock.patch('requests.post')
+    @mock.patch('stripe.checkout.Session.create')
+    def test_cada_pasarela_apagada_se_rechaza_sin_checkout_ni_pago(self, stripe_crear, post, paypal):
+        self._apagar(*self.PASARELAS)
+        for metodo in self.PASARELAS:
+            with self.subTest(metodo=metodo):
+                respuesta = self._pagar(metodo)
+                self.assertRedirects(respuesta, reverse('cuenta_suspendida'), fetch_redirect_response=False)
+                self.assertEqual(self._mensajes(respuesta)[-1], self.MENSAJE)
+        stripe_crear.assert_not_called()
+        post.assert_not_called()
+        paypal.assert_not_called()
+        self.assertFalse(PagoSuscripcion.objects.exists())
+
+    @mock.patch('stripe.checkout.Session.create')
+    def test_solo_se_rechaza_la_que_esta_apagada(self, crear):
+        crear.return_value = SimpleNamespace(id='cs_test_1', url='https://checkout.stripe.com/x')
+        self._apagar('paypal')
+        self.assertIn(self.MENSAJE, self._mensajes(self._pagar('paypal')))
+        respuesta = self._pagar('stripe')
+        self.assertRedirects(respuesta, 'https://checkout.stripe.com/x', fetch_redirect_response=False)
+        self.assertEqual(PagoSuscripcion.objects.get().pasarela, 'stripe')
+
+    def test_un_metodo_desconocido_sigue_con_su_mensaje(self):
+        respuesta = self._pagar('bitcoin')
+        self.assertIn("Método de pago no válido.", self._mensajes(respuesta))
+        self.assertFalse(PagoSuscripcion.objects.exists())
