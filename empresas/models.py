@@ -1,5 +1,6 @@
 import calendar
 import math
+import os
 import uuid
 from datetime import datetime, time, timedelta
 
@@ -315,6 +316,98 @@ class MensajeTicket(models.Model):
 
     def __str__(self):
         return f"Mensaje en Ticket #{self.ticket.id} por {self.remitente.username if self.remitente else 'Desconocido'}"
+
+# Comprobante de pago de la suscripción (S11): tamaño máximo y tipos de archivo reales.
+MAX_TAMANO_COMPROBANTE = 5 * 1024 * 1024  # 5 MB
+
+# Extensión permitida -> tipo real que debe tener el archivo (no nos fiamos solo del nombre).
+TIPO_POR_EXTENSION_COMPROBANTE = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp',
+    '.pdf': 'application/pdf',
+}
+EXTENSION_POR_TIPO_COMPROBANTE = {
+    'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif',
+    'image/webp': '.webp', 'application/pdf': '.pdf',
+}
+
+
+def tipo_real_de_comprobante(cabecera):
+    """Tipo del archivo según sus primeros bytes (12 bastan); None si no es imagen ni PDF."""
+    if cabecera.startswith(b'\xff\xd8\xff'):
+        return 'image/jpeg'
+    if cabecera.startswith(b'\x89PNG'):
+        return 'image/png'
+    if cabecera.startswith((b'GIF87a', b'GIF89a')):
+        return 'image/gif'
+    if cabecera.startswith(b'RIFF') and cabecera[8:12] == b'WEBP':
+        return 'image/webp'
+    if cabecera.startswith(b'%PDF-'):
+        return 'application/pdf'
+    return None
+
+
+def ruta_comprobante(instance, filename):
+    """Ruta estable por empresa: pagos/comprobantes/empresa-<id>/<uuid>.<ext del tipo real>.
+
+    Un nombre propio (uuid) evita choques y adivinanzas; el nombre que subió el dueño
+    queda en `nombre_original`.
+    """
+    extension = EXTENSION_POR_TIPO_COMPROBANTE.get(instance.tipo_contenido, '')
+    return f'pagos/comprobantes/empresa-{instance.empresa_id}/{uuid.uuid4().hex}{extension}'
+
+
+class ComprobantePagoSuscripcion(models.Model):
+    """Comprobante que sube el dueño al pagar su suscripción por transferencia o tarjeta (S11).
+
+    Las dos formas de pago se hacen fuera de DanStore (tarjeta: link de pago o datáfono) y el
+    dueño sube el comprobante. Queda `pendiente` hasta que el superadmin lo aprueba (renueva la
+    suscripción) o lo rechaza con un motivo; se revisa una sola vez. Los datos del archivo
+    (nombre original, tipo, tamaño y SHA-256) quedan guardados para poder analizarlo después.
+    """
+    METODO_CHOICES = [
+        ('transferencia', 'Transferencia bancaria'),
+        ('tarjeta', 'Tarjeta'),
+    ]
+    ESTADO_CHOICES = [
+        ('pendiente', 'Pendiente'),
+        ('aprobado', 'Aprobado'),
+        ('rechazado', 'Rechazado'),
+    ]
+
+    metodo = models.CharField(max_length=20, choices=METODO_CHOICES, default='transferencia')
+    empresa = models.ForeignKey(Empresa, on_delete=models.RESTRICT, related_name='comprobantes_pago')
+    plan = models.ForeignKey(Plan, on_delete=models.RESTRICT, related_name='comprobantes_pago')
+    tipo_plan = models.CharField(max_length=20, choices=SuscripcionEmpresa.TIPO_PLAN_CHOICES)
+    # Precio del plan al momento de reportar el pago: no cambia si el plan cambia después.
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+    titular = models.CharField(max_length=150, verbose_name="Titular de la cuenta o tarjeta")
+    cedula = models.CharField(max_length=20, verbose_name="Cédula o RUC")
+    comprobante = models.FileField(upload_to=ruta_comprobante, max_length=255)
+    # Datos del archivo, para leerlo después (p. ej. con IA) sin volver a abrirlo.
+    nombre_original = models.CharField(max_length=255, blank=True)
+    tipo_contenido = models.CharField(max_length=50, blank=True)
+    tamano = models.PositiveIntegerField(default=0, help_text="Bytes.")
+    sha256 = models.CharField(max_length=64, blank=True, db_index=True)
+    estado = models.CharField(max_length=20, choices=ESTADO_CHOICES, default='pendiente', db_index=True)
+    motivo_rechazo = models.TextField(blank=True)
+    ticket = models.ForeignKey(Ticket, on_delete=models.SET_NULL, null=True, blank=True, related_name='comprobantes_pago')
+    creado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='comprobantes_pago_subidos')
+    creado_en = models.DateTimeField(auto_now_add=True)
+    revisado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='comprobantes_pago_revisados')
+    revisado_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Comprobante de pago de suscripción"
+        verbose_name_plural = "Comprobantes de pago de suscripción"
+        ordering = ['-creado_en']
+
+    def __str__(self):
+        return f"Comprobante #{self.pk} - {self.empresa.nombre} - {self.get_metodo_display()} ({self.get_estado_display()})"
+
 
 class ConfiguracionSaaS(models.Model):
     """Configuración global del sistema SaaS (Pasarelas de pago, APIs)"""

@@ -1,5 +1,7 @@
+import hashlib
 import json
 import logging
+import os
 import threading
 from datetime import timedelta
 
@@ -29,7 +31,11 @@ from .forms import CuentaBancariaForm
 from .mail_utils import enviar_correo_saas
 from .mixins import requiere_modulo, requiere_rol_dueño
 from . import pagos
-from .models import ConfiguracionSaaS, CuentaBancaria, Empresa, MensajeTicket, PagoSuscripcion, Plan, SuscripcionEmpresa, Ticket
+from .models import (
+    MAX_TAMANO_COMPROBANTE, TIPO_POR_EXTENSION_COMPROBANTE, ComprobantePagoSuscripcion, ConfiguracionSaaS,
+    CuentaBancaria, Empresa, MensajeTicket, PagoSuscripcion, Plan, SuscripcionEmpresa, Ticket,
+    tipo_real_de_comprobante,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -244,6 +250,16 @@ def cuenta_suspendida(request):
         context['planes_data'] = planes_data  # va al JS con json_script (escapado)
         context['planes'] = planes_qs  # Mantener por retrocompatibilidad si es necesario
 
+        # Estado del último comprobante de ESTA empresa (S11): en revisión o rechazado con su motivo.
+        ultimo_pago = (
+            ComprobantePagoSuscripcion.objects.filter(empresa=empresa).select_related('plan')
+            .order_by('-creado_en', '-id').first()
+        ) if empresa else None
+        if ultimo_pago and ultimo_pago.estado == 'pendiente':
+            context['pago_pendiente'] = ultimo_pago
+        elif ultimo_pago and ultimo_pago.estado == 'rechazado':
+            context['pago_rechazado'] = ultimo_pago
+
     return render(request, 'empresas/suspendida.html', context)
 
 
@@ -425,39 +441,119 @@ def crear_ticket(request):
     return redirect(request.META.get('HTTP_REFERER', 'home'))
 
 
+METODOS_COMPROBANTE = dict(ComprobantePagoSuscripcion.METODO_CHOICES)
+MENSAJE_COMPROBANTE_TIPO = "El comprobante debe ser una imagen o PDF (JPG, PNG, WEBP, GIF o PDF)."
+MENSAJE_COMPROBANTE_TAMANO = f"El comprobante pesa demasiado: el máximo es {MAX_TAMANO_COMPROBANTE // (1024 * 1024)} MB."
+MENSAJE_DATOS_INVALIDOS = "Elige un plan y si es mensual o anual antes de enviar el comprobante."
+
+
+def _tipo_de_comprobante_o_error(archivo):
+    """(tipo real, None) si el archivo es una imagen o PDF razonable; (None, mensaje en español) si no.
+
+    El tipo sale de los primeros bytes y debe coincidir con la extensión: un .pdf con bytes de
+    PNG o un .png con texto se rechazan.
+    """
+    if archivo.size > MAX_TAMANO_COMPROBANTE:
+        return None, MENSAJE_COMPROBANTE_TAMANO
+    archivo.seek(0)
+    cabecera = archivo.read(12)
+    archivo.seek(0)
+    tipo = tipo_real_de_comprobante(cabecera)
+    extension = os.path.splitext(archivo.name or '')[1].lower()
+    if tipo is None or TIPO_POR_EXTENSION_COMPROBANTE.get(extension) != tipo:
+        return None, MENSAJE_COMPROBANTE_TIPO
+    return tipo, None
+
+
+def _sha256_de(archivo):
+    resumen = hashlib.sha256()
+    for trozo in archivo.chunks():
+        resumen.update(trozo)
+    archivo.seek(0)
+    return resumen.hexdigest()
+
+
 @login_required
 @requiere_rol_dueño
 def reportar_pago_transferencia(request):
-    """Vista para que el dueño suba su comprobante de transferencia."""
-    if request.method == 'POST':
-        plan_id = request.POST.get('plan_id')
-        tipo_plan = request.POST.get('tipo_plan')
-        comprobante = request.FILES.get('comprobante')
-        titular_cuenta = request.POST.get('titular_cuenta', 'No especificado').strip()
-        cedula_cuenta = request.POST.get('cedula_cuenta', 'No especificado').strip()
+    """El dueño sube el comprobante de su pago de la suscripción, por transferencia o por tarjeta (S11).
 
-        if not plan_id or not comprobante:
-            messages.error(request, "Debe seleccionar un plan y adjuntar el comprobante de transferencia.")
-            return redirect('cuenta_suspendida')
-
-        # B1 (S10): datos inválidos se rechazan con un mensaje, sin 500 y sin ticket.
-        plan = Plan.objects.filter(id=plan_id).first() if plan_id.isdigit() else None
-        if plan is None or tipo_plan not in ('mensual', 'anual'):
-            messages.error(request, "Elige un plan y si es mensual o anual antes de enviar el comprobante.")
-            return redirect('cuenta_suspendida')
-        empresa = request.empresa
-
-        with transaction.atomic():
-            asunto = f"COMPROBANTE DE PAGO: {empresa.nombre} - Plan {plan.nombre} ({tipo_plan.upper()})"
-            ticket = Ticket.objects.create(
-                empresa=empresa, usuario=request.user, asunto=asunto,
-                categoria='facturacion', prioridad='alta', estado='abierto'
-            )
-            mensaje = f"He realizado el pago mediante transferencia bancaria para renovar la suscripción al Plan {plan.nombre} ({tipo_plan}).\n\nDatos de la transferencia:\n- Titular de la cuenta: {titular_cuenta}\n- CI/RUC: {cedula_cuenta}\n\nAdjunto el comprobante."
-            MensajeTicket.objects.create(ticket=ticket, remitente=request.user, mensaje=mensaje, adjunto=comprobante, es_staff=False)
-
-        messages.success(request, "¡Comprobante enviado! El administrador revisará tu pago y activará tu cuenta en breve.")
+    Las dos formas de pago se hacen fuera de DanStore. Crea un `ComprobantePagoSuscripcion`
+    pendiente y, como siempre, el ticket de soporte con su mensaje. Datos faltantes o inválidos
+    dan un mensaje en español y no crean nada (ni registro ni archivo).
+    """
+    if request.method != 'POST':
         return redirect('cuenta_suspendida')
+
+    def rechazar(texto):
+        messages.error(request, texto)
+        return redirect('cuenta_suspendida')
+
+    # Un superadmin pasa el decorador pero no tiene empresa: no puede reportar pagos.
+    empresa = request.empresa
+    if empresa is None:
+        messages.error(request, "Tu usuario no pertenece a ninguna empresa, así que no puede reportar pagos.")
+        return redirect('dashboard_router')
+
+    metodo = request.POST.get('metodo', 'transferencia')
+    if metodo not in METODOS_COMPROBANTE:
+        return rechazar("Elige cómo pagaste: transferencia o tarjeta.")
+
+    plan_id = request.POST.get('plan_id', '').strip()
+    tipo_plan = request.POST.get('tipo_plan')
+    archivo = request.FILES.get('comprobante')
+    if not plan_id or not archivo:
+        return rechazar(f"Debe seleccionar un plan y adjuntar el comprobante de {metodo}.")
+
+    # B1 (S10): plan o tipo inválidos se rechazan con un mensaje, sin 500 y sin ticket.
+    # Un plan_id gigante no cabe en el entero de la base: se trata como plan inexistente.
+    try:
+        plan_numero = int(plan_id)
+    except ValueError:
+        plan_numero = 0
+    plan = Plan.objects.filter(id=plan_numero).first() if 0 < plan_numero < 2 ** 31 else None
+    if plan is None or tipo_plan not in ('mensual', 'anual'):
+        return rechazar(MENSAJE_DATOS_INVALIDOS)
+
+    tipo_contenido, error_archivo = _tipo_de_comprobante_o_error(archivo)
+    if error_archivo:
+        return rechazar(error_archivo)
+
+    titular = request.POST.get('titular_cuenta', '').strip()[:150] or 'No especificado'
+    cedula = request.POST.get('cedula_cuenta', '').strip()[:20] or 'No especificado'
+    monto = plan.precio_anual if tipo_plan == 'anual' else plan.precio_mensual
+    sha256 = _sha256_de(archivo)
+
+    with transaction.atomic():
+        asunto = f"COMPROBANTE DE PAGO{' (TARJETA)' if metodo == 'tarjeta' else ''}: {empresa.nombre} - Plan {plan.nombre} ({tipo_plan.upper()})"
+        ticket = Ticket.objects.create(
+            empresa=empresa, usuario=request.user, asunto=asunto[:200],
+            categoria='facturacion', prioridad='alta', estado='abierto'
+        )
+        pago = ComprobantePagoSuscripcion.objects.create(
+            metodo=metodo, empresa=empresa, plan=plan, tipo_plan=tipo_plan, monto=monto,
+            titular=titular, cedula=cedula, comprobante=archivo,
+            nombre_original=(archivo.name or '')[:255], tipo_contenido=tipo_contenido,
+            tamano=archivo.size, sha256=sha256, creado_por=request.user, ticket=ticket,
+        )
+        if metodo == 'tarjeta':
+            mensaje = (
+                f"He realizado el pago con tarjeta (fuera de DanStore) para renovar la suscripción al Plan "
+                f"{plan.nombre} ({tipo_plan}).\n\nDatos del pago:\n- Titular de la tarjeta: {titular}\n"
+                f"- CI/RUC: {cedula}\n\nAdjunto el comprobante."
+            )
+        else:
+            mensaje = (
+                f"He realizado el pago mediante transferencia bancaria para renovar la suscripción al Plan "
+                f"{plan.nombre} ({tipo_plan}).\n\nDatos de la transferencia:\n- Titular de la cuenta: {titular}\n"
+                f"- CI/RUC: {cedula}\n\nAdjunto el comprobante."
+            )
+        # Mismo archivo ya guardado: el ticket lo referencia, no se sube dos veces.
+        MensajeTicket.objects.create(
+            ticket=ticket, remitente=request.user, mensaje=mensaje, adjunto=pago.comprobante.name, es_staff=False,
+        )
+
+    messages.success(request, "¡Comprobante enviado! El administrador revisará tu pago y activará tu cuenta en breve.")
     return redirect('cuenta_suspendida')
 
 
