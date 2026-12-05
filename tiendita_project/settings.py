@@ -206,6 +206,7 @@ INSTALLED_APPS = [
     'ventas',
     'sorteos',
     'empresas',
+    'asistente',
 ]
 
 
