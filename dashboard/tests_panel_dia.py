@@ -182,6 +182,26 @@ class AislamientoDelTableroTests(PanelDiaBase):
 
 
 class QuienVeElTableroTests(PanelDiaBase):
+    def test_la_guarda_coincide_con_el_panel_de_pedidos(self):
+        """El tablero se muestra exactamente a quien puede abrir el panel de pedidos."""
+        casos = [
+            (['ventas'], {'ventas': ['ver']}), (['ventas'], {'ventas': ['crear']}), (['ventas'], {}),
+            (['ventas'], {'productos': ['ver']}), (['ventas'], {'ventas': []}),
+            (['productos'], {'ventas': ['ver']}), (['VENTAS'], {'ventas': ['ver']}),
+        ]
+        for i, (modulos, permisos) in enumerate(casos):
+            cargo = RolEmpresa.objects.create(empresa=self.empresa, nombre=f'Cargo {i}', permisos_detallados=permisos)
+            for codigo in modulos:
+                modulo, _ = ModuloSaaS.objects.get_or_create(codigo=codigo, defaults={'nombre': codigo})
+                cargo.modulos_permitidos.add(modulo)
+            usuario = User.objects.create_user(username=f'paridad{i}', password=CLAVE)
+            UserProfile.objects.update_or_create(user=usuario, defaults={
+                'empresa': self.empresa, 'rol': 'employee', 'cargo': cargo, 'onboarding_completado': True})
+            self.client.force_login(usuario)
+            ve_tablero = self.client.get(reverse('dashboard_tenant')).context['puede_ver_pedidos']
+            abre_panel = self.client.get(reverse('panel_pedidos')).status_code == 200
+            self.assertEqual(ve_tablero, abre_panel, (modulos, permisos))
+
     def test_el_dueno_ve_el_tablero(self):
         resp = self.client.get(reverse('dashboard_tenant'))
         self.assertTrue(resp.context['puede_ver_pedidos'])

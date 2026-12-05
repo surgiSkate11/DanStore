@@ -13,7 +13,7 @@ Rama `feat/sprint-2-panel-del-dia`, worktree `.worktrees/panel-dia`. Fuente: `do
 - S7 (decisión de diseño del parent, L2): el tablero vive en el Dashboard (`dashboard_tenant`), que ya es la vista "¿cómo voy hoy?"; no se crea una pantalla nueva. Cada tarjeta enlaza al panel de pedidos del Sprint 1 (`panel_pedidos`), donde están las acciones. "Ventas del día" ya existe en el Dashboard (KPI "Vendido hoy") y no se duplica.
 
 ## Tasks
-- T1 [S1-S7] Umbral de poco stock por negocio (campo, migración, formulario de configuración) y tablero de pedidos de hoy en el Dashboard, con tests. Route: worker. Commit: pendiente.
+- T1 [S1-S7] Umbral de poco stock por negocio (campo, migración, formulario de configuración) y tablero de pedidos de hoy en el Dashboard, con tests. Route: worker + parent. Commit: 8dfe0da (+ ajustes de verificación). Hecho.
 
 ## Log
 - L1: Pedido del usuario: "Arranca cpn el sprint 2". Reparto acordado: este agente hace 4.4 (panel del día) y después 4.5. El agente 2 hace 4.1-4.3 (app `asistente`, `CanalWhatsApp`, aviso) y no toca `dashboard/`. Un agente por worktree.
@@ -21,3 +21,4 @@ Rama `feat/sprint-2-panel-del-dia`, worktree `.worktrees/panel-dia`. Fuente: `do
 - L3: Restricciones de coordinación: no tocar `templates/base.html` ni `static/css/styles.css` (rediseño de un tercer agente), ni `asistente/` ni `settings.py`/`requirements.txt` (agente 2). La migración de `empresas` usa el siguiente número libre (hoy `0030`). Si el agente 2 también agrega una de `empresas`, se resuelve al mergear.
 - L4: Mientras el dueño prueba el Sprint 1 en staging, esta rama no se mergea a `main`.
 - L5: El worker implementó T1 y se quedó sin cuota antes de entregar su informe. El parent lo verificó: `test dashboard.tests_panel_dia empresas` dio 257 OK, `makemigrations --check` y `check` limpios, y `node --check` OK. `test dashboard ventas` dio 2 errores en las pruebas de migración del Sprint 1 (NOT NULL en `empresas_empresa.umbral_stock_bajo`): insertan empresas con modelos históricos y Django 4.2 no pone el default en la columna. Se corrigió con `null=True` solo en la base (vacío = 2) y se regeneró la migración 0030. Después: 261 OK, incluidas las dos pruebas.
+- L6: `gentle-ai-verify` (Risk item 2) dio S1-S7 cumplidos, sin bloqueos. El tablero coincide con el permiso de `panel_pedidos` en los 14 casos probados. Se aplicaron sus ajustes: el formulario muestra 2 si el umbral está vacío en la base y se agregó `test_la_guarda_coincide_con_el_panel_de_pedidos`. `tests_panel_dia` da 23 OK.

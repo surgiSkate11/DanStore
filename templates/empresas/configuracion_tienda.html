@@ -370,7 +370,7 @@
                     <div class="form-section-title"><i class="bi bi-box-seam"></i> Inventario</div>
                     <div class="mb-0">
                         <label class="form-label" for="umbralStockBajo">Poco stock (unidades)</label>
-                        <input type="number" name="umbral_stock_bajo" id="umbralStockBajo" class="form-control{% if error_umbral_stock %} is-invalid{% endif %}" min="1" max="1000" step="1" value="{{ umbral_stock_bajo_valor|default:empresa.umbral_stock_bajo }}">
+                        <input type="number" name="umbral_stock_bajo" id="umbralStockBajo" class="form-control{% if error_umbral_stock %} is-invalid{% endif %}" min="1" max="1000" step="1" value="{{ umbral_stock_bajo_valor|default:empresa.umbral_stock_bajo|default_if_none:2 }}">
                         {% if error_umbral_stock %}<div class="invalid-feedback d-block">{{ error_umbral_stock }}</div>{% endif %}
                         <small class="text-muted d-block mt-1">Un producto con estas unidades o menos aparece en «Stock por agotarse» del Dashboard. Entre 1 y 1000; por defecto 2.</small>
                     </div>
