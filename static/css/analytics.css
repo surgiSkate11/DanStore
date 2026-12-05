@@ -91,7 +91,29 @@
 .ds .ds-btn { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .95rem; border-radius: 11px; font-weight: 600; font-size: .85rem; border: 1px solid var(--ds-border); background: #fff; color: var(--ds-text); text-decoration: none; }
 .ds .ds-btn:hover { border-color: #c7d2fe; color: var(--ds-brand); }
 
+/* Tablero de pedidos de hoy (Dashboard): 4 columnas; 2 en tablet; en móvil se desliza de lado. */
+.ds .ds-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.ds .ds-board-col { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.ds .ds-board-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.ds .ds-board-title { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ds-muted); }
+.ds .ds-board-count { background: var(--ds-brand-soft); color: var(--ds-brand); }
+.ds .ds-board-pendiente_pago .ds-board-count { background: var(--ds-warning-soft); color: var(--ds-warning); }
+.ds .ds-board-listo .ds-board-count { background: var(--ds-profit-soft); color: var(--ds-profit); }
+.ds .ds-board-total { font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-bottom: .25rem; }
+.ds .ds-board-card { display: flex; flex-direction: column; gap: .15rem; padding: .6rem .75rem; border: 1px solid var(--ds-border); border-radius: 12px; background: #fff; color: var(--ds-text); text-decoration: none; font-size: .85rem; }
+.ds .ds-board-card:hover { border-color: #c7d2fe; box-shadow: 0 2px 8px rgba(15, 23, 42, .08); }
+.ds .ds-board-card-top { display: flex; justify-content: space-between; gap: .5rem; font-variant-numeric: tabular-nums; }
+.ds .ds-board-card-client { color: var(--ds-muted); }
+.ds .ds-board-card-entrega { color: var(--ds-muted); font-size: .78rem; }
+.ds .ds-board-empty { color: #94a3b8; font-size: .85rem; padding: .75rem 0; text-align: center; }
+.ds .ds-board-more { font-size: .82rem; font-weight: 600; color: var(--ds-brand); text-decoration: none; text-align: center; padding: .25rem 0; }
+@media (max-width: 991px) {
+    .ds .ds-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 @media (max-width: 576px) {
+    .ds .ds-board { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: .75rem; padding-bottom: .5rem; }
+    .ds .ds-board-col { flex: 0 0 82%; scroll-snap-align: start; }
     .ds .ds-title { font-size: 1.4rem; }
     .ds .ds-kpi-value { font-size: 1.5rem; }
     .ds .ds-card { padding: 1.1rem; }

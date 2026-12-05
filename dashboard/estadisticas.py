@@ -11,13 +11,14 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db.models import Count, DecimalField, ExpressionWrapper, F, Min, Sum
+from django.urls import reverse
 from django.db.models.functions import ExtractHour, ExtractIsoWeekDay, TruncDate, TruncMonth
 from django.utils import timezone
 
 from empresas.models import SuscripcionEmpresa
 from productos.models import Producto
 # La regla de «cuándo se cobra» vive solo en ventas.models; aquí se reexporta para quien importe `est`.
-from ventas.models import ESTADOS_COBRADOS, ESTADOS_NO_COBRADOS, DetalleVenta, Venta  # noqa: F401
+from ventas.models import CANALES_PEDIDO, ESTADOS_COBRADOS, ESTADOS_NO_COBRADOS, DetalleVenta, Venta  # noqa: F401
 
 ESTADO_POR_COBRAR = 'pendiente_pago'
 
@@ -26,6 +27,19 @@ DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
 # Hasta este número de días la serie se agrupa por día; más allá, por mes.
 MAX_DIAS_SERIE_DIARIA = 90
+
+# "Poco stock" cuando la empresa no tiene un valor propio (el de Empresa.umbral_stock_bajo manda).
+UMBRAL_STOCK_BAJO_DEFECTO = 2
+
+# Columnas del tablero de pedidos de hoy: los estados activos del panel de pedidos (Sprint 1), en su orden.
+COLUMNAS_PEDIDOS_HOY = (
+    ('pendiente_pago', 'Por pagar'),
+    ('pagado', 'Pagado'),
+    ('en_preparacion', 'En preparación'),
+    ('listo', 'Listo'),
+)
+# Tarjetas visibles por columna; el resto se cuenta ("y N más") y se ve en el panel de pedidos.
+MAX_TARJETAS_POR_COLUMNA = 8
 
 _DECIMAL = DecimalField(max_digits=14, decimal_places=2)
 _CERO = Decimal('0')
@@ -191,13 +205,71 @@ def ventas_por_estado(empresa, desde):
     ]
 
 
-def productos_stock_bajo(empresa, umbral=2, limite=6):
-    """Productos disponibles o reservados con pocas unidades, de menos a más."""
+def umbral_stock_bajo(empresa):
+    """Unidades desde las que un producto "se está agotando": el valor que eligió la empresa (2 si no hay)."""
+    return getattr(empresa, 'umbral_stock_bajo', None) or UMBRAL_STOCK_BAJO_DEFECTO
+
+
+def productos_stock_bajo(empresa, umbral=None, limite=6):
+    """Productos disponibles o reservados con pocas unidades, de menos a más.
+
+    Sin `umbral` se usa el de la empresa (configuración de la tienda).
+    """
+    if umbral is None:
+        umbral = umbral_stock_bajo(empresa)
     return list(
         Producto.objects.filter(empresa=empresa, estado__in=['disponible', 'reservado'], stock__lte=umbral)
         .order_by('stock', 'nombre')
         .values('id', 'nombre', 'stock')[:limite]
     )
+
+
+def pedidos_de_hoy_por_estado(empresa, ahora=None):
+    """Tablero del Dashboard: pedidos de HOY (día local) de la empresa, una columna por estado activo.
+
+    Son los mismos pedidos del panel de pedidos (canales de CANALES_PEDIDO) y el mismo orden:
+    el más reciente primero. Cada columna trae cantidad, total y hasta MAX_TARJETAS_POR_COLUMNA
+    tarjetas; `restantes` cuenta las que no caben.
+    """
+    ahora = timezone.localtime(ahora or timezone.now())
+    hoy = _inicio_dia(ahora)
+    base = Venta.objects.filter(
+        empresa=empresa, canal__in=CANALES_PEDIDO, fecha__gte=hoy, fecha__lt=hoy + timedelta(days=1),
+    )
+    totales = {
+        fila['estado']: fila
+        for fila in base.values('estado').annotate(cantidad=Count('id'), total=Sum('total'))
+    }
+    panel = reverse('panel_pedidos')
+    columnas = []
+    for codigo, etiqueta in COLUMNAS_PEDIDOS_HOY:
+        enlace = f'{panel}?estado={codigo}'
+        fila = totales.get(codigo, {})
+        cantidad = fila.get('cantidad') or 0
+        pedidos = (
+            base.filter(estado=codigo).select_related('cliente')
+            .order_by('-creado_en', '-id')[:MAX_TARJETAS_POR_COLUMNA]
+        )
+        columnas.append({
+            'codigo': codigo,
+            'etiqueta': etiqueta,
+            'cantidad': cantidad,
+            'total': fila.get('total') or _CERO,
+            'restantes': max(cantidad - MAX_TARJETAS_POR_COLUMNA, 0),
+            'url': enlace,
+            'tarjetas': [
+                {
+                    'id': v.pk,
+                    'numero': v.numero_factura or f'#{v.pk}',
+                    'cliente': v.nombre_cliente or v.cliente.nombre,
+                    'total': v.total,
+                    'entrega': timezone.localtime(v.fecha_hora_entrega) if v.fecha_hora_entrega else None,
+                    'url': enlace,
+                }
+                for v in pedidos
+            ],
+        })
+    return columnas
 
 
 def serie_ingresos_utilidad(empresa, dias, ahora=None):
