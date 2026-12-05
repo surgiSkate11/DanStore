@@ -30,7 +30,7 @@ class CanalBase(TestCase):
         cls.empresa_a = Empresa.objects.create(nombre='Tienda A', slug='tienda-a')
         cls.empresa_b = Empresa.objects.create(nombre='Tienda B', slug='tienda-b')
         cls.super = User.objects.create_superuser('root', 'root@example.com', 'Clave-prueba-123')
-        cls.staff = User.objects.create_user('staff', password='Clave-prueba-123', is_staff=True)
+        cls.staff = User.objects.create_user('staff', None, 'Clave-prueba-123', is_staff=True)
 
     def model_admin(self):
         return CanalWhatsAppAdmin(CanalWhatsApp, admin.site)
