@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, time, timedelta
 
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 from django.contrib.auth.models import User
@@ -69,6 +69,15 @@ class Empresa(models.Model):
     color_fondo = models.CharField(max_length=7, default="#faf9f7", help_text="Color de fondo de la tienda")
     color_cabecera = models.CharField(max_length=7, default="#faf9f7", help_text="Color de la barra de navegación")
     color_texto = models.CharField(max_length=7, default="#1a1611", help_text="Color principal de los textos")
+
+    # Panel del día (Sprint 2, S4): cada negocio decide desde cuántas unidades un producto "se está agotando".
+    # null=True solo en la base: Django 4.2 no pone el default en la columna y las pruebas de
+    # migración insertan empresas con modelos históricos sin este campo. Vacío = 2 (estadisticas.umbral_stock_bajo).
+    umbral_stock_bajo = models.PositiveSmallIntegerField(
+        default=2, null=True, validators=[MinValueValidator(1), MaxValueValidator(1000)],
+        verbose_name="Umbral de poco stock",
+        help_text="Un producto con estas unidades o menos aparece en «Stock por agotarse» del Dashboard. Entre 1 y 1000.",
+    )
 
     logo = models.ImageField(upload_to='empresas/logos/', null=True, blank=True, verbose_name="Logotipo de la Tienda")
     hero_image = models.ImageField(upload_to='empresas/hero/', null=True, blank=True, verbose_name="Imagen de Portada (Hero)")

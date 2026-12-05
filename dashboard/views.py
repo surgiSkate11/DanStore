@@ -60,6 +60,24 @@ PERIODOS_REPORTE = (7, 30, 90, 365)
 DECIMAL_OUTPUT = DecimalField(max_digits=12, decimal_places=2)
 
 
+def _puede_ver_pedidos(user):
+    """Quién ve el tablero de pedidos de hoy: la misma regla de `@requiere_modulo('ventas')` para ver.
+
+    El dueño siempre; un empleado solo si su cargo tiene el módulo 'ventas' y, si el cargo detalla
+    permisos de ese módulo, incluye 'ver'. Un cargo antiguo sin detalle pasa (retrocompatibilidad).
+    """
+    perfil = getattr(user, 'profile', None)
+    if perfil is None:
+        return False
+    if perfil.rol == ROLE_OWNER:
+        return True
+    cargo = perfil.cargo if perfil.rol == ROLE_EMPLOYEE else None
+    if cargo is None or not cargo.modulos_permitidos.filter(codigo__iexact='ventas').exists():
+        return False
+    permisos = cargo.permisos_detallados.get('ventas', None)
+    return permisos is None or 'ver' in permisos
+
+
 def _valor_decimal(cantidad=0):
     return Value(Decimal(str(cantidad)), output_field=DECIMAL_OUTPUT)
 
@@ -1150,10 +1168,15 @@ def dashboard_tenant(request):
         'utilidad_mes': utilidad_mes,
         'productos_activos': Producto.objects.filter(empresa=empresa, estado='disponible').count(),
         'nuevos_clientes': Cliente.objects.filter(empresas=empresa, creado_en__gte=inicio_mes).count(),
+        'umbral_stock_bajo': est.umbral_stock_bajo(empresa),
         'stock_bajo': est.productos_stock_bajo(empresa),
         'acumulado_json': est.acumulado_mes_vs_anterior(empresa, ahora),
         'estados_json': est.ventas_por_estado(empresa, ahora - timedelta(days=30)),
+        'puede_ver_pedidos': _puede_ver_pedidos(request.user),
     }
+    # Pedidos de hoy por estado: solo para quien puede ver pedidos; los demás ni reciben los datos.
+    if context['puede_ver_pedidos']:
+        context['tablero_pedidos'] = est.pedidos_de_hoy_por_estado(empresa, ahora)
     return render(request, 'dashboard/tenant_dashboard.html', context)
 
 

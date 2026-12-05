@@ -27,7 +27,7 @@ from django.views.decorators.http import require_POST
 
 from tiendita_project.utils import cerrar_sesiones_de_usuario
 from usuarios.models import ModuloSaaS, RolEmpresa, UserProfile
-from .forms import CuentaBancariaForm
+from .forms import CuentaBancariaForm, MENSAJE_UMBRAL_STOCK, UmbralStockBajoForm
 from .mail_utils import enviar_correo_saas
 from .mixins import requiere_modulo, requiere_rol_dueño
 from . import pagos
@@ -269,6 +269,18 @@ def configuracion_tienda(request):
     """Módulo para que el dueño o empleado autorizado personalice la tienda pública"""
     empresa = request.empresa
     if request.method == 'POST':
+        # Si viene el umbral de poco stock y no es válido, no se guarda nada y se explica el motivo.
+        # Sin el campo en el POST el umbral actual se conserva.
+        if 'umbral_stock_bajo' in request.POST:
+            form_umbral = UmbralStockBajoForm(request.POST, instance=empresa)
+            if not form_umbral.is_valid():
+                messages.error(request, MENSAJE_UMBRAL_STOCK)
+                return render(request, 'empresas/configuracion_tienda.html', {
+                    'empresa': Empresa.objects.get(pk=empresa.pk),
+                    'umbral_stock_bajo_valor': request.POST.get('umbral_stock_bajo', ''),
+                    'error_umbral_stock': MENSAJE_UMBRAL_STOCK,
+                })
+
         nuevo_nombre = request.POST.get('nombre_empresa', '').strip()
         if nuevo_nombre:
             empresa.nombre = nuevo_nombre
