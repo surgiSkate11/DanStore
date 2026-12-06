@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib import admin
 
-from .models import CanalWhatsApp
+from .models import AvisoPedido, CanalWhatsApp
 
 
 class CanalWhatsAppForm(forms.ModelForm):
@@ -54,3 +54,27 @@ class CanalWhatsAppAdmin(admin.ModelAdmin):
         if token:
             obj.token = token
         super().save_model(request, obj, form, change)
+
+
+@admin.register(AvisoPedido)
+class AvisoPedidoAdmin(admin.ModelAdmin):
+    """Registro de avisos: solo lectura y solo para superusuarios."""
+    list_display = ('venta', 'empresa', 'estado', 'intentos', 'creado_en')
+    list_filter = ('estado',)
+    search_fields = ('empresa__nombre', 'id_mensaje')
+    readonly_fields = ('empresa', 'venta', 'estado', 'intentos', 'id_mensaje', 'error', 'creado_en', 'actualizado_en')
+
+    def has_module_permission(self, request):
+        return bool(request.user.is_active and request.user.is_superuser)
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

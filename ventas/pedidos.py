@@ -17,6 +17,7 @@ from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
 
+from asistente.avisos import programar_aviso_pedido_pagado
 from clientes.models import Cliente
 from productos.models import Producto
 from ventas.models import CANALES_PEDIDO, ComprobantePago, ConfiguracionFactura, DetalleVenta, Venta
@@ -462,4 +463,6 @@ def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None
         if transicion.hasta != venta.estado:
             venta.estado = transicion.hasta
             venta.save(update_fields=['estado', 'actualizado_en'])
+            if transicion.hasta == 'pagado':
+                programar_aviso_pedido_pagado(venta)  # 4.3.0: después del commit, sin poder revertirlo
     return transicion.mensaje
