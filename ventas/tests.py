@@ -1890,3 +1890,35 @@ class BorradorVentaTests(GastosVentaBase):
     def test_sin_error_la_pantalla_descarta_el_borrador_viejo(self):
         html = self.client.get(reverse('crear_venta')).content.decode()
         self.assertIn('sessionStorage.removeItem(CLAVE_BORRADOR)', html)
+
+
+class PuntoDeVentaMarcadoTests(GastosVentaBase):
+    """T2 (5.2.0): la pantalla es un punto de venta; el resumen y la barra del celular existen y conservan los ganchos del JS."""
+
+    def pagina(self):
+        respuesta = self.client.get(reverse('crear_venta'))
+        self.assertEqual(respuesta.status_code, 200)
+        return respuesta.content.decode()
+
+    def test_el_resumen_es_un_panel_con_nombre_dentro_del_formulario(self):
+        html = self.pagina()
+        self.assertIn('<aside class="pv-side" id="pvSide" aria-labelledby="pvSideTitulo">', html)
+        self.assertIn('id="pvSideTitulo">Venta actual</h2>', html)
+        formulario = html[html.index('id="formVenta"'):html.index('</form>')]
+        for gancho in ('id="pvSide"', 'id="btnCrearVenta"', 'id="totalDisplay"', 'id="tablaProductosSeleccionados"',
+                       'id="searchClienteInput"', 'id="facturaSinDatos"', 'name="token_envio"'):
+            with self.subTest(gancho=gancho):
+                self.assertIn(gancho, formulario)
+
+    def test_hay_barra_de_venta_para_el_celular_ligada_al_panel(self):
+        html = self.pagina()
+        barra = re.search(r'<button[^>]*id="pvBar"[^>]*>', html).group(0)
+        self.assertIn('aria-controls="pvSide"', barra)
+        self.assertIn('aria-expanded="false"', barra)
+        self.assertIn('id="pvBarTotal"', html)
+        self.assertIn('static/css/punto_venta.css', html)
+
+    def test_las_categorias_son_chips_con_estado_y_el_boton_agregar_nombra_el_producto(self):
+        html = self.pagina()
+        self.assertIn('data-categoria="todos" aria-pressed="true"', html)
+        self.assertIn(f'aria-label="Agregar {self.producto.tipo_producto.nombre}"', html)
