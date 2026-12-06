@@ -3,3 +3,5 @@
 54c91cf9e6383930a442ce2f4bba96669509db75:empresas/tests.py:generic-api-key:882
 # Contraseña de prueba (Clave-prueba-123) del usuario staff de asistente/tests.py en 4.1.0; ya se reescribió en 4.1.1. No es un secreto.
 c72cdb12f71257d6ae8593ef9b7ba956021bb172:asistente/tests.py:generic-api-key:33
+# Token falso (tok-rival-456) de un canal creado en asistente/tests_avisos.py en 4.3.0; no es un secreto.
+f0c2a976f11a0bbf8762be3311a19cc674afd6f6:asistente/tests_avisos.py:generic-api-key:243
