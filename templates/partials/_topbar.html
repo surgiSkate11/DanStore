@@ -1,0 +1,89 @@
+{% comment %}
+  Barra superior (5.1.0): botón del menú (577-1199 px), marca (≤576 px), buscador que filtra el menú,
+  avisos y menú de usuario con nombre, rol y negocio.
+{% endcomment %}
+<header class="ds-topbar">
+    <button type="button" class="ds-ib ds-menu-toggle" data-bs-toggle="offcanvas" data-bs-target="#ds-menu" aria-controls="ds-menu" aria-label="Abrir el menú de navegación">
+        <i class="bi bi-list" aria-hidden="true"></i>
+    </button>
+    <a class="ds-marca ds-marca--movil" href="{% url 'dashboard_router' %}">
+        {% if not es_superadmin and empresa.logo %}<img class="ds-logo" src="{{ empresa.logo.url }}" alt="" width="32" height="32">{% else %}<span class="ds-logo ds-logo--mono" aria-hidden="true">{% if es_superadmin or not empresa %}{{ app_name|default:"T"|slice:":1"|upper }}{% else %}{{ empresa.nombre|slice:":1"|upper }}{% endif %}</span>{% endif %}
+        <span class="ds-marca__nombre">{% if es_superadmin or not empresa %}{{ app_name|default:"Tiendita SaaS" }}{% else %}{{ empresa.nombre }}{% endif %}</span>
+    </a>
+    <div class="ds-buscar ds-buscar--barra" role="search">
+        <label class="visually-hidden" for="ds-buscar">Buscar en el menú</label>
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input id="ds-buscar" type="search" placeholder="Buscar en el menú" autocomplete="off" aria-controls="ds-menu" data-ds-filtro>
+    </div>
+    <div class="ds-tools">
+        <div class="dropdown">
+            <button type="button" class="ds-ib" id="ds-avisos" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Avisos">
+                <i class="bi bi-bell" aria-hidden="true"></i>
+            </button>
+            <div class="dropdown-menu dropdown-menu-end ds-avisos" aria-labelledby="ds-avisos">
+                <p class="ds-avisos__titulo">Avisos</p>
+                <p class="ds-avisos__vacio">Por ahora no hay avisos nuevos.</p>
+                {% if not es_superadmin and 'ventas' in modulos_permitidos %}{% if 'ver' in permisos.ventas or 'crear' in permisos.ventas %}
+                <a class="dropdown-item" href="{% url 'panel_pedidos' %}"><i class="bi bi-bag-check me-2" aria-hidden="true"></i>Revisar pedidos</a>
+                {% endif %}{% endif %}
+            </div>
+        </div>
+        <div class="dropdown">
+            <button type="button" class="ds-user" id="ds-usuario" data-bs-toggle="dropdown" aria-expanded="false" data-bs-display="static">
+                <span class="ds-user__av" aria-hidden="true">{{ user.get_full_name|default:user.username|make_list|first|upper }}</span>
+                <span class="ds-user__txt">
+                    <b>{{ user.get_full_name|default:user.username }}</b>
+                    <small>{% if es_superadmin %}Dueño del software{% elif rol_usuario == 'owner' %}Dueño{% elif rol_usuario == 'employee' %}Empleado{% else %}{{ rol_usuario|title }}{% endif %}{% if empresa and not es_superadmin %} · {{ empresa.nombre }}{% endif %}</small>
+                </span>
+                <span class="visually-hidden">Menú de usuario</span>
+                <i class="bi bi-chevron-down ds-user__flecha" aria-hidden="true"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end dropdown-menu-premium" aria-labelledby="ds-usuario">
+                <li>
+                    <div class="dropdown-header-premium">
+                        <div class="avatar-circle">
+                            {{ user.get_full_name|default:user.username|make_list|first|upper }}
+                        </div>
+                        <h6 class="mb-1 fw-bold text-white" style="letter-spacing: 0.5px; font-size: 0.95rem;">{{ user.get_full_name|default:user.username }}</h6>
+                        <div class="d-flex align-items-center justify-content-center gap-2 mt-2">
+                            <span class="badge bg-white text-primary px-2 py-1" style="font-size: 0.65rem; border-radius: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
+                                {% if es_superadmin %}DUEÑO DEL SOFTWARE{% elif rol_usuario == 'owner' %}DUEÑO DE EMPRESA{% else %}{{ rol_usuario|title }}{% endif %}
+                            </span>
+                            {% if empresa and not empresa.activa %}
+                            <span class="badge bg-danger px-2 py-1" style="font-size: 0.65rem; border-radius: 20px; box-shadow: 0 0 10px rgba(220, 53, 69, 0.6); border: 1px solid #fecaca;">
+                                <i class="bi bi-circle-fill" style="font-size: 0.4rem; vertical-align: middle; margin-right: 2px;"></i> SUSPENDIDA
+                            </span>
+                            {% else %}
+                            <span class="badge bg-success px-2 py-1" style="font-size: 0.65rem; border-radius: 20px; box-shadow: 0 0 10px rgba(25, 135, 84, 0.6); border: 1px solid #a7f3d0;">
+                                <i class="bi bi-circle-fill" style="font-size: 0.4rem; vertical-align: middle; margin-right: 2px;"></i> ACTIVA
+                            </span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </li>
+                <li><div class="p-2">
+                    <a class="dropdown-item dropdown-item-premium rounded" href="{% url 'perfil' %}"><i class="bi bi-person-vcard text-primary"></i> Mi Perfil</a>
+
+                    {% if es_superadmin %}
+                    <!-- Opciones Rápidas exclusivas del Administrador SaaS -->
+                    <a class="dropdown-item dropdown-item-premium rounded" href="{% url 'saas_equipo' %}"><i class="bi bi-shield-fill-check text-success"></i> Equipo del Sistema</a>
+                    {% endif %}
+
+                    {% if rol_usuario == 'owner' %}
+                    <a class="dropdown-item dropdown-item-premium rounded" href="{% url 'lista_roles' %}"><i class="bi bi-shield-lock text-warning"></i> Roles y Permisos</a>
+                    <a class="dropdown-item dropdown-item-premium rounded" href="{% url 'lista_empleados' %}"><i class="bi bi-people text-success"></i> Mi Equipo</a>
+                    {% endif %}
+
+                    {% if rol_usuario == 'owner' or rol_usuario == 'employee' %}
+                    <a class="dropdown-item dropdown-item-premium rounded" href="#" data-bs-toggle="modal" data-bs-target="#supportModal"><i class="bi bi-headset text-info"></i> Soporte Técnico</a>
+                    {% endif %}
+
+                    <hr class="dropdown-divider my-2">
+                    <a class="dropdown-item dropdown-item-premium rounded text-danger fw-bold" href="{% url 'logout' %}">
+                        <i class="bi bi-power"></i> Cerrar Sesión
+                    </a>
+                </div></li>
+            </ul>
+        </div>
+    </div>
+</header>
