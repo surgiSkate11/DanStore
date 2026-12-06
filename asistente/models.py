@@ -73,3 +73,34 @@ class CanalWhatsApp(models.Model):
         if empresa is None:
             return None
         return cls.objects.filter(empresa=empresa, activo=True).select_related('empresa').first()
+
+
+class AvisoPedido(models.Model):
+    """Un ciclo de aviso al dueño por un pedido pagado (4.3.0): queda registrado si salió o falló.
+
+    El error está en español y nunca lleva el token (RS-03). Un aviso fallido no deshace el pedido.
+    """
+    ESTADO_CHOICES = [
+        ('enviado', 'Enviado'),
+        ('fallido', 'Fallido'),
+    ]
+    empresa = models.ForeignKey(
+        'empresas.Empresa', on_delete=models.CASCADE, related_name='avisos_pedido', verbose_name='Empresa',
+    )
+    venta = models.ForeignKey(
+        'ventas.Venta', on_delete=models.CASCADE, related_name='avisos_whatsapp', verbose_name='Pedido',
+    )
+    estado = models.CharField('Estado', max_length=10, choices=ESTADO_CHOICES)
+    intentos = models.PositiveSmallIntegerField('Intentos', default=0)
+    id_mensaje = models.CharField('ID del mensaje (WhatsApp)', max_length=120, blank=True, default='')
+    error = models.TextField('Error', blank=True, default='')
+    creado_en = models.DateTimeField('Creado', auto_now_add=True)
+    actualizado_en = models.DateTimeField('Actualizado', auto_now=True)
+
+    class Meta:
+        verbose_name = 'aviso de pedido'
+        verbose_name_plural = 'avisos de pedido'
+        ordering = ['-creado_en', '-id']
+
+    def __str__(self):
+        return f'Aviso del pedido {self.venta_id}: {self.get_estado_display()}'
