@@ -46,6 +46,21 @@ Alta del número de WhatsApp: con los primeros clientes se hace a mano, junto al
 
 Las pruebas usan un adaptador falso de WhatsApp: no se envían mensajes reales ni se gasta cuota.
 
+### Configuración de WhatsApp (4.2.0)
+
+El sprint usa el número de prueba de Meta, que solo envía a los números de destino autorizados en la app (el número del dueño debe estar en esa lista). Pasos, una sola vez:
+
+1. En Meta (WhatsApp Manager → Plantillas de mensajes) crear la plantilla: nombre `aviso_pedido_pagado`, categoría **Utilidad**, idioma **Español (`es`)**.
+2. Cuerpo, con tres variables numeradas (solo productos, total y hora de entrega; nada más del cliente, por la LOPDP):
+   `Nuevo pedido pagado. Productos: {{1}}. Total: {{2}}. Entrega: {{3}}.`
+3. Esperar la aprobación de Meta. Fuera de la ventana de 24 horas solo se envían plantillas aprobadas.
+4. En el servidor (variables de entorno; todas opcionales, con estos valores por defecto):
+   - `WHATSAPP_PLANTILLA_AVISO_PEDIDO=aviso_pedido_pagado`
+   - `WHATSAPP_PLANTILLA_IDIOMA=es`
+   - `WHATSAPP_API_VERSION=v21.0` (versión de la Graph API)
+   - `WHATSAPP_ADAPTADOR=asistente.adaptadores.whatsapp.WhatsAppCloud` (las pruebas lo cambian por `WhatsAppFalso`)
+5. El ID del número y el token se cargan por negocio en el admin (modelo `CanalWhatsApp`); el token se guarda cifrado y no va en variables de entorno ni en el repositorio.
+
 ## 5. Reglas que no se negocian
 
 - **Aislamiento (RS-01):** el panel, el canal y el aviso son por empresa; una empresa nunca ve el canal ni los pedidos de otra.
