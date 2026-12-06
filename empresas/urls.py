@@ -6,6 +6,7 @@ urlpatterns = [
     path('roles/', views.lista_roles, name='lista_roles'),
     path('empleados/', views.lista_empleados, name='lista_empleados'),
     path('suspendida/', views.cuenta_suspendida, name='cuenta_suspendida'),
+    path('configuracion-inicial/', views.configuracion_inicial, name='configuracion_inicial'),
     path('configuracion-tienda/', views.configuracion_tienda, name='configuracion_tienda'),
     path('configuracion-tienda/cuentas/', views.cuentas_bancarias, name='cuentas_bancarias'),
     path('configuracion-tienda/cuentas/<int:pk>/editar/', views.cuenta_bancaria_editar, name='cuenta_bancaria_editar'),

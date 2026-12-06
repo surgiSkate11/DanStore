@@ -330,6 +330,17 @@
 {% block content %}
 <div class="ui-v2 ds container-fluid py-4 px-xl-5">
 
+    {% if configuracion %}
+    <!-- Aviso del asistente de configuración (solo el dueño, mientras falte algo obligatorio) -->
+    <div class="ds-setup-banner mb-4">
+        <div>
+            <strong><i class="bi bi-rocket-takeoff"></i> Configura tu tienda ({{ configuracion.completos }} de {{ configuracion.total }})</strong>
+            <div class="small">Te faltan pasos obligatorios para empezar a vender. Toma pocos minutos.</div>
+        </div>
+        <a href="{% url 'configuracion_inicial' %}" class="ds-btn">Continuar <i class="bi bi-arrow-right"></i></a>
+    </div>
+    {% endif %}
+
     <!-- Welcome Banner -->
     <div class="welcome-banner">
         <div class="z-1">

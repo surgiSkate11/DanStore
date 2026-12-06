@@ -23,10 +23,12 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import strip_tags
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_safe
 
 from tiendita_project.utils import cerrar_sesiones_de_usuario
+from usuarios.utils import es_superadmin
 from usuarios.models import ModuloSaaS, RolEmpresa, UserProfile
+from .configuracion_inicial import estado_configuracion
 from .forms import CuentaBancariaForm, MENSAJE_UMBRAL_STOCK, UmbralStockBajoForm
 from .mail_utils import enviar_correo_saas
 from .mixins import requiere_modulo, requiere_rol_dueño
@@ -308,6 +310,21 @@ def configuracion_tienda(request):
         return redirect('configuracion_tienda')
 
     return render(request, 'empresas/configuracion_tienda.html', {'empresa': empresa})
+
+
+@login_required
+@requiere_rol_dueño
+@require_safe
+def configuracion_inicial(request):
+    """Asistente de configuración: qué le falta a la tienda, solo para el dueño y solo de su empresa (S4)."""
+    if es_superadmin(request.user):
+        return redirect('dashboard_saas')
+    if not request.empresa:
+        return redirect('onboarding')
+    return render(request, 'empresas/configuracion_inicial.html', {
+        'empresa': request.empresa,
+        'configuracion': estado_configuracion(request.empresa),
+    })
 
 
 def _empresa_de_la_sesion(request):

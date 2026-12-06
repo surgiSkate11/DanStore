@@ -33,6 +33,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from clientes.models import Cliente
 from empresas.mail_utils import enviar_correo_saas, obtener_config_smtp
 from empresas.mixins import requiere_modulo
+from empresas.configuracion_inicial import estado_configuracion
 from empresas.models import (
     Empresa, SuscripcionEmpresa, Plan, Ticket, MensajeTicket, ConfiguracionSaaS, ComprobantePagoSuscripcion,
 )
@@ -1177,6 +1178,11 @@ def dashboard_tenant(request):
     # Pedidos de hoy por estado: solo para quien puede ver pedidos; los demás ni reciben los datos.
     if context['puede_ver_pedidos']:
         context['tablero_pedidos'] = est.pedidos_de_hoy_por_estado(empresa, ahora)
+    # Aviso del asistente de configuración: solo el dueño y solo mientras falte algo obligatorio.
+    if es_dueno:
+        configuracion = estado_configuracion(empresa)
+        if not configuracion['obligatorios_completos']:
+            context['configuracion'] = configuracion
     return render(request, 'dashboard/tenant_dashboard.html', context)
 
 
