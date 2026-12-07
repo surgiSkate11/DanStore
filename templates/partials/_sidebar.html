@@ -1,0 +1,131 @@
+{% comment %}
+  Menú lateral (5.1.0). En ≥1200 px es una columna fija de 248 px; por debajo es un panel
+  (offcanvas de Bootstrap) que abre el botón de la barra superior o «Más» de la barra inferior.
+  El enlace de la página actual lleva aria-current="page", calculado con el nombre de la URL.
+{% endcomment %}{% with u=request.resolver_match.url_name %}
+<aside id="ds-menu" class="ds-sidebar offcanvas-xl offcanvas-start" tabindex="-1" aria-labelledby="ds-menu-titulo">
+    <div class="ds-sidebar__head">
+        <a class="ds-marca" href="{% url 'dashboard_router' %}">
+            {% if not es_superadmin and empresa.logo %}<img class="ds-logo" src="{{ empresa.logo.url }}" alt="" width="40" height="40">{% else %}<span class="ds-logo ds-logo--mono" aria-hidden="true">{% if es_superadmin or not empresa %}{{ app_name|default:"T"|slice:":1"|upper }}{% else %}{{ empresa.nombre|slice:":1"|upper }}{% endif %}</span>{% endif %}
+            <span class="ds-marca__nombre" id="ds-menu-titulo">{% if es_superadmin or not empresa %}{{ app_name|default:"Tiendita SaaS" }}{% else %}{{ empresa.nombre }}{% endif %}</span>
+        </a>
+        <button type="button" class="btn-close d-xl-none" data-bs-dismiss="offcanvas" data-bs-target="#ds-menu" aria-label="Cerrar menú"></button>
+    </div>
+    <div class="ds-sidebar__body">
+        <div class="ds-buscar ds-buscar--panel" role="search">
+            <label class="visually-hidden" for="ds-buscar-panel">Buscar en el menú</label>
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="ds-buscar-panel" type="search" placeholder="Buscar en el menú" autocomplete="off" data-ds-filtro>
+        </div>
+        <nav aria-label="Menú principal">
+            <ul class="ds-lista">
+                {% if es_superadmin %}
+                <!-- Menú Premium Exclusivo SaaS -->
+                <li class="ds-grupo" data-ds-grupo>
+                    <p class="ds-grupo__titulo">SaaS</p>
+                    <ul class="ds-lista">
+                        <li data-ds-item><a class="ds-link" href="{% url 'dashboard_saas' %}"{% if u == 'dashboard_saas' %} aria-current="page"{% endif %}><i class="bi bi-speedometer2" aria-hidden="true"></i><span>Panel Global</span></a></li>
+                        <li data-ds-item><a class="ds-link" href="{% url 'saas_empresas' %}"{% if u == 'saas_empresas' %} aria-current="page"{% endif %}><i class="bi bi-buildings" aria-hidden="true"></i><span>Empresas Clientes</span></a></li>
+                        <li data-ds-item><a class="ds-link" href="{% url 'saas_tickets' %}"{% if u == 'saas_tickets' %} aria-current="page"{% endif %}><i class="bi bi-inbox" aria-hidden="true"></i><span>Soporte</span></a></li>
+                        <li data-ds-item><a class="ds-link" href="{% url 'saas_pagos' %}"{% if u == 'saas_pagos' %} aria-current="page"{% endif %}><i class="bi bi-cash-coin" aria-hidden="true"></i><span>Pagos</span></a></li>
+                        <li data-ds-item><a class="ds-link" href="{% url 'saas_control_panel' %}"{% if u == 'saas_control_panel' %} aria-current="page"{% endif %}><i class="bi bi-database" aria-hidden="true"></i><span>Base de Datos</span></a></li>
+                        <li data-ds-item><a class="ds-link" href="{% url 'saas_configuracion' %}"{% if u == 'saas_configuracion' %} aria-current="page"{% endif %}><i class="bi bi-sliders" aria-hidden="true"></i><span>Ajustes</span></a></li>
+                    </ul>
+                </li>
+                {% else %}
+                <!-- Menú Operativo de Tienda -->
+                <li class="ds-grupo" data-ds-grupo>
+                    <p class="ds-grupo__titulo">General</p>
+                    <ul class="ds-lista">
+                        <li data-ds-item><a class="ds-link" href="{% url 'dashboard_router' %}" id="tour-inicio"{% if u == 'dashboard_router' or u == 'dashboard_tenant' %} aria-current="page"{% endif %}><i class="bi bi-house-door" aria-hidden="true"></i><span>Inicio</span></a></li>
+                        {% if 'reportes' in modulos_permitidos %}
+                        <li data-ds-item><a class="ds-link" href="{% url 'tenant_reportes' %}" id="tour-reportes"{% if u == 'tenant_reportes' %} aria-current="page"{% endif %}><i class="bi bi-bar-chart-line" aria-hidden="true"></i><span>Reportes</span></a></li>
+                        {% endif %}
+                    </ul>
+                </li>
+                {% if 'productos' in modulos_permitidos %}
+                <li class="ds-grupo" data-ds-grupo>
+                    <p class="ds-grupo__titulo"><i class="bi bi-box" aria-hidden="true"></i> Productos</p>
+                    <ul class="ds-lista">
+                        {% if 'ver' in permisos.productos or 'crear' in permisos.productos %}
+                        <li data-ds-item><a class="ds-link" href="{% url 'lista_productos' %}"{% if u == 'lista_productos' %} aria-current="page"{% endif %}><i class="bi bi-list-ul" aria-hidden="true"></i><span>Ver Todos</span></a></li>
+                        {% endif %}
+                        {% if 'crear' in permisos.productos %}
+                        <li data-ds-item><a class="ds-link" href="{% url 'crear_producto' %}"{% if u == 'crear_producto' %} aria-current="page"{% endif %}><i class="bi bi-plus-circle" aria-hidden="true"></i><span>Agregar Producto</span></a></li>
+                        <li data-ds-item><a class="ds-link" href="{% url 'importar_excel' %}"{% if u == 'importar_excel' %} aria-current="page"{% endif %}><i class="bi bi-file-earmark-excel" aria-hidden="true"></i><span>Importar Excel / CSV</span></a></li>
+                        {% endif %}
+                        <li data-ds-item><a class="ds-link" href="{% url 'sincronizar_sheets' %}"{% if u == 'sincronizar_sheets' %} aria-current="page"{% endif %}><i class="bi bi-cloud-download" aria-hidden="true"></i><span>Sincronizar Google Sheets{% if not tiene_credentials_google %}<small class="ds-link__nota"><i class="bi bi-google" aria-hidden="true"></i> Iniciar sesión para continuar</small>{% endif %}</span></a></li>
+                    </ul>
+                </li>
+                {% endif %}
+                {% if 'catalogos' in modulos_permitidos %}
+                <li class="ds-grupo" data-ds-grupo>
+                    <p class="ds-grupo__titulo"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Catálogo</p>
+                    <ul class="ds-lista">
+                        <li data-ds-item><a class="ds-link" href="{% url 'personalizar_catalogo' %}"{% if u == 'personalizar_catalogo' %} aria-current="page"{% endif %}><i class="bi bi-palette" aria-hidden="true"></i><span>Personalizar Diseño</span></a></li>
+                        <li data-ds-item><a class="ds-link" href="{% url 'generar_catalogo' %}"{% if u == 'generar_catalogo' %} aria-current="page"{% endif %}><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i><span>Generar PDF</span></a></li>
+                    </ul>
+                </li>
+                {% endif %}
+                {% if 'clientes' in modulos_permitidos %}
+                <li class="ds-grupo" data-ds-grupo>
+                    <p class="ds-grupo__titulo" id="tour-clientes"><i class="bi bi-star" aria-hidden="true"></i> Clientes</p>
+                    <ul class="ds-lista">
+                        {% if 'ver' in permisos.clientes or 'crear' in permisos.clientes %}
+                        <li data-ds-item><a class="ds-link" href="{% url 'lista_clientes' %}"{% if u == 'lista_clientes' %} aria-current="page"{% endif %}><i class="bi bi-list-ul" aria-hidden="true"></i><span>Ver Clientes</span></a></li>
+                        {% endif %}
+                        {% if 'crear' in permisos.clientes %}
+                        <li data-ds-item><a class="ds-link" href="{% url 'crear_cliente' %}"{% if u == 'crear_cliente' %} aria-current="page"{% endif %}><i class="bi bi-plus-circle" aria-hidden="true"></i><span>Crear Cliente</span></a></li>
+                        {% endif %}
+                        {% if 'ver' in permisos.clientes or 'crear' in permisos.clientes %}
+                        <li data-ds-item><a class="ds-link" href="{% url 'exportar_clientes_csv' %}"><i class="bi bi-cloud-download" aria-hidden="true"></i><span>Exportar CSV</span></a></li>
+                        {% endif %}
+                    </ul>
+                </li>
+                {% endif %}
+                {% if 'ventas' in modulos_permitidos %}
+                <li class="ds-grupo" data-ds-grupo>
+                    <p class="ds-grupo__titulo"><i class="bi bi-receipt" aria-hidden="true"></i> Ventas/Facturas</p>
+                    <ul class="ds-lista">
+                        {% if 'ver' in permisos.ventas or 'crear' in permisos.ventas %}
+                        <li data-ds-item><a class="ds-link" href="{% url 'lista_ventas' %}"{% if u == 'lista_ventas' %} aria-current="page"{% endif %}><i class="bi bi-list-ul" aria-hidden="true"></i><span>Ver Facturas</span></a></li>
+                        <li data-ds-item><a class="ds-link" href="{% url 'panel_pedidos' %}"{% if u == 'panel_pedidos' %} aria-current="page"{% endif %}><i class="bi bi-bag-check" aria-hidden="true"></i><span>Pedidos</span></a></li>
+                        {% endif %}
+                        {% if 'crear' in permisos.ventas %}
+                        <li data-ds-item><a class="ds-link" href="{% url 'crear_venta' %}"{% if u == 'crear_venta' %} aria-current="page"{% endif %}><i class="bi bi-plus-circle" aria-hidden="true"></i><span>Crear Factura</span></a></li>
+                        <li data-ds-item><a class="ds-link" href="{% url 'configuracion_facturas' %}"{% if u == 'configuracion_facturas' %} aria-current="page"{% endif %}><i class="bi bi-gear" aria-hidden="true"></i><span>Configuración</span></a></li>
+                        {% endif %}
+                    </ul>
+                </li>
+                {% endif %}
+                {% if 'sorteos' in modulos_permitidos %}
+                <li class="ds-grupo" data-ds-grupo>
+                    <p class="ds-grupo__titulo"><i class="bi bi-trophy" aria-hidden="true"></i> Sorteos</p>
+                    <ul class="ds-lista">
+                        {% if 'ver' in permisos.sorteos or 'crear' in permisos.sorteos %}
+                        <li data-ds-item><a class="ds-link" href="{% url 'lista_sorteos' %}"{% if u == 'lista_sorteos' %} aria-current="page"{% endif %}><i class="bi bi-list-ul" aria-hidden="true"></i><span>Ver Sorteos</span></a></li>
+                        {% endif %}
+                        {% if 'crear' in permisos.sorteos %}
+                        <li data-ds-item><a class="ds-link" href="{% url 'crear_sorteo' %}"{% if u == 'crear_sorteo' %} aria-current="page"{% endif %}><i class="bi bi-plus-circle" aria-hidden="true"></i><span>Nuevo Sorteo</span></a></li>
+                        {% endif %}
+                    </ul>
+                </li>
+                {% endif %}
+                {% if empresa and 'tienda' in modulos_permitidos %}
+                <li class="ds-grupo" data-ds-grupo>
+                    <p class="ds-grupo__titulo"><i class="bi bi-shop-window" aria-hidden="true"></i> Tienda Online</p>
+                    <ul class="ds-lista">
+                        {% if 'editar' in permisos.tienda %}
+                        <li data-ds-item><a class="ds-link" href="{% url 'configuracion_tienda' %}"{% if u == 'configuracion_tienda' %} aria-current="page"{% endif %}><i class="bi bi-layout-wtf" aria-hidden="true"></i><span>Editor visual (en vivo)</span></a></li>
+                        {% endif %}
+                        <li data-ds-item><a class="ds-link" href="{% url 'tienda_publica' empresa.slug %}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Ver Tienda Pública<span class="visually-hidden"> (se abre en otra pestaña)</span></span></a></li>
+                    </ul>
+                </li>
+                {% endif %}
+                {% endif %}
+            </ul>
+        </nav>
+        <p id="ds-menu-vacio" class="ds-vacio" role="status" hidden>No hay opciones del menú con ese texto.</p>
+    </div>
+</aside>
+{% endwith %}

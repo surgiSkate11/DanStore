@@ -206,6 +206,7 @@ INSTALLED_APPS = [
     'ventas',
     'sorteos',
     'empresas',
+    'asistente',
 ]
 
 
@@ -649,3 +650,18 @@ SILENCED_SYSTEM_CHECKS = [
 
 # Las páginas de error propias (handler403/404/500) se declaran en
 # tiendita_project/urls.py: Django no las lee desde settings.
+
+# ============================================================
+# WHATSAPP (aviso al dueño, Sprint 2)
+# ============================================================
+# Clase del adaptador (ruta con puntos). Las pruebas usan el falso con override_settings.
+WHATSAPP_ADAPTADOR = config(
+    'WHATSAPP_ADAPTADOR',
+    default='asistente.adaptadores.whatsapp.WhatsAppCloud'
+)
+WHATSAPP_API_VERSION = config('WHATSAPP_API_VERSION', default='v21.0')
+WHATSAPP_PLANTILLA_AVISO_PEDIDO = config(
+    'WHATSAPP_PLANTILLA_AVISO_PEDIDO',
+    default='aviso_pedido_pagado'
+)
+WHATSAPP_PLANTILLA_IDIOMA = config('WHATSAPP_PLANTILLA_IDIOMA', default='es')

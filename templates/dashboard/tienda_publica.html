@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% load color_marca %}
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -15,19 +16,19 @@
            DESIGN TOKENS & RESET
         ============================================================ */
         :root {
-            --brand: {{ empresa.color_primario|default:'#0d6efd' }};
+            --brand: {{ empresa.color_primario|color_marca_seguro }};
             --brand-dark: color-mix(in srgb, var(--brand) 70%, #000);
             --brand-light: color-mix(in srgb, var(--brand) 15%, #fff);
             --brand-ink: #ffffff; /* Override por JS */
             
-            --ink: {{ empresa.color_texto|default:'#1a1611' }};
+            --ink: {{ empresa.color_texto|color_seguro:'#1A1611' }};
             --ink-muted: color-mix(in srgb, var(--ink) 65%, transparent);
             --ink-faint: color-mix(in srgb, var(--ink) 30%, transparent);
             
-            --surface: {{ empresa.color_fondo|default:'#faf9f7' }};
+            --surface: {{ empresa.color_fondo|color_seguro:'#FAF9F7' }};
             --surface-alt: color-mix(in srgb, var(--ink) 4%, var(--surface));
             
-            --header-bg: {{ empresa.color_cabecera|default:'#ffffff' }};
+            --header-bg: {{ empresa.color_cabecera|color_seguro:'#FAF9F7' }};
             --header-ink: var(--ink);
             
             --border: color-mix(in srgb, var(--ink) 10%, transparent);
@@ -1100,8 +1101,8 @@
             var r = parseInt(hexcolor.substr(0,2),16) || 255, g = parseInt(hexcolor.substr(2,2),16) || 255, b = parseInt(hexcolor.substr(4,2),16) || 255;
             return (((r*299)+(g*587)+(b*114))/1000 >= 128) ? '#1a1611' : '#ffffff';
         }
-        document.documentElement.style.setProperty('--header-ink', getContrastColor('{{ empresa.color_cabecera|default:"#ffffff" }}'));
-        document.documentElement.style.setProperty('--brand-ink', getContrastColor('{{ empresa.color_primario|default:"#0d6efd" }}'));
+        document.documentElement.style.setProperty('--header-ink', getContrastColor('{{ empresa.color_cabecera|color_seguro:"#FAF9F7" }}'));
+        document.documentElement.style.setProperty('--brand-ink', getContrastColor('{{ empresa.color_primario|color_marca_seguro }}'));
     </script>
 </head>
 <body>
@@ -1814,7 +1815,7 @@
         if (data && data.type === 'live_preview_update') {
             
             // Actualizar color primario
-            if (data.color_primario) {
+            if (/^#[0-9A-Fa-f]{6}$/.test(data.color_primario)) {
                 document.documentElement.style.setProperty('--brand', data.color_primario);
                 // Recalcular colores oscuros/claros automáticos
                 document.documentElement.style.setProperty('--brand-dark', `color-mix(in srgb, ${data.color_primario} 70%, #000)`);
@@ -1822,14 +1823,14 @@
                 document.documentElement.style.setProperty('--brand-ink', getContrastColor(data.color_primario));
             }
             
-            if (data.color_fondo) {
+            if (/^#[0-9A-Fa-f]{6}$/.test(data.color_fondo)) {
                 document.documentElement.style.setProperty('--surface', data.color_fondo);
             }
-            if (data.color_cabecera) {
+            if (/^#[0-9A-Fa-f]{6}$/.test(data.color_cabecera)) {
                 document.documentElement.style.setProperty('--header-bg', data.color_cabecera);
                 document.documentElement.style.setProperty('--header-ink', getContrastColor(data.color_cabecera));
             }
-            if (data.color_texto) {
+            if (/^#[0-9A-Fa-f]{6}$/.test(data.color_texto)) {
                 document.documentElement.style.setProperty('--ink', data.color_texto);
                 document.documentElement.style.setProperty('--ink-muted', `color-mix(in srgb, ${data.color_texto} 65%, transparent)`);
                 document.documentElement.style.setProperty('--ink-faint', `color-mix(in srgb, ${data.color_texto} 30%, transparent)`);
