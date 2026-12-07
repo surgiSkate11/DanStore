@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% load color_marca %}
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -265,7 +266,7 @@
     
     {% block extra_css %}{% endblock %}
 </head>
-<body data-brand-color="{{ empresa.color_primario|default:'#4338CA' }}">
+<body data-brand-color="{{ empresa.color_primario|color_marca_seguro }}">
     <a class="ds-skip" href="#contenido-principal">Saltar al contenido</a>
     {% if user.is_authenticated %}
     <!-- Estructura: menú lateral + barra superior (partials/) -->
