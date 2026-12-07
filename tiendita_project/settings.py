@@ -665,3 +665,16 @@ WHATSAPP_PLANTILLA_AVISO_PEDIDO = config(
     default='aviso_pedido_pagado'
 )
 WHATSAPP_PLANTILLA_IDIOMA = config('WHATSAPP_PLANTILLA_IDIOMA', default='es')
+
+
+# ============================================================
+# SENTRY (registro de seguridad y errores, RS-14, Sprint 2)
+# ============================================================
+# Sin SENTRY_DSN no se inicializa Sentry (local, pruebas y CI).
+SENTRY_DSN = config('SENTRY_DSN', default='')
+SENTRY_ENVIRONMENT = config('SENTRY_ENVIRONMENT', default='production')
+SENTRY_TRACES_SAMPLE_RATE = config('SENTRY_TRACES_SAMPLE_RATE', default=0.0, cast=float)
+
+from tiendita_project.sentry import configurar_sentry  # noqa: E402
+
+configurar_sentry(SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_TRACES_SAMPLE_RATE)
