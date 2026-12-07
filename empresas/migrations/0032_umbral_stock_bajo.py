@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('empresas', '0030_color_primario_indigo'),
+        ('empresas', '0031_color_marca_validador'),
     ]
 
     operations = [

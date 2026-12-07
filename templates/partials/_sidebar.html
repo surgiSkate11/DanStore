@@ -116,7 +116,7 @@
                     <p class="ds-grupo__titulo"><i class="bi bi-shop-window" aria-hidden="true"></i> Tienda Online</p>
                     <ul class="ds-lista">
                         {% if 'editar' in permisos.tienda %}
-                        <li data-ds-item><a class="ds-link" href="{% url 'configuracion_tienda' %}"{% if u == 'configuracion_tienda' %} aria-current="page"{% endif %}><i class="bi bi-layout-wtf" aria-hidden="true"></i><span>Editor Visual (Live)</span></a></li>
+                        <li data-ds-item><a class="ds-link" href="{% url 'configuracion_tienda' %}"{% if u == 'configuracion_tienda' %} aria-current="page"{% endif %}><i class="bi bi-layout-wtf" aria-hidden="true"></i><span>Editor visual (en vivo)</span></a></li>
                         {% endif %}
                         <li data-ds-item><a class="ds-link" href="{% url 'tienda_publica' empresa.slug %}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Ver Tienda Pública<span class="visually-hidden"> (se abre en otra pestaña)</span></span></a></li>
                     </ul>

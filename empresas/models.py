@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.contrib.auth.models import User
 
 from .fields import EncryptedTextField
+from .validators import validar_color_hex
 
 
 
@@ -69,10 +70,10 @@ class Empresa(models.Model):
     landing_titulo = models.CharField(max_length=200, blank=True, default="Bienvenido a nuestra tienda")
     landing_descripcion = models.TextField(blank=True, default="Descubre nuestros mejores productos al mejor precio.")
     mensaje_promocional = models.CharField(max_length=150, blank=True, help_text="Banner superior. Ej: ¡Envío gratis en compras mayores a $50!")
-    color_primario = models.CharField(max_length=7, default=COLOR_MARCA_POR_DEFECTO, help_text="Color de tu marca en hexadecimal (Ej: #4338CA). Si no eliges uno, se usa el índigo de DanStore.")
-    color_fondo = models.CharField(max_length=7, default="#faf9f7", help_text="Color de fondo de la tienda")
-    color_cabecera = models.CharField(max_length=7, default="#faf9f7", help_text="Color de la barra de navegación")
-    color_texto = models.CharField(max_length=7, default="#1a1611", help_text="Color principal de los textos")
+    color_primario = models.CharField(max_length=7, default=COLOR_MARCA_POR_DEFECTO, validators=[validar_color_hex], help_text="Color de tu marca en hexadecimal (Ej: #4338CA). Si no eliges uno, se usa el índigo de DanStore.")
+    color_fondo = models.CharField(max_length=7, default="#faf9f7", validators=[validar_color_hex], help_text="Color de fondo de la tienda")
+    color_cabecera = models.CharField(max_length=7, default="#faf9f7", validators=[validar_color_hex], help_text="Color de la barra de navegación")
+    color_texto = models.CharField(max_length=7, default="#1a1611", validators=[validar_color_hex], help_text="Color principal de los textos")
 
     # Panel del día (Sprint 2, S4): cada negocio decide desde cuántas unidades un producto "se está agotando".
     # null=True solo en la base: Django 4.2 no pone el default en la columna y las pruebas de
@@ -564,7 +565,7 @@ class StorefrontConfig(models.Model):
     # Recursos visuales
     logo = models.ImageField(upload_to='tienda/logos/', null=True, blank=True)
     hero_image = models.ImageField(upload_to='tienda/banners/', null=True, blank=True)
-    color_primario = models.CharField(max_length=20, default='#0d6efd')
+    color_primario = models.CharField(max_length=20, default='#0d6efd', validators=[validar_color_hex])
 
     # Layout Builder (Para guardar el orden arrastrable en formato JSON)
     layout_blocks = models.JSONField(default=list, blank=True, help_text="Configuración dinámica de bloques visuales")

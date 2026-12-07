@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
+{% load color_marca %}
 
-{% block title %}Editor Visual de Tienda | {{ empresa.nombre }}{% endblock %}
+{% block title %}Editor visual de Tienda | {{ empresa.nombre }}{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -123,7 +124,7 @@
             {% csrf_token %}
             <div class="sidebar-header d-flex justify-content-between align-items-center shadow-sm">
                 <div>
-                    <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-palette-fill text-primary me-2"></i>Editor Visual</h5>
+                    <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-palette-fill text-primary me-2"></i>Editor visual</h5>
                 </div>
                 <button type="submit" class="btn btn-primary fw-bold shadow-sm rounded-pill px-4">Guardar</button>
             </div>
@@ -142,8 +143,8 @@
                                 <label class="form-label fw-bold mb-1"><i class="bi bi-cursor-fill text-primary"></i> Marca y Botones</label>
                                 <p class="small text-muted mb-2" style="font-size: 0.75rem; line-height: 1.2;">Modifica botones, llamadas a la acción, íconos y contadores.</p>
                                 <div class="d-flex align-items-center gap-3 mt-auto">
-                                    <input type="color" name="color_primario" id="colorPrimario" class="form-control form-control-color border-0 p-0 shadow-sm" value="{{ empresa.color_primario|default:'#4338CA' }}" style="width: 36px; height: 36px; border-radius: 8px; cursor: pointer;">
-                                    <span class="fw-bold text-muted font-monospace" style="font-size:0.85rem;" id="hexPrimario">{{ empresa.color_primario|default:'#4338CA' }}</span>
+                                    <input type="color" name="color_primario" id="colorPrimario" class="form-control form-control-color border-0 p-0 shadow-sm" value="{{ empresa.color_primario|color_marca_seguro }}" style="width: 36px; height: 36px; border-radius: 8px; cursor: pointer;">
+                                    <span class="fw-bold text-muted font-monospace" style="font-size:0.85rem;" id="hexPrimario">{{ empresa.color_primario|color_marca_seguro }}</span>
                                 </div>
                             </div>
                         </div>
@@ -154,8 +155,8 @@
                                 <label class="form-label fw-bold mb-1"><i class="bi bi-layout-text-window-reverse text-primary"></i> Barra Superior</label>
                                 <p class="small text-muted mb-2" style="font-size: 0.75rem; line-height: 1.2;">Fondo del encabezado superior (logo, buscador y carrito).</p>
                                 <div class="d-flex align-items-center gap-3 mt-auto">
-                                    <input type="color" name="color_cabecera" id="colorCabecera" class="form-control form-control-color border-0 p-0 shadow-sm" value="{{ empresa.color_cabecera|default:'#ffffff' }}" style="width: 36px; height: 36px; border-radius: 8px; cursor: pointer;">
-                                    <span class="fw-bold text-muted font-monospace" style="font-size:0.85rem;" id="hexCabecera">{{ empresa.color_cabecera|default:'#ffffff' }}</span>
+                                    <input type="color" name="color_cabecera" id="colorCabecera" class="form-control form-control-color border-0 p-0 shadow-sm" value="{{ empresa.color_cabecera|color_seguro:'#FAF9F7' }}" style="width: 36px; height: 36px; border-radius: 8px; cursor: pointer;">
+                                    <span class="fw-bold text-muted font-monospace" style="font-size:0.85rem;" id="hexCabecera">{{ empresa.color_cabecera|color_seguro:'#FAF9F7' }}</span>
                                 </div>
                             </div>
                         </div>
@@ -166,8 +167,8 @@
                                 <label class="form-label fw-bold mb-1"><i class="bi bi-square-fill text-primary"></i> Fondo de Tienda</label>
                                 <p class="small text-muted mb-2" style="font-size: 0.75rem; line-height: 1.2;">Color de fondo general que cubre todo el catálogo.</p>
                                 <div class="d-flex align-items-center gap-3 mt-auto">
-                                    <input type="color" name="color_fondo" id="colorFondo" class="form-control form-control-color border-0 p-0 shadow-sm" value="{{ empresa.color_fondo|default:'#faf9f7' }}" style="width: 36px; height: 36px; border-radius: 8px; cursor: pointer;">
-                                    <span class="fw-bold text-muted font-monospace" style="font-size:0.85rem;" id="hexFondo">{{ empresa.color_fondo|default:'#faf9f7' }}</span>
+                                    <input type="color" name="color_fondo" id="colorFondo" class="form-control form-control-color border-0 p-0 shadow-sm" value="{{ empresa.color_fondo|color_seguro:'#FAF9F7' }}" style="width: 36px; height: 36px; border-radius: 8px; cursor: pointer;">
+                                    <span class="fw-bold text-muted font-monospace" style="font-size:0.85rem;" id="hexFondo">{{ empresa.color_fondo|color_seguro:'#FAF9F7' }}</span>
                                 </div>
                             </div>
                         </div>
@@ -178,8 +179,8 @@
                                 <label class="form-label fw-bold mb-1"><i class="bi bi-fonts text-primary"></i> Textos Principales</label>
                                 <p class="small text-muted mb-2" style="font-size: 0.75rem; line-height: 1.2;">Títulos, subtítulos, nombres de productos y precios.</p>
                                 <div class="d-flex align-items-center gap-3 mt-auto">
-                                    <input type="color" name="color_texto" id="colorTexto" class="form-control form-control-color border-0 p-0 shadow-sm" value="{{ empresa.color_texto|default:'#1a1611' }}" style="width: 36px; height: 36px; border-radius: 8px; cursor: pointer;">
-                                    <span class="fw-bold text-muted font-monospace" style="font-size:0.85rem;" id="hexTexto">{{ empresa.color_texto|default:'#1a1611' }}</span>
+                                    <input type="color" name="color_texto" id="colorTexto" class="form-control form-control-color border-0 p-0 shadow-sm" value="{{ empresa.color_texto|color_seguro:'#1A1611' }}" style="width: 36px; height: 36px; border-radius: 8px; cursor: pointer;">
+                                    <span class="fw-bold text-muted font-monospace" style="font-size:0.85rem;" id="hexTexto">{{ empresa.color_texto|color_seguro:'#1A1611' }}</span>
                                 </div>
                             </div>
                         </div>
