@@ -8,9 +8,11 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from empresas.models import Plan
 from empresas.testing import crear_empresa_con_dueno
 from productos import sheets_sync
 from productos.models import Producto, TipoProducto
+from usuarios.models import ModuloSaaS
 from ventas.models import ConfiguracionFactura, Venta
 
 
@@ -602,3 +604,76 @@ class EstadoSegunStockAdminTests(TestCase):
 
     def test_la_lista_del_admin_no_edita_el_estado_sin_validar(self):
         self.assertNotIn('estado', self.modelo_admin.get_list_editable(self.request) if hasattr(self.modelo_admin, 'get_list_editable') else self.modelo_admin.list_editable)
+
+
+class ListaProductosDisenoTests(TestCase):
+    """5.3.0: la lista es una tabla densa que en celular se apila; conserva filtros, acciones y ganchos del JS."""
+
+    def setUp(self):
+        self.empresa, self.dueno = crear_empresa_con_dueno('lista-diseno')
+        self.producto = Producto.objects.create(
+            empresa=self.empresa, nombre='Camisa lino', categoria='Ropa', precio=Decimal('19.50'),
+            stock=2, estado='disponible',
+        )
+        self.client.force_login(self.dueno)
+
+    def dar_modulo_productos(self):
+        plan = Plan.objects.create(nombre='Con productos')
+        plan.modulos.add(ModuloSaaS.objects.get_or_create(codigo='productos', defaults={'nombre': 'Productos'})[0])
+        suscripcion = self.empresa.suscripcion
+        suscripcion.plan = plan
+        suscripcion.save()
+
+    def html(self, **params):
+        respuesta = self.client.get(reverse('lista_productos'), params)
+        self.assertEqual(respuesta.status_code, 200)
+        return respuesta.content.decode()
+
+    def test_la_lista_es_una_tabla_con_titulo_y_columnas(self):
+        html = self.html()
+        self.assertIn('<table class="prod-table">', html)
+        self.assertIn('<caption class="visually-hidden">Lista de productos: 1 en total</caption>', html)
+        for columna in ('Producto', 'Categoría', 'Precio', 'Stock', 'Estado'):
+            self.assertIn(f'>{columna}</th>', html)
+        self.assertIn('productos.css', html)
+        self.assertNotIn('gradient-header', html)
+
+    def test_cada_celda_lleva_su_etiqueta_para_la_tarjeta_del_celular(self):
+        html = self.html()
+        for etiqueta in ('Producto', 'Categoría', 'Precio', 'Stock', 'Estado'):
+            self.assertIn(f'data-label="{etiqueta}"', html)
+        self.assertIn('$19.50', html)
+        self.assertIn('prod-stock--low', html)
+        self.assertIn('prod-badge--disponible', html)
+
+    def test_la_fila_conserva_editar_foto_y_eliminar_para_el_dueno(self):
+        self.dar_modulo_productos()
+        html = self.html()
+        pk = self.producto.pk
+        self.assertIn('class="product-grid-item"', html)
+        self.assertIn(f'href="{reverse("editar_producto", args=[pk])}" class="prod-btn"', html)
+        self.assertIn(f'onclick="abrirModalFoto({pk})"', html)
+        self.assertIn('product-delete-btn', html)
+        self.assertIn(f'data-delete-url="{reverse("eliminar_producto", args=[pk])}"', html)
+        self.assertIn('data-product-name="Camisa lino"', html)
+
+    def test_sin_permiso_de_eliminar_no_hay_boton_de_eliminar(self):
+        self.assertNotIn('data-delete-url=', self.html())
+        self.assertIn('abrirModalFoto(', self.html())
+
+    def test_filtros_y_acciones_del_encabezado_conservan_sus_nombres(self):
+        html = self.html()
+        for nombre, ident in (('busqueda', 'filtro-busqueda'), ('categoria', 'filtro-categoria'),
+                              ('tipo_producto', 'filtro-tipo'), ('estado', 'filtro-estado')):
+            self.assertRegex(html, rf'name="{nombre}"[^>]*id="{ident}"')
+        self.assertIn(f'href="{reverse("crear_producto")}"', html)
+        self.assertIn(f'href="{reverse("importar_excel")}"', html)
+        self.assertIn('Nuevo producto', html)
+
+    def test_sin_productos_se_muestra_el_estado_vacio_con_la_accion(self):
+        Producto.objects.all().delete()
+        html = self.html()
+        self.assertIn('prod-empty', html)
+        self.assertIn('Tu inventario está vacío', html)
+        self.assertIn(f'href="{reverse("crear_producto")}" class="btn btn-primary prod-cta"', html)
+        self.assertNotIn('<table', html)
