@@ -234,6 +234,76 @@ class FalloDelAvisoTests(AvisoBase):
         self.assertNotIn(TOKEN, AvisoPedido.objects.get().error)
 
 
+class PresupuestoDeTiempoTests(AvisoBase):
+    """S3: el envío completo (intentos + pausas) cabe en 15 s aunque cada intento agote su tiempo límite."""
+
+    def reloj_simulado(self, duracion_intento):
+        """Reloj falso: cada intento fallido y cada pausa lo adelantan, sin esperar de verdad."""
+        reloj = {'t': 1000.0}
+        self.dormir.side_effect = lambda segundos: reloj.__setitem__('t', reloj['t'] + segundos)
+
+        def intento_lento(*args, **kwargs):
+            reloj['t'] += duracion_intento
+            raise ErrorTemporal('WhatsApp no respondió a tiempo.')
+
+        for parche in (
+            mock.patch('asistente.avisos._reloj', side_effect=lambda: reloj['t']),
+            mock.patch.object(WhatsAppFalso, 'enviar_plantilla', side_effect=intento_lento),
+        ):
+            parche.start()
+            self.addCleanup(parche.stop)
+        return reloj
+
+    def test_con_errores_temporales_lentos_el_envio_total_no_pasa_de_15_segundos(self):
+        reloj = self.reloj_simulado(duracion_intento=5)
+        inicio = reloj['t']
+        with self.assertLogs(LOG, level='WARNING'):
+            self.confirmar()
+        self.assertLessEqual(reloj['t'] - inicio, 15)
+        self.assertEqual(self.estado(), 'pagado')
+        aviso = AvisoPedido.objects.get()
+        self.assertEqual(aviso.estado, 'fallido')
+        self.assertGreaterEqual(aviso.intentos, 1)
+        self.assertLess(aviso.intentos, 3)
+        self.assertEqual(aviso.id_mensaje, '')
+        self.assertIn('no se pudo enviar', aviso.error.lower())
+        self.assertNotIn(TOKEN, aviso.error)
+
+    def test_con_intentos_de_10_segundos_no_se_reintenta_pasado_el_presupuesto(self):
+        reloj = self.reloj_simulado(duracion_intento=10)
+        inicio = reloj['t']
+        with self.assertLogs(LOG, level='WARNING'):
+            self.confirmar()
+        aviso = AvisoPedido.objects.get()
+        self.assertEqual((aviso.estado, aviso.intentos), ('fallido', 1))
+        self.assertLessEqual(reloj['t'] - inicio, 15)
+
+    def test_con_fallos_rapidos_se_siguen_haciendo_los_tres_intentos(self):
+        self.reloj_simulado(duracion_intento=0.1)
+        with self.assertLogs(LOG, level='WARNING'):
+            self.confirmar()
+        aviso = AvisoPedido.objects.get()
+        self.assertEqual((aviso.estado, aviso.intentos), ('fallido', 3))
+
+
+class DobleConfirmacionTests(AvisoBase):
+    def test_confirmar_dos_veces_solo_avisa_una_vez(self):
+        datos_viejos = self.datos_de_formulario()  # el panel que el dueño tenía abierto antes de confirmar
+        self.confirmar()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.accion('confirmar_pago', datos=datos_viejos)
+        self.assertEqual(self.estado(), 'pagado')
+        self.assertEqual(len(WhatsAppFalso.enviados), 1)
+        self.assertEqual(AvisoPedido.objects.count(), 1)
+
+    def test_confirmar_dos_veces_con_el_panel_al_dia_solo_avisa_una_vez(self):
+        self.confirmar()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.accion('confirmar_pago')
+        self.assertEqual(len(WhatsAppFalso.enviados), 1)
+        self.assertEqual(AvisoPedido.objects.count(), 1)
+
+
 class AislamientoTests(AvisoBase):
     """S6 (RS-01): el aviso siempre usa el canal de la empresa dueña del pedido."""
 

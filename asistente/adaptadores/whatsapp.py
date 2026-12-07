@@ -12,7 +12,7 @@ from django.utils.module_loading import import_string
 
 logger = logging.getLogger(__name__)
 
-TIMEOUT_SEGUNDOS = 10
+TIMEOUT_SEGUNDOS = 5  # por intento; el aviso completo tiene además un presupuesto de 15 s (avisos.py)
 URL_BASE = 'https://graph.facebook.com'
 
 
