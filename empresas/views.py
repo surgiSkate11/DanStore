@@ -30,6 +30,7 @@ from usuarios.models import ModuloSaaS, RolEmpresa, UserProfile
 from .forms import CuentaBancariaForm
 from .mail_utils import enviar_correo_saas
 from .mixins import requiere_modulo, requiere_rol_dueño
+from .validators import MENSAJE_COLOR_INVALIDO, es_color_hex, mensaje_color_invalido
 from . import pagos
 from .models import (
     COLOR_MARCA_POR_DEFECTO,
@@ -270,6 +271,21 @@ def configuracion_tienda(request):
     """Módulo para que el dueño o empleado autorizado personalice la tienda pública"""
     empresa = request.empresa
     if request.method == 'POST':
+        # Primero el color: si es inválido no se toca ni se guarda nada de este envío.
+        color = (request.POST.get('color_primario') or '').strip().upper() or COLOR_MARCA_POR_DEFECTO
+        if not es_color_hex(color):
+            messages.error(request, MENSAJE_COLOR_INVALIDO)
+            return redirect('configuracion_tienda')
+        # Fondo, cabecera y texto: misma regla. Vacío o ausente = el valor por defecto de ese campo.
+        otros_colores = {}
+        for campo, de_que in (('color_fondo', 'del fondo'), ('color_cabecera', 'de la cabecera'), ('color_texto', 'del texto')):
+            defecto = Empresa._meta.get_field(campo).default.upper()
+            valor = (request.POST.get(campo) or '').strip().upper() or defecto
+            if not es_color_hex(valor):
+                messages.error(request, mensaje_color_invalido(de_que))
+                return redirect('configuracion_tienda')
+            otros_colores[campo] = valor
+
         nuevo_nombre = request.POST.get('nombre_empresa', '').strip()
         if nuevo_nombre:
             empresa.nombre = nuevo_nombre
@@ -284,10 +300,9 @@ def configuracion_tienda(request):
         empresa.landing_titulo = request.POST.get('landing_titulo', '').strip()
         empresa.landing_descripcion = request.POST.get('landing_descripcion', '').strip()
         empresa.mensaje_promocional = request.POST.get('mensaje_promocional', '').strip()
-        empresa.color_primario = (request.POST.get('color_primario') or COLOR_MARCA_POR_DEFECTO).strip()
-        empresa.color_fondo = request.POST.get('color_fondo', '#faf9f7').strip()
-        empresa.color_cabecera = request.POST.get('color_cabecera', '#faf9f7').strip()
-        empresa.color_texto = request.POST.get('color_texto', '#1a1611').strip()
+        empresa.color_primario = color
+        for campo, valor in otros_colores.items():
+            setattr(empresa, campo, valor)
 
         if 'logo' in request.FILES:
             empresa.logo = request.FILES['logo']
