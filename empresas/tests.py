@@ -1104,3 +1104,30 @@ class ComprobanteAdminDjangoTests(TestCase):
 		self.assertFalse(self.admin.has_change_permission(self.request, self.pago))
 		self.assertFalse(self.admin.has_delete_permission(self.request, self.pago))
 		self.assertNotIn('delete_selected', self.admin.get_actions(self.request))
+
+
+class ColorDeMarcaPorDefectoTests(TestCase):
+	"""L5 del rediseño: el color es personalizable; quien no elige uno ve el índigo del diseño."""
+
+	def test_una_empresa_nueva_arranca_en_indigo(self):
+		self.assertEqual(Empresa.objects.create(nombre='Nueva', slug='nueva-color').color_primario, '#4338CA')
+
+	def test_la_migracion_cambia_solo_el_azul_de_fabrica(self):
+		import importlib
+		from django.apps import apps as apps_reales
+		migracion = importlib.import_module('empresas.migrations.0030_color_primario_indigo')
+		sin_elegir = Empresa.objects.create(nombre='Sin elegir', slug='sin-elegir', color_primario='#0d6efd')
+		mayusculas = Empresa.objects.create(nombre='Mayusculas', slug='mayusculas', color_primario='#0D6EFD')
+		elegido = Empresa.objects.create(nombre='Elegido', slug='elegido', color_primario='#9F1239')
+		migracion.pasar_a_indigo(apps_reales, None)
+		for empresa, esperado in ((sin_elegir, '#4338CA'), (mayusculas, '#4338CA'), (elegido, '#9F1239')):
+			empresa.refresh_from_db()
+			self.assertEqual(empresa.color_primario, esperado)
+
+	def test_guardar_la_tienda_sin_color_usa_el_indigo(self):
+		from empresas.testing import crear_empresa_con_dueno
+		empresa, dueno = crear_empresa_con_dueno('tienda-sin-color')
+		self.client.force_login(dueno)
+		self.client.post(reverse('configuracion_tienda'), {'nombre': empresa.nombre})
+		empresa.refresh_from_db()
+		self.assertNotEqual(empresa.color_primario, '#0d6efd')
