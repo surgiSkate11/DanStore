@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DanStore · Dirección 02 Sobria · Boutique Sol de Mayo</title>
+<style>
+/* ============================================================
+   Tokens: solo los de design/system.md, sección 2 "Propuesta".
+   Acento de la dirección 02 Sobria. Los "derivados" son mezclas
+   de esos mismos tokens (no introducen colores nuevos).
+   ============================================================ */
+:root{
+  --ds-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ds-text-xs: .75rem;
+  --ds-text-sm: .875rem;
+  --ds-text-md: 1rem;
+  --ds-text-lg: 1.25rem;
+  --ds-text-xl: 1.75rem;
+  --ds-text-2xl: 2.25rem;
+
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-5: 24px;
+  --ds-space-6: 32px;
+  --ds-space-7: 48px;
+
+  --ds-radius-sm: 8px;
+  --ds-radius-md: 12px;
+  --ds-radius-lg: 16px;
+  --ds-radius-pill: 999px;
+  --ds-shadow-1: 0 1px 2px rgba(15, 23, 42, .06);
+  --ds-shadow-2: 0 8px 24px -8px rgba(15, 23, 42, .16);
+
+  --ds-bg: #F3F4F6;
+  --ds-surface: #FFFFFF;
+  --ds-border: #E5E7EB;
+  --ds-text: #111827;
+  --ds-text-muted: #4B5563;
+  --ds-success: #047857;
+  --ds-warning: #B45309;
+  --ds-danger: #B91C1C;
+
+  --ds-accent: #0F766E;
+  --ds-accent-hover: #115E59;
+  --ds-accent-soft: #E6F4F2;
+
+  /* Derivados (mezclas de tokens) */
+  --ds-sidebar-bg: var(--ds-text);                 /* menú oscuro = #111827 */
+  --ds-on-dark: var(--ds-surface);                 /* blanco sobre #111827 = 17.7:1 */
+  --ds-on-dark-soft: var(--ds-border);             /* #E5E7EB sobre #111827 = 14.3:1 */
+  --ds-on-dark-label: color-mix(in srgb, var(--ds-border) 70%, var(--ds-text)); /* ≈ 7:1 */
+  --ds-hover-dark: color-mix(in srgb, var(--ds-surface) 10%, transparent);
+  --ds-ring: color-mix(in srgb, var(--ds-accent) 40%, transparent);
+  --ds-ring-dark: color-mix(in srgb, var(--ds-surface) 40%, transparent);
+  --ds-scrim: color-mix(in srgb, var(--ds-text) 55%, transparent);
+  --ds-ok-bg: color-mix(in srgb, var(--ds-success) 8%, var(--ds-surface));
+  --ds-ok-line: color-mix(in srgb, var(--ds-success) 30%, var(--ds-surface));
+  --ds-warn-bg: color-mix(in srgb, var(--ds-warning) 5%, var(--ds-surface));
+  --ds-warn-line: color-mix(in srgb, var(--ds-warning) 30%, var(--ds-surface));
+  --ds-bad-bg: color-mix(in srgb, var(--ds-danger) 8%, var(--ds-surface));
+  --ds-bad-line: color-mix(in srgb, var(--ds-danger) 30%, var(--ds-surface));
+
+  /* Medidas de estructura (de system.md: 248 px, 64 px; riel 72 px de la dirección) */
+  --ds-rail-w: 72px;
+  --ds-sidebar-w: 248px;
+  --ds-topbar-h: 64px;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;height:100dvh;background:var(--ds-bg);color:var(--ds-text);font-family:var(--ds-font);font-size:var(--ds-text-sm);line-height:1.45;-webkit-text-size-adjust:100%}
+h1,h2,h3,p,dl,dd{margin:0}
+ul{list-style:none;margin:0;padding:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none !important}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.num{font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--ds-accent);outline-offset:0;box-shadow:0 0 0 3px var(--ds-ring)}
+.sidebar :focus-visible,.sb-spec :focus-visible{outline-color:var(--ds-surface);box-shadow:0 0 0 3px var(--ds-ring-dark)}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ic--sm{width:16px;height:16px}
+
+/* ---------- Botones ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--ds-space-2);min-height:44px;padding:0 var(--ds-space-4);border:1px solid var(--ds-border);border-radius:var(--ds-radius-md);background:var(--ds-surface);color:var(--ds-text);font-weight:600;font-size:var(--ds-text-sm);text-decoration:none;white-space:nowrap;transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s}
+.btn:hover:not(:disabled){background:var(--ds-bg);border-color:var(--ds-text-muted)}
+.btn--primary{background:var(--ds-accent);border-color:var(--ds-accent);color:var(--ds-surface)}
+.btn--primary:hover:not(:disabled){background:var(--ds-accent-hover);border-color:var(--ds-accent-hover)}
+.btn--sm{min-height:36px;padding:0 var(--ds-space-3);border-radius:var(--ds-radius-sm)}
+.btn--lg{min-height:52px;font-size:var(--ds-text-md)}
+.btn--block{width:100%}
+.btn--danger{color:var(--ds-danger)}
+.btn--ghost{border-color:transparent;background:transparent}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.ibtn{display:inline-grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid transparent;border-radius:var(--ds-radius-sm);background:transparent;color:var(--ds-text-muted);transition:background-color .15s,color .15s,border-color .15s}
+.ibtn:hover:not(:disabled){background:var(--ds-bg);color:var(--ds-text);border-color:var(--ds-border)}
+.ibtn--solid{width:44px;height:44px;border-color:var(--ds-border);background:var(--ds-surface);border-radius:var(--ds-radius-md)}
+.ibtn:disabled{opacity:.5;cursor:not-allowed}
+kbd{font:inherit;font-size:var(--ds-text-xs);padding:0 var(--ds-space-2);border:1px solid var(--ds-border);border-bottom-width:2px;border-radius:var(--ds-radius-sm);background:var(--ds-surface);color:var(--ds-text-muted);white-space:nowrap}
+.btn--primary kbd{background:transparent;color:var(--ds-surface);border-color:var(--ds-surface)}
+
+/* ---------- Barra del artboard ---------- */
+.meta{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-space-2) var(--ds-space-4);padding:var(--ds-space-2) var(--ds-space-4);background:var(--ds-surface);border-bottom:1px solid var(--ds-border)}
+.meta-title{margin-right:auto;font-size:var(--ds-text-xs);color:var(--ds-text-muted)}
+.meta-title strong{color:var(--ds-text);font-size:var(--ds-text-sm)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:var(--ds-space-1);padding:var(--ds-space-1);max-width:100%;background:var(--ds-bg);border:1px solid var(--ds-border);border-radius:var(--ds-radius-md)}
+.seg button{min-height:36px;padding:0 var(--ds-space-3);border:1px solid transparent;border-radius:var(--ds-radius-sm);background:transparent;font-weight:600;color:var(--ds-text)}
+.seg button:hover{background:var(--ds-surface)}
+.seg button[aria-pressed="true"]{background:var(--ds-accent-soft);border-color:var(--ds-accent);color:var(--ds-accent)}
+.stage{flex:1;min-height:0;display:flex;justify-content:center;padding:var(--ds-space-3)}
+.legend{flex:none;padding:var(--ds-space-2) var(--ds-space-4);background:var(--ds-surface);border-top:1px solid var(--ds-border);font-size:var(--ds-text-xs);color:var(--ds-text-muted)}
+.legend strong{color:var(--ds-text)}
+
+/* ---------- Contenedor de la app (escritorio o marco de 400 px) ---------- */
+.app{position:relative;width:100%;height:100%;display:flex;background:var(--ds-bg);border:1px solid var(--ds-border);border-radius:var(--ds-radius-lg);overflow:hidden;box-shadow:var(--ds-shadow-2)}
+.stage.is-phone .app{width:min(400px,100%)}
+@media (max-width:576px){.stage{padding:0}.app{border-radius:0;border-width:1px 0}}
+.shell{flex:1;min-width:0;display:flex}
+.skip{position:absolute;left:var(--ds-space-2);top:var(--ds-space-2);z-index:80;padding:var(--ds-space-2) var(--ds-space-3);background:var(--ds-surface);border-radius:var(--ds-radius-sm);font-weight:600;transform:translateY(-200%)}
+.skip:focus{transform:none}
+.app[data-mode="admin"] .shop{display:none}
+.app[data-mode="shop"] .shell{display:none}
+
+/* ---------- Menú lateral ---------- */
+.sidebar{flex:none;width:var(--ds-sidebar-w);display:flex;flex-direction:column;background:var(--ds-sidebar-bg);color:var(--ds-on-dark);transition:width .15s}
+.sidebar.is-rail{width:var(--ds-rail-w)}
+.sb-head{flex:none;display:flex;align-items:center;gap:var(--ds-space-3);height:var(--ds-topbar-h);padding:0 var(--ds-space-4)}
+.logo{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:var(--ds-radius-md);background:var(--ds-accent);color:var(--ds-surface)}
+.sb-brand{min-width:0;line-height:1.2}
+.sb-brand strong{display:block;font-size:var(--ds-text-md)}
+.sb-brand span{display:block;font-size:var(--ds-text-xs);color:var(--ds-on-dark-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-close{display:none;margin-left:auto;color:var(--ds-on-dark)}
+.sb-close:hover:not(:disabled){background:var(--ds-hover-dark);color:var(--ds-on-dark);border-color:transparent}
+.nav{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:var(--ds-space-1) var(--ds-space-2) var(--ds-space-3)}
+.nav-h{padding:var(--ds-space-3) var(--ds-space-3) var(--ds-space-1);font-size:var(--ds-text-xs);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ds-on-dark-label)}
+.nav-i{position:relative;display:flex;align-items:center;gap:var(--ds-space-3);width:100%;min-height:44px;padding:0 var(--ds-space-3);border:0;border-radius:var(--ds-radius-md);background:transparent;color:var(--ds-on-dark-soft);font-weight:600;font-size:var(--ds-text-sm);text-align:left;text-decoration:none;white-space:nowrap;transition:background-color .15s,color .15s}
+.nav-i:hover{background:var(--ds-hover-dark);color:var(--ds-on-dark)}
+.nav-i[aria-current="page"]{background:var(--ds-accent);color:var(--ds-on-dark)}
+.nbadge{margin-left:auto;display:grid;place-items:center;min-width:22px;height:22px;padding:0 var(--ds-space-2);border-radius:var(--ds-radius-pill);background:var(--ds-warning);color:var(--ds-surface);font-size:var(--ds-text-xs);font-weight:700}
+.sb-foot{flex:none;padding:var(--ds-space-2);border-top:1px solid var(--ds-hover-dark)}
+.is-rail .lbl{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.is-rail .sb-head{padding:0 var(--ds-space-4)}
+.is-rail .nav-i{justify-content:center;padding:0}
+.is-rail .nav-group + .nav-group{margin-top:var(--ds-space-2);padding-top:var(--ds-space-2);border-top:1px solid var(--ds-hover-dark)}
+.is-rail .nbadge{position:absolute;top:var(--ds-space-1);right:var(--ds-space-1);min-width:18px;height:18px;padding:0 var(--ds-space-1);border:2px solid var(--ds-sidebar-bg);box-sizing:content-box}
+.is-rail #navToggle .ic{transform:rotate(180deg)}
+.scrim{display:none}
+
+/* Celular: el menú es un cajón */
+.app[data-sm] .sidebar{position:absolute;z-index:40;top:0;bottom:0;left:0;width:var(--ds-sidebar-w);transform:translateX(-100%);visibility:hidden;transition:transform .15s,visibility 0s .15s;box-shadow:var(--ds-shadow-2)}
+.app[data-sm][data-drawer="open"] .sidebar{transform:none;visibility:visible;transition:transform .15s}
+.app[data-sm] .sb-close{display:inline-grid}
+.app[data-sm] .sb-foot{display:none}
+.app[data-sm][data-drawer="open"] .scrim{display:block;position:absolute;inset:0;z-index:35;padding:0;border:0;background:var(--ds-scrim)}
+
+/* ---------- Barra superior ---------- */
+.workspace{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{flex:none;position:relative;z-index:30;display:flex;align-items:center;gap:var(--ds-space-3);height:var(--ds-topbar-h);padding:0 var(--ds-space-5);background:var(--ds-surface);border-bottom:1px solid var(--ds-border)}
+.menu-btn{display:none}
+.app[data-sm] .topbar{padding:0 var(--ds-space-3);gap:var(--ds-space-2)}
+.app[data-sm] .menu-btn{display:inline-grid}
+.search{flex:1;min-width:0;max-width:520px;display:flex;align-items:center;gap:var(--ds-space-2);min-height:44px;padding:0 var(--ds-space-3);background:var(--ds-bg);border:1px solid var(--ds-border);border-radius:var(--ds-radius-sm);color:var(--ds-text-muted)}
+.search:focus-within{background:var(--ds-surface);border-color:var(--ds-accent);outline:2px solid var(--ds-accent);box-shadow:0 0 0 3px var(--ds-ring)}
+.search input{flex:1;min-width:0;min-height:40px;padding:0;border:0;outline:0;background:transparent;color:var(--ds-text);font-size:var(--ds-text-md)}
+.search input:focus-visible{outline:0;box-shadow:none}
+.search input::placeholder{color:var(--ds-text-muted);opacity:1}
+.search--l{max-width:none;background:var(--ds-surface)}
+.app[data-sm] .search kbd.k-hide{display:none}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:var(--ds-space-2)}
+.bell{position:relative}
+.bell i{position:absolute;top:var(--ds-space-2);right:var(--ds-space-2);width:10px;height:10px;border-radius:var(--ds-radius-pill);background:var(--ds-warning);border:2px solid var(--ds-surface);box-sizing:content-box}
+.ub{position:relative}
+.user{display:flex;align-items:center;gap:var(--ds-space-3);min-height:44px;padding:0 var(--ds-space-2);border:1px solid transparent;border-radius:var(--ds-radius-md);background:transparent;text-align:left}
+.user:hover{background:var(--ds-bg)}
+.av{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:var(--ds-radius-pill);background:var(--ds-text);color:var(--ds-surface);font-size:var(--ds-text-xs);font-weight:700}
+.user-t{line-height:1.2}
+.user-t strong{display:block;font-size:var(--ds-text-sm)}
+.user-t span{font-size:var(--ds-text-xs);color:var(--ds-text-muted)}
+.app[data-sm] .user-t,.app[data-sm] .user .ic{display:none}
+.app[data-sm] .user{padding:0}
+.pop{position:absolute;right:0;top:calc(100% + var(--ds-space-2));z-index:50;min-width:240px;padding:var(--ds-space-2);background:var(--ds-surface);border:1px solid var(--ds-border);border-radius:var(--ds-radius-md);box-shadow:var(--ds-shadow-2)}
+.pop-h{padding:var(--ds-space-2) var(--ds-space-3);border-bottom:1px solid var(--ds-border);margin-bottom:var(--ds-space-1)}
+.pop-h span{display:block;font-size:var(--ds-text-xs);color:var(--ds-text-muted)}
+.pop button{display:flex;align-items:center;gap:var(--ds-space-3);width:100%;min-height:44px;padding:0 var(--ds-space-3);border:0;border-radius:var(--ds-radius-sm);background:transparent;text-align:left}
+.pop button:hover{background:var(--ds-bg)}
+
+/* ---------- Contenido ---------- */
+.main{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+.screen{flex:0 0 auto;display:flex;flex-direction:column;gap:var(--ds-space-4);padding:var(--ds-space-5)}
+.app[data-sm] .screen{padding:var(--ds-space-4) var(--ds-space-4) calc(var(--ds-space-7) + var(--ds-space-6))}
+.ph{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ds-space-3)}
+.ph h1{font-size:var(--ds-text-xl);line-height:1.2;font-weight:700}
+.app[data-sm] .ph h1{font-size:var(--ds-text-lg)}
+.ph p{margin-top:var(--ds-space-1);color:var(--ds-text-muted)}
+.ph-a{display:flex;flex-wrap:wrap;gap:var(--ds-space-2)}
+.card{background:var(--ds-surface);border:1px solid var(--ds-border);border-radius:var(--ds-radius-lg);box-shadow:var(--ds-shadow-1);min-width:0}
+.card-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ds-space-2);padding:var(--ds-space-3) var(--ds-space-4);border-bottom:1px solid var(--ds-border)}
+.card-h h2{font-size:var(--ds-text-md);font-weight:700}
+.card-h p{font-size:var(--ds-text-xs);color:var(--ds-text-muted)}
+.card-b{padding:var(--ds-space-4)}
+.bd{display:inline-flex;align-items:center;gap:var(--ds-space-1);min-height:22px;padding:0 var(--ds-space-2);border:1px solid var(--ds-border);border-radius:var(--ds-radius-pill);background:var(--ds-bg);color:var(--ds-text-muted);font-size:var(--ds-text-xs);font-weight:600;white-space:nowrap}
+.bd::before{content:"";width:6px;height:6px;border-radius:var(--ds-radius-pill);background:currentColor}
+.bd--ok{background:var(--ds-ok-bg);border-color:var(--ds-ok-line);color:var(--ds-success)}
+.bd--warn{background:var(--ds-warn-bg);border-color:var(--ds-warn-line);color:var(--ds-warning)}
+.bd--bad{background:var(--ds-bad-bg);border-color:var(--ds-bad-line);color:var(--ds-danger)}
+.th{flex:none;display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--ds-border);border-radius:var(--ds-radius-sm);background:var(--tile,var(--ds-bg));color:var(--ink,var(--ds-text-muted))}
+.th .ic{width:24px;height:24px;stroke-width:1.5;fill:color-mix(in srgb,currentColor 18%,transparent)}
+.th--md{width:48px;height:48px}
+.th--a{--tile:var(--ds-accent-soft);--ink:var(--ds-accent)}
+.th--b{--tile:var(--ds-bg);--ink:var(--ds-text)}
+.th--c{--tile:var(--ds-border);--ink:var(--ds-text-muted)}
+.clamp2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+
+/* Tablas */
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{padding:var(--ds-space-2) var(--ds-space-4);background:var(--ds-bg);border-bottom:1px solid var(--ds-border);font-size:var(--ds-text-xs);font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-align:left;color:var(--ds-text-muted);white-space:nowrap}
+.tbl td{padding:var(--ds-space-2) var(--ds-space-4);border-bottom:1px solid var(--ds-border);vertical-align:middle}
+.tbl tbody tr:last-child td{border-bottom:0}
+.tbl tbody tr:hover{background:var(--ds-bg)}
+.tbl tbody tr.is-sel{background:var(--ds-accent-soft)}
+.tbl .r{text-align:right}
+.tbw{overflow-x:auto}
+.pn{display:flex;align-items:center;gap:var(--ds-space-3);min-width:0}
+.pn b{display:block;font-weight:600}
+.pn small{display:block;font-size:var(--ds-text-xs);color:var(--ds-text-muted)}
+.acts{display:flex;justify-content:flex-end;gap:var(--ds-space-1)}
+.chk{display:inline-grid;place-items:center;width:36px;height:36px}
+.chk input{width:20px;height:20px;margin:0;accent-color:var(--ds-accent)}
+.app[data-stack] .tbl--stack thead{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0)}
+.app[data-stack] .tbl--stack,.app[data-stack] .tbl--stack tbody,.app[data-stack] .tbl--stack tr,.app[data-stack] .tbl--stack td{display:block}
+.app[data-stack] .tbl--stack tr{position:relative;padding:var(--ds-space-3) var(--ds-space-4);border-bottom:1px solid var(--ds-border)}
+.app[data-stack] .tbl--stack tbody tr:last-child{border-bottom:0}
+.app[data-stack] .tbl--stack td{display:flex;align-items:center;justify-content:space-between;gap:var(--ds-space-3);padding:var(--ds-space-1) 0;border:0;text-align:right}
+.app[data-stack] .tbl--stack td[data-label]::before{content:attr(data-label);font-size:var(--ds-text-xs);font-weight:600;color:var(--ds-text-muted);text-align:left}
+.app[data-stack] .tbl--stack td.cell-main{justify-content:flex-start;text-align:left;padding-bottom:var(--ds-space-2)}
+.app[data-stack] .tbl--stack td.c-act{justify-content:flex-end;padding-top:var(--ds-space-2)}
+.app[data-stack] .tbl--cards tbody{padding:var(--ds-space-3);background:var(--ds-bg)}
+.app[data-stack] .tbl--cards tr{margin-bottom:var(--ds-space-3);background:var(--ds-surface);border:1px solid var(--ds-border);border-radius:var(--ds-radius-md);box-shadow:var(--ds-shadow-1)}
+.app[data-stack] .tbl--cards tbody tr:last-child{border-bottom:1px solid var(--ds-border);margin-bottom:0}
+.app[data-stack] .tbl--cards tr.is-sel{background:var(--ds-accent-soft);border-color:var(--ds-accent)}
+.app[data-stack] .tbl--cards td.c-sel{position:absolute;top:var(--ds-space-2);right:var(--ds-space-2);padding:0}
+.app[data-stack] .tbl--cards td.cell-main{padding-right:var(--ds-space-7)}
+.app[data-stack] .tbl tbody tr:hover{background:inherit}
+
+/* ---------- Pantalla 1: estructura ---------- */
+.s1-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--ds-space-3)}
+.spec{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--ds-space-4);padding:var(--ds-space-4)}
+.sb-spec{flex:none;display:flex;flex-direction:column;overflow:hidden;width:var(--ds-sidebar-w);background:var(--ds-sidebar-bg);color:var(--ds-on-dark);border-radius:var(--ds-radius-md)}
+.sb-spec.is-rail{width:var(--ds-rail-w)}
+.sb-spec .nav{overflow:visible}
+.notes{flex:1 1 160px;display:grid;gap:var(--ds-space-2);color:var(--ds-text-muted)}
+.notes li{padding-left:var(--ds-space-4);position:relative}
+.notes li::before{content:"";position:absolute;left:0;top:.6em;width:6px;height:6px;border-radius:var(--ds-radius-pill);background:var(--ds-text-muted)}
+.notes b{color:var(--ds-text)}
+.mini-top{display:flex;align-items:center;gap:var(--ds-space-2);padding:var(--ds-space-2) var(--ds-space-3);background:var(--ds-surface);border:1px solid var(--ds-border);border-radius:var(--ds-radius-md)}
+.mini-top .search{min-height:40px;font-size:var(--ds-text-sm)}
+.contrast{display:grid;gap:var(--ds-space-2)}
+.contrast div{display:flex;align-items:center;gap:var(--ds-space-3)}
+.sw{flex:none;display:grid;place-items:center;width:88px;height:32px;border-radius:var(--ds-radius-sm);font-weight:700;font-size:var(--ds-text-xs)}
+.sw--1{background:var(--ds-sidebar-bg);color:var(--ds-on-dark)}
+.sw--2{background:var(--ds-sidebar-bg);color:var(--ds-on-dark-soft)}
+.sw--3{background:var(--ds-sidebar-bg);color:var(--ds-on-dark-label)}
+.sw--4{background:var(--ds-accent);color:var(--ds-surface)}
+.sw--5{background:var(--ds-accent-soft);color:var(--ds-accent)}
+
+/* ---------- Pantalla 2: dashboard ---------- */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--ds-space-3)}
+.app[data-stack] .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kpi{padding:var(--ds-space-3) var(--ds-space-4)}
+.kpi .l{font-size:var(--ds-text-xs);font-weight:600;color:var(--ds-text-muted)}
+.kpi .v{margin-top:var(--ds-space-1);font-size:var(--ds-text-xl);font-weight:700;line-height:1.15}
+.app[data-sm] .kpi .v{font-size:var(--ds-text-lg)}
+.kpi .d{margin-top:var(--ds-space-1);display:flex;align-items:center;gap:var(--ds-space-1);font-size:var(--ds-text-xs);font-weight:600;color:var(--ds-text-muted)}
+.kpi .d.up{color:var(--ds-success)}
+.kpi .d.warn{color:var(--ds-warning)}
+.grid2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:var(--ds-space-3);align-items:start}
+.app[data-bar] .grid2{grid-template-columns:minmax(0,1fr)}
+.chart{padding:var(--ds-space-3) var(--ds-space-4) var(--ds-space-4)}
+.chart svg{display:block;width:100%;height:auto}
+.ch-grid{stroke:var(--ds-border);stroke-width:1}
+.ch-line{fill:none;stroke:var(--ds-accent);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.ch-area{fill:color-mix(in srgb,var(--ds-accent) 12%,transparent)}
+.ch-dot{fill:var(--ds-surface);stroke:var(--ds-accent);stroke-width:2}
+.ch-dot--now{fill:var(--ds-accent)}
+.ch-tx{fill:var(--ds-text-muted);font-size:12px;font-family:var(--ds-font)}
+.ch-tx--b{fill:var(--ds-text);font-weight:700}
+.chart-sum{display:flex;flex-wrap:wrap;gap:var(--ds-space-2) var(--ds-space-5);margin-bottom:var(--ds-space-2)}
+.chart-sum span{color:var(--ds-text-muted)}
+.chart-sum b{color:var(--ds-text);font-size:var(--ds-text-lg)}
+
+/* ---------- Pantalla 3: crear venta ---------- */
+.screen--pos{padding:0;gap:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:minmax(0,1fr);flex:1 1 0;min-height:0;overflow:hidden}
+.pos-l{min-height:0;min-width:0;overflow:auto;display:flex;flex-direction:column;gap:var(--ds-space-3);padding:var(--ds-space-5)}
+.chips{display:flex;flex-wrap:wrap;gap:var(--ds-space-2);padding:var(--ds-space-1);margin:calc(var(--ds-space-1) * -1)}
+.chip{flex:none;display:inline-flex;align-items:center;gap:var(--ds-space-2);min-height:40px;padding:0 var(--ds-space-3);border:1px solid var(--ds-border);border-radius:var(--ds-radius-pill);background:var(--ds-surface);color:var(--ds-text);font-weight:600;white-space:nowrap;transition:background-color .15s,border-color .15s,color .15s}
+.chip:hover:not([aria-pressed="true"]){border-color:var(--ds-text-muted)}
+.chip[aria-pressed="true"]{background:var(--ds-accent-soft);border-color:var(--ds-accent);color:var(--ds-accent)}
+.app[data-sm] .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+.app[data-sm] .chip{min-height:44px}
+.count{font-size:var(--ds-text-xs);color:var(--ds-text-muted)}
+.pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:var(--ds-space-3)}
+.app[data-sm] .pl{grid-template-columns:minmax(0,1fr)}
+.pi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--ds-space-3);padding:var(--ds-space-3);background:var(--ds-surface);border:1px solid var(--ds-border);border-radius:var(--ds-radius-md);box-shadow:var(--ds-shadow-1)}
+.pi.is-out .th,.pi.is-out .pi-n{opacity:.6}
+.pi-n{font-weight:600;line-height:1.3}
+.pi-m{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-space-1) var(--ds-space-2);margin-top:var(--ds-space-1);font-size:var(--ds-text-xs);color:var(--ds-text-muted)}
+.pi-p{font-weight:700;font-size:var(--ds-text-md);color:var(--ds-text)}
+.sum{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--ds-surface);border-left:1px solid var(--ds-border)}
+.sum-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--ds-space-4);padding:var(--ds-space-4)}
+.sum-h{display:flex;align-items:center;justify-content:space-between;gap:var(--ds-space-2)}
+.sum-h h2{font-size:var(--ds-text-lg);font-weight:700}
+.cli{display:flex;align-items:center;gap:var(--ds-space-3);padding:var(--ds-space-3);background:var(--ds-bg);border:1px solid var(--ds-border);border-radius:var(--ds-radius-md)}
+.cli-t{flex:1;min-width:0;line-height:1.25}
+.cli-t b{display:block}
+.cli-t span{font-size:var(--ds-text-xs);color:var(--ds-text-muted)}
+.ci{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"th nm rm" "th sp lt";gap:var(--ds-space-1) var(--ds-space-3);align-items:center;padding:var(--ds-space-3) 0;border-bottom:1px solid var(--ds-border)}
+.ci:first-child{padding-top:0}
+.ci .th{grid-area:th}
+.ci-n{grid-area:nm;font-weight:600;line-height:1.3}
+.ci-n small{display:block;font-weight:400;font-size:var(--ds-text-xs);color:var(--ds-text-muted)}
+.ci .stp{grid-area:sp;justify-self:start}
+.ci-rm{grid-area:rm}
+.ci-lt{grid-area:lt;font-weight:700}
+.stp{display:inline-flex;align-items:center;border:1px solid var(--ds-border);border-radius:var(--ds-radius-sm);background:var(--ds-surface)}
+.stp button{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:var(--ds-radius-sm);background:transparent}
+.stp button:hover:not(:disabled){background:var(--ds-bg)}
+.stp button:disabled{opacity:.5;cursor:not-allowed}
+.stp output{min-width:32px;text-align:center;font-weight:700}
+.app[data-sm] .stp button{width:44px;height:44px}
+.app[data-sm] .ibtn{width:44px;height:44px}
+.empty-cart{padding:var(--ds-space-5) var(--ds-space-3);text-align:center;color:var(--ds-text-muted);border:1px dashed var(--ds-border);border-radius:var(--ds-radius-md)}
+.tl{display:grid;gap:var(--ds-space-2)}
+.tl > div{display:flex;align-items:center;justify-content:space-between;gap:var(--ds-space-3);min-height:28px}
+.tl dt{color:var(--ds-text-muted)}
+.tl dd{display:flex;align-items:center;gap:var(--ds-space-2);font-weight:600}
+.fld{min-height:44px;padding:0 var(--ds-space-3);border:1px solid var(--ds-border);border-radius:var(--ds-radius-sm);background:var(--ds-surface);font-size:var(--ds-text-md);color:var(--ds-text)}
+.fld--mini{min-height:36px;padding:0 var(--ds-space-2)}
+input.fld--mini{width:64px;text-align:right}
+select.fld--mini{max-width:200px}
+.fld:focus-visible{border-color:var(--ds-accent)}
+.pay{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ds-space-2)}
+.pay button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--ds-space-1);min-height:56px;padding:var(--ds-space-2) var(--ds-space-1);border:1px solid var(--ds-border);border-radius:var(--ds-radius-md);background:var(--ds-surface);font-size:var(--ds-text-xs);font-weight:600;transition:background-color .15s,border-color .15s}
+.pay button[aria-pressed="true"]{background:var(--ds-accent-soft);border-color:var(--ds-accent);color:var(--ds-accent)}
+.lab{font-size:var(--ds-text-xs);font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ds-text-muted)}
+.sum-foot{flex:none;display:flex;flex-direction:column;gap:var(--ds-space-3);padding:var(--ds-space-4);border-top:1px solid var(--ds-border);background:var(--ds-surface)}
+.sum-total{display:flex;align-items:baseline;justify-content:space-between}
+.sum-total span{font-weight:700;color:var(--ds-text-muted)}
+.sum-total b{font-size:var(--ds-text-2xl);line-height:1.1}
+.sum-tg{display:none}
+/* Resumen como barra inferior (celular y espacios angostos) */
+.app[data-bar] .screen--pos{display:flex;flex-direction:column;flex:1 0 auto;overflow:visible}
+.app[data-bar] .pos-l{overflow:visible;padding:var(--ds-space-4)}
+.app[data-bar] .sum{position:sticky;bottom:0;z-index:20;margin-top:auto;flex:none;border-left:0;border-top:1px solid var(--ds-border);box-shadow:var(--ds-shadow-2)}
+.app[data-bar] .sum-body{display:none;flex:none;max-height:min(55vh,440px)}
+.app[data-bar] .sum[data-open] .sum-body{display:flex}
+.app[data-bar] .sum-foot{flex-direction:row;align-items:center;padding:var(--ds-space-3) var(--ds-space-4);border-top:0}
+.app[data-bar] .sum-total,.app[data-bar] .hint-k{display:none}
+.app[data-bar] .sum-tg{display:inline-flex}
+.app[data-bar] .sum-foot .btn--primary{flex:1;width:auto}
+
+/* ---------- Pantalla 4: productos ---------- */
+.fb{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-space-2);padding:var(--ds-space-3) var(--ds-space-4);border-bottom:1px solid var(--ds-border)}
+.fb .search{flex:1 1 240px;max-width:none;background:var(--ds-surface)}
+.app[data-sm] .fb .fld{flex:1 1 140px}
+.bulk{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-space-2) var(--ds-space-3);min-height:52px;padding:var(--ds-space-2) var(--ds-space-4);border-bottom:1px solid var(--ds-border)}
+.bulk.is-on{background:var(--ds-accent-soft)}
+.bulk .sa{display:none;align-items:center;gap:var(--ds-space-2)}
+.app[data-stack] .bulk .sa{display:inline-flex}
+.bulk .sa input{width:20px;height:20px;margin:0;accent-color:var(--ds-accent)}
+.bulk-a{display:flex;flex-wrap:wrap;gap:var(--ds-space-2);margin-left:auto}
+.app[data-sm] .bulk-a{margin-left:0}
+.pg{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ds-space-3);padding:var(--ds-space-3) var(--ds-space-4);border-top:1px solid var(--ds-border)}
+.pg ul{display:flex;flex-wrap:wrap;gap:var(--ds-space-1)}
+.pgb{display:inline-grid;place-items:center;min-width:36px;height:36px;padding:0 var(--ds-space-2);border:1px solid var(--ds-border);border-radius:var(--ds-radius-sm);background:var(--ds-surface);font-weight:600}
+.pgb:hover:not(:disabled):not([aria-current]){background:var(--ds-bg)}
+.pgb[aria-current="page"]{background:var(--ds-accent);border-color:var(--ds-accent);color:var(--ds-surface)}
+.pgb:disabled{opacity:.5;cursor:not-allowed}
+.app[data-sm] .pgb{min-width:44px;height:44px}
+.empty{display:grid;justify-items:center;gap:var(--ds-space-3);padding:var(--ds-space-7) var(--ds-space-4);text-align:center}
+.empty-ic{display:grid;place-items:center;width:64px;height:64px;border-radius:var(--ds-radius-pill);background:var(--ds-accent-soft);color:var(--ds-accent)}
+.empty-ic .ic{width:32px;height:32px}
+.empty h2{font-size:var(--ds-text-lg)}
+.empty p{max-width:36ch;color:var(--ds-text-muted)}
+
+/* ---------- Botón flotante y aviso ---------- */
+.fab{display:none;position:absolute;right:var(--ds-space-4);bottom:var(--ds-space-4);z-index:25;align-items:center;gap:var(--ds-space-2);min-height:56px;padding:0 var(--ds-space-5);border:0;border-radius:var(--ds-radius-pill);background:var(--ds-accent);color:var(--ds-surface);font-size:var(--ds-text-md);font-weight:700;box-shadow:var(--ds-shadow-2);transition:background-color .15s}
+.fab:hover{background:var(--ds-accent-hover)}
+.app[data-sm]:is([data-screen="1"],[data-screen="2"],[data-screen="4"]) .fab{display:inline-flex}
+.toast{position:absolute;left:50%;bottom:calc(var(--ds-space-7) + var(--ds-space-4));z-index:70;max-width:calc(100% - var(--ds-space-5));padding:var(--ds-space-3) var(--ds-space-4);background:var(--ds-text);color:var(--ds-surface);border-radius:var(--ds-radius-md);box-shadow:var(--ds-shadow-2);font-weight:600;transform:translateX(-50%);opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s;pointer-events:none}
+.toast[data-show]{opacity:1;visibility:visible;transition:opacity .15s}
+
+/* ---------- Pantalla 5: tienda pública ---------- */
+.shop{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;overflow:hidden;background:var(--ds-surface)}
+.sh-top{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--ds-space-3);padding:var(--ds-space-3) var(--ds-space-5);background:var(--ds-surface);border-bottom:1px solid var(--ds-border)}
+.app[data-sm] .sh-top{padding:var(--ds-space-3) var(--ds-space-4);gap:var(--ds-space-2)}
+.sh-brand{display:flex;align-items:center;gap:var(--ds-space-3);margin-right:var(--ds-space-3);min-width:0}
+.sh-brand b{display:block;font-size:var(--ds-text-md);line-height:1.2}
+.sh-brand span{font-size:var(--ds-text-xs);color:var(--ds-text-muted)}
+.sh-top .search{flex:1 1 240px;margin:0 auto}
+.app[data-sm] .sh-top .search{order:3;flex-basis:100%;max-width:none}
+.app[data-sm] .sh-brand{margin-right:auto}
+.cart-btn .cnt{display:grid;place-items:center;min-width:22px;height:22px;padding:0 var(--ds-space-1);border-radius:var(--ds-radius-pill);background:var(--ds-text);color:var(--ds-surface);font-size:var(--ds-text-xs);font-weight:700}
+.sh-body{flex:1;min-height:0;position:relative;display:flex}
+.sh-scroll{flex:1;min-width:0;overflow:auto;display:flex;flex-direction:column}
+.sh-hero{padding:var(--ds-space-5);border-bottom:1px solid var(--ds-border)}
+.sh-hero h1{font-size:var(--ds-text-xl);line-height:1.2;font-weight:700}
+.app[data-sm] .sh-hero{padding:var(--ds-space-4)}
+.app[data-sm] .sh-hero h1{font-size:var(--ds-text-lg)}
+.sh-hero p{max-width:60ch;margin-top:var(--ds-space-2);color:var(--ds-text-muted)}
+.sh-main{flex:1 0 auto;display:flex;flex-direction:column;gap:var(--ds-space-4);padding:var(--ds-space-5)}
+.app[data-sm] .sh-main{padding:var(--ds-space-4)}
+.sh-main h2{font-size:var(--ds-text-lg)}
+.sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:var(--ds-space-3)}
+.sc{display:flex;flex-direction:column;min-width:0;background:var(--ds-surface);border:1px solid var(--ds-border);border-radius:var(--ds-radius-md);box-shadow:var(--ds-shadow-1);overflow:hidden}
+.pic{display:grid;place-items:center;aspect-ratio:4/3;background:var(--tile,var(--ds-bg));color:var(--ink,var(--ds-text-muted));border-bottom:1px solid var(--ds-border)}
+.pic .ic{width:56px;height:56px;stroke-width:1.25;fill:color-mix(in srgb,currentColor 18%,transparent)}
+.sc.is-out .pic{opacity:.6}
+.sc-b{flex:1;display:flex;flex-direction:column;gap:var(--ds-space-2);padding:var(--ds-space-3)}
+.sc-n{font-weight:600;line-height:1.3;min-height:2.6em}
+.sc-p{font-size:var(--ds-text-lg);font-weight:700}
+.sc-b .bd{align-self:flex-start}
+.sc-b .btn{margin-top:auto}
+.sh-foot{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--ds-space-4);padding:var(--ds-space-5);background:var(--ds-bg);border-top:1px solid var(--ds-border);color:var(--ds-text-muted)}
+.sh-foot h2{margin-bottom:var(--ds-space-2);font-size:var(--ds-text-sm);color:var(--ds-text)}
+.sh-foot a{display:inline-flex;align-items:center;gap:var(--ds-space-2);min-height:44px;color:var(--ds-accent);font-weight:700}
+.app[data-sm] .sh-foot{padding:var(--ds-space-4)}
+.cart{flex:none;width:340px;min-height:0;display:flex;flex-direction:column;background:var(--ds-surface);border-left:1px solid var(--ds-border)}
+.cart-h{display:flex;align-items:center;justify-content:space-between;gap:var(--ds-space-2);padding:var(--ds-space-4);border-bottom:1px solid var(--ds-border)}
+.cart-h h2{font-size:var(--ds-text-lg)}
+.cart-b{flex:1;min-height:0;overflow:auto;padding:var(--ds-space-4);display:flex;flex-direction:column;gap:var(--ds-space-4)}
+.cart-f{flex:none;display:flex;flex-direction:column;gap:var(--ds-space-2);padding:var(--ds-space-4);border-top:1px solid var(--ds-border)}
+.cart-close{display:none}
+.shscrim{display:none}
+.app:not([data-shopwide]) .cart{position:absolute;z-index:30;top:0;right:0;bottom:0;width:min(360px,100%);transform:translateX(100%);visibility:hidden;box-shadow:var(--ds-shadow-2);transition:transform .15s,visibility 0s .15s}
+.app:not([data-shopwide]) .cart[data-open]{transform:none;visibility:visible;transition:transform .15s}
+.app:not([data-shopwide]) .cart-close{display:inline-grid}
+.app:not([data-shopwide]) .cart[data-open] ~ .shscrim{display:block;position:absolute;inset:0;z-index:25;padding:0;border:0;background:var(--ds-scrim)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none !important;animation:none !important;scroll-behavior:auto !important}
+}
+</style>
+</head>
+<body>
+
+<!-- Íconos (sprite en línea; sin recursos externos) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M9 4h6v3H9zM7 5H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M8 12h8M8 16h5"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2l9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 20v-1a4 4 0 0 0-3-3.9M16 4.1a3.5 3.5 0 0 1 0 6.8"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7C10 7 8 6 8 4.5S10 2 12 5c2-3 4-1.5 4 0S14 7 12 7z"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 21h18M6 21V11M12 21V4M18 21v-7"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M5 12v9h14v-9M10 21v-5h4v5"/></symbol>
+    <symbol id="i-team" viewBox="0 0 24 24"><path d="M15 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M8.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM16 11l2 2 4-4"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2M12 4v4M8 10v4M16 16v4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15V4h11"/></symbol>
+    <symbol id="i-chevd" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="i-chevu" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+    <symbol id="i-chevl" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-chevr" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-whatsapp" viewBox="0 0 24 24"><path d="M3 21l1.6-5A9 9 0 1 1 8 19.4zM9 9c0 3 3 6 6 6l1.5-1.5-2-1-1 .8c-1-.4-2-1.4-2.4-2.4l.8-1-1-2z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></symbol>
+    <symbol id="i-cash" viewBox="0 0 24 24"><path d="M3 7h18v10H3z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="i-transfer" viewBox="0 0 24 24"><path d="M7 7h13l-3-3M17 17H4l3 3"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 10h18M7 15h3"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <!-- Categorías y productos (ilustraciones sencillas) -->
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-blusa" viewBox="0 0 24 24"><path d="M8 3L3 7l2.500 3L8 9v12h8V9l2.500 1L21 7l-5-4c-.6 1.600-2 2.500-4 2.500S8.600 4.600 8 3z"/></symbol>
+    <symbol id="i-camisa" viewBox="0 0 24 24"><path d="M9 3L3 6l2 4 3-1V21h8V9l3 1 2-4-6-3-3 2.500zM12 5.500V21"/></symbol>
+    <symbol id="i-pantalon" viewBox="0 0 24 24"><path d="M7 3h10l1.500 18h-5L12 10l-1.500 11h-5z"/></symbol>
+    <symbol id="i-vestido" viewBox="0 0 24 24"><path d="M9 3h6l.5 6L18 12l2 9H4l2-9 2.500-3zM9 3c0 2 1.300 3 3 3s3-1 3-3"/></symbol>
+    <symbol id="i-bolso" viewBox="0 0 24 24"><path d="M5 8h14l1.500 12.500h-17zM9 8V6.500a3 3 0 0 1 6 0V8"/></symbol>
+    <symbol id="i-calzado" viewBox="0 0 24 24"><path d="M3 16v-3.500c2.500 0 4-2 5-5.500l2.500 1c1 2.500 3 4 6.500 4.500 2.500.4 4 1.300 4 3.500V16zM3 19h18"/></symbol>
+    <symbol id="i-cinturon" viewBox="0 0 24 24"><path d="M2 9h20v6H2zM9 7h6v10H9z"/></symbol>
+    <symbol id="i-panuelo" viewBox="0 0 24 24"><path d="M12 3l9 9-9 9-9-9zM12 8l4 4-4 4-4-4z"/></symbol>
+  </defs>
+</svg>
+
+<header class="meta">
+  <p class="meta-title"><strong>Dirección 02 · Sobria</strong><br>DanStore · Boutique Sol de Mayo</p>
+  <div class="seg" id="scrSeg" role="group" aria-label="Pantalla de la maqueta">
+    <button type="button" data-scr="1" aria-pressed="false">1 Estructura</button>
+    <button type="button" data-scr="2" aria-pressed="true">2 Dashboard</button>
+    <button type="button" data-scr="3" aria-pressed="false">3 Crear venta</button>
+    <button type="button" data-scr="4" aria-pressed="false">4 Productos</button>
+    <button type="button" data-scr="5" aria-pressed="false">5 Tienda pública</button>
+  </div>
+  <div class="seg" id="devSeg" role="group" aria-label="Tamaño de vista">
+    <button type="button" data-dev="desk" aria-pressed="true">Escritorio</button>
+    <button type="button" data-dev="phone" aria-pressed="false">Celular 400 px</button>
+  </div>
+</header>
+
+<div class="stage" id="stage">
+  <div class="app" id="app" data-mode="admin" data-screen="2" data-drawer="closed">
+    <a class="skip" href="#main">Saltar al contenido</a>
+
+    <div class="shell">
+      <div class="sidebar" id="sidebar">
+        <div class="sb-head">
+          <span class="logo"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg></span>
+          <div class="sb-brand lbl"><strong>DanStore</strong><span>Boutique Sol de Mayo</span></div>
+          <button type="button" class="ibtn sb-close" id="drawerClose" aria-label="Cerrar menú"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button>
+        </div>
+        <nav class="nav" id="nav" aria-label="Menú principal"></nav>
+        <div class="sb-foot">
+          <button type="button" class="nav-i" id="navToggle" aria-expanded="true" aria-controls="sidebar">
+            <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-chevl"/></svg><span class="lbl" id="navToggleT">Contraer menú</span>
+          </button>
+        </div>
+      </div>
+      <button type="button" class="scrim" id="scrim" tabindex="-1" aria-label="Cerrar menú"></button>
+
+      <div class="workspace">
+        <header class="topbar">
+          <button type="button" class="ibtn ibtn--solid menu-btn" id="menuBtn" aria-label="Abrir menú" aria-expanded="false" aria-controls="sidebar"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></button>
+          <div class="search" role="search">
+            <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
+            <label class="sr" for="gSearch">Buscar en todo el panel</label>
+            <input id="gSearch" type="search" placeholder="Buscar productos, ventas o clientes" autocomplete="off">
+            <kbd class="k-hide" aria-hidden="true">Ctrl K</kbd>
+          </div>
+          <div class="tb-right">
+            <button type="button" class="ibtn ibtn--solid bell" id="bellBtn" aria-label="Avisos, 3 sin leer"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg><i aria-hidden="true"></i></button>
+            <div class="ub">
+              <button type="button" class="user" id="userBtn" aria-expanded="false" aria-controls="userPop" aria-label="Cuenta de Andrea Paredes, Dueña">
+                <span class="av" aria-hidden="true">AP</span>
+                <span class="user-t"><strong>Andrea Paredes</strong><span>Dueña</span></span>
+                <svg class="ic ic--sm" aria-hidden="true" focusable="false"><use href="#i-chevd"/></svg>
+              </button>
+              <div class="pop" id="userPop" hidden>
+                <div class="pop-h"><b>Boutique Sol de Mayo</b><span>Andrea Paredes · Dueña</span></div>
+                <button type="button" data-msg="Cambiar de negocio no forma parte de esta maqueta."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-transfer"/></svg>Cambiar de negocio</button>
+                <button type="button" data-msg="Mi perfil no forma parte de esta maqueta."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg>Mi perfil</button>
+                <button type="button" data-msg="Cerrar sesión no forma parte de esta maqueta."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-out"/></svg>Cerrar sesión</button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main class="main" id="main" tabindex="-1">
+
+          <!-- 1 · Estructura -->
+          <section class="screen" id="s1" hidden aria-labelledby="t1">
+            <div class="ph"><div><h1 id="t1">Estructura de la interfaz</h1><p>Menú lateral oscuro que se contrae, barra superior blanca y contenido sobre gris claro.</p></div></div>
+            <div class="s1-grid">
+              <article class="card" aria-labelledby="t1a">
+                <div class="card-h"><h2 id="t1a">Menú contraído · riel de 72 px</h2></div>
+                <div class="spec">
+                  <div class="sb-spec is-rail" id="specRail" aria-hidden="true"></div>
+                  <ul class="notes">
+                    <li>Solo íconos; el nombre sigue disponible para lectores de pantalla.</li>
+                    <li>El módulo activo se marca con <b>fondo teal</b>.</li>
+                    <li>El aviso de pedidos pasa a un punto sobre el ícono.</li>
+                    <li>Es el estado por defecto en pantallas medianas.</li>
+                  </ul>
+                </div>
+              </article>
+              <article class="card" aria-labelledby="t1b">
+                <div class="card-h"><h2 id="t1b">Menú expandido · 248 px</h2><p>Se muestran 7 de los 12 módulos</p></div>
+                <div class="spec">
+                  <div class="sb-spec" id="specFull" aria-hidden="true"></div>
+                  <ul class="notes">
+                    <li>Tres grupos: <b>Operación</b>, <b>Catálogo</b> y <b>Negocio</b>.</li>
+                    <li>Ícono + texto, alto táctil de 44 px.</li>
+                    <li>El botón «Contraer menú» del pie cambia entre ambos estados (<code>aria-expanded</code>).</li>
+                  </ul>
+                </div>
+              </article>
+              <article class="card" aria-labelledby="t1c">
+                <div class="card-h"><h2 id="t1c">Barra superior · 64 px</h2></div>
+                <div class="card-b" style="display:grid;gap:var(--ds-space-3)">
+                  <div class="mini-top" aria-hidden="true">
+                    <span class="av" style="background:var(--ds-bg);color:var(--ds-text)"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></span>
+                    <div class="search"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg><span style="flex:1">Buscar…</span><kbd>Ctrl K</kbd></div>
+                    <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg>
+                    <span class="av">AP</span>
+                  </div>
+                  <ul class="notes">
+                    <li><b>Buscador global</b> a la izquierda; <kbd>Ctrl K</kbd> lo enfoca desde cualquier pantalla.</li>
+                    <li><b>Avisos y usuario</b> a la derecha; el menú de cuenta incluye «Cambiar de negocio».</li>
+                    <li>La hamburguesa solo aparece en celular.</li>
+                  </ul>
+                </div>
+              </article>
+              <article class="card" aria-labelledby="t1d">
+                <div class="card-h"><h2 id="t1d">Celular · hasta 576 px</h2></div>
+                <div class="card-b" style="display:grid;gap:var(--ds-space-3)">
+                  <ul class="notes">
+                    <li>Barra superior con hamburguesa; el menú se abre como <b>cajón</b> sobre el contenido (Esc o tocar fuera lo cierra).</li>
+                    <li>Botón flotante <b>Vender</b> siempre a la mano.</li>
+                    <li>Tablas en tarjetas apiladas; resumen de venta como barra inferior.</li>
+                    <li>Activa «Celular 400 px» arriba para verlo con el cajón abierto.</li>
+                  </ul>
+                  <span class="btn btn--primary" style="align-self:flex-start;border-radius:var(--ds-radius-pill);min-height:48px" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-cart"/></svg>Vender</span>
+                </div>
+              </article>
+              <article class="card" aria-labelledby="t1e">
+                <div class="card-h"><h2 id="t1e">Color y contraste (AA)</h2></div>
+                <div class="card-b contrast">
+                  <div><span class="sw sw--1">Aa</span><span>Blanco sobre menú <b>#111827</b>: 17.7:1</span></div>
+                  <div><span class="sw sw--2">Aa</span><span><b>#E5E7EB</b> sobre menú: 14.3:1</span></div>
+                  <div><span class="sw sw--3">Aa</span><span>Rótulos de grupo sobre menú: ≈ 7:1</span></div>
+                  <div><span class="sw sw--4">Aa</span><span>Blanco sobre teal <b>#0F766E</b>: 5.5:1</span></div>
+                  <div><span class="sw sw--5">Aa</span><span>Teal sobre <b>#E6F4F2</b> (chips): 4.9:1</span></div>
+                  <p style="color:var(--ds-text-muted)">El teal solo aparece en acciones principales y estados activos.</p>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <!-- 2 · Dashboard -->
+          <section class="screen" id="s2" aria-labelledby="t2">
+            <div class="ph">
+              <div><h1 id="t2">Inicio</h1><p>Viernes 4 de diciembre · resumen de Boutique Sol de Mayo</p></div>
+              <div class="ph-a"><button type="button" class="btn btn--primary" data-go="3"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg>Nueva venta</button></div>
+            </div>
+            <ul class="kpis" aria-label="Indicadores de hoy">
+              <li class="card kpi"><p class="l">Ventas de hoy</p><p class="v num">$486.40</p><p class="d up"><svg class="ic ic--sm" aria-hidden="true" focusable="false"><use href="#i-trend"/></svg>+12 % vs ayer</p></li>
+              <li class="card kpi"><p class="l">Pedidos por confirmar</p><p class="v num">3</p><p class="d warn">Esperan tu respuesta</p></li>
+              <li class="card kpi"><p class="l">Poco stock</p><p class="v num">4</p><p class="d">Productos con 4 o menos</p></li>
+              <li class="card kpi"><p class="l">Ticket promedio</p><p class="v num">$32.43</p><p class="d">15 ventas hoy</p></li>
+            </ul>
+            <section class="card" aria-labelledby="t2a">
+              <div class="card-h"><h2 id="t2a">Pedidos por confirmar</h2><button type="button" class="btn btn--sm btn--ghost" data-msg="La lista completa de pedidos no forma parte de esta maqueta.">Ver todos<svg class="ic ic--sm" aria-hidden="true" focusable="false"><use href="#i-chevr"/></svg></button></div>
+              <table class="tbl tbl--stack">
+                <thead><tr><th scope="col">Cliente</th><th scope="col" class="r">Total</th><th scope="col">Hora</th><th scope="col">Estado</th><th scope="col"><span class="sr">Acción</span></th></tr></thead>
+                <tbody>
+                  <tr><td class="cell-main"><b>Camila Intriago</b></td><td data-label="Total" class="r num">$68.40</td><td data-label="Hora" class="num">09:42</td><td data-label="Estado"><span class="bd bd--warn">Pago por verificar</span></td><td class="c-act"><button type="button" class="btn btn--sm" data-msg="Revisar el pago de Camila Intriago (demostración).">Revisar pago<span class="sr"> de Camila Intriago</span></button></td></tr>
+                  <tr><td class="cell-main"><b>Luis Zambrano</b></td><td data-label="Total" class="r num">$41.20</td><td data-label="Hora" class="num">10:15</td><td data-label="Estado"><span class="bd bd--warn">Por confirmar</span></td><td class="c-act"><button type="button" class="btn btn--sm" data-msg="Pedido de Luis Zambrano confirmado (demostración).">Confirmar<span class="sr"> pedido de Luis Zambrano</span></button></td></tr>
+                  <tr><td class="cell-main"><b>María Fernanda Ortiz</b></td><td data-label="Total" class="r num">$112.70</td><td data-label="Hora" class="num">11:03</td><td data-label="Estado"><span class="bd bd--warn">Por confirmar</span></td><td class="c-act"><button type="button" class="btn btn--sm" data-msg="Pedido de María Fernanda Ortiz confirmado (demostración).">Confirmar<span class="sr"> pedido de María Fernanda Ortiz</span></button></td></tr>
+                </tbody>
+              </table>
+            </section>
+            <div class="grid2">
+              <section class="card" aria-labelledby="t2b">
+                <div class="card-h"><h2 id="t2b">Ventas de los últimos 7 días</h2><p>USD, IVA no incluido</p></div>
+                <div class="chart">
+                  <div class="chart-sum"><div><span>Total de la semana</span><br><b class="num">$2,698.50</b></div><div><span>Mejor día</span><br><b>Hoy · $486.40</b></div></div>
+                  <div id="chartBox"></div>
+                </div>
+              </section>
+              <section class="card" aria-labelledby="t2c">
+                <div class="card-h"><h2 id="t2c">Más vendidos</h2><p>Últimos 7 días</p></div>
+                <table class="tbl">
+                  <thead><tr><th scope="col">Producto</th><th scope="col" class="r">Uds.</th><th scope="col" class="r">Ingresos</th></tr></thead>
+                  <tbody id="topBody"></tbody>
+                </table>
+              </section>
+            </div>
+          </section>
+
+          <!-- 3 · Crear venta -->
+          <section class="screen screen--pos" id="s3" hidden aria-labelledby="t3">
+            <div class="pos-l">
+              <div class="ph"><div><h1 id="t3">Crear venta</h1><p>Caja 1 · Andrea Paredes</p></div></div>
+              <div class="search search--l" role="search">
+                <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
+                <label class="sr" for="posQ">Buscar producto</label>
+                <input id="posQ" type="search" placeholder="Busca por nombre o código" autocomplete="off" aria-describedby="posHint">
+                <kbd id="posHint">Enter agrega</kbd>
+              </div>
+              <div class="chips" id="posChips" role="group" aria-label="Categorías"></div>
+              <p class="count" id="posCount" role="status" aria-live="polite"></p>
+              <ul class="pl" id="posList" aria-label="Productos"></ul>
+            </div>
+            <aside class="sum" id="sum" aria-labelledby="sumT">
+              <div class="sum-body" id="sumBody">
+                <div class="sum-h"><h2 id="sumT">Venta actual</h2><button type="button" class="btn btn--sm btn--ghost" id="clearCart">Vaciar</button></div>
+                <div class="cli">
+                  <span class="th th--b" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-user"/></svg></span>
+                  <div class="cli-t"><span class="lab">Cliente</span><b id="cliName">Consumidor final</b><span id="cliSub">Sin datos de facturación</span></div>
+                  <button type="button" class="btn btn--sm" id="cliChange">Cambiar<span class="sr"> cliente</span></button>
+                </div>
+                <div id="cartList" aria-live="polite"></div>
+                <dl class="tl num">
+                  <div><dt>Subtotal</dt><dd id="tSub">$0.00</dd></div>
+                  <div><dt><label for="disc">Descuento (%)</label></dt><dd><input class="fld fld--mini" id="disc" type="number" min="0" max="100" step="1" value="0" inputmode="numeric"><span id="tDisc">$0.00</span></dd></div>
+                  <div><dt>IVA 15 %</dt><dd id="tIva">$0.00</dd></div>
+                  <div><dt><label for="ship">Envío</label></dt><dd><select class="fld fld--mini" id="ship"><option value="0">Retiro en tienda</option><option value="3.5">En la ciudad</option><option value="6">A otra ciudad</option></select><span id="tShip">$0.00</span></dd></div>
+                </dl>
+                <div>
+                  <p class="lab" id="payL" style="margin-bottom:var(--ds-space-2)">Forma de pago</p>
+                  <div class="pay" id="pay" role="group" aria-labelledby="payL">
+                    <button type="button" data-pay="Efectivo" aria-pressed="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-cash"/></svg>Efectivo</button>
+                    <button type="button" data-pay="Transferencia" aria-pressed="false"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-transfer"/></svg>Transferencia</button>
+                    <button type="button" data-pay="Tarjeta" aria-pressed="false"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-card"/></svg>Tarjeta</button>
+                  </div>
+                </div>
+              </div>
+              <div class="sum-foot">
+                <button type="button" class="btn btn--sm sum-tg" id="sumTg" aria-expanded="false" aria-controls="sumBody"><svg class="ic ic--sm" aria-hidden="true" focusable="false"><use href="#i-chevu"/></svg><span id="sumTgT">Venta actual</span></button>
+                <div class="sum-total"><span>Total</span><b class="num" id="tTotal">$0.00</b></div>
+                <button type="button" class="btn btn--primary btn--lg btn--block" id="payBtn">Cobrar <span class="num" id="payAmt">$0.00</span> <kbd class="hint-k">F9</kbd></button>
+              </div>
+            </aside>
+          </section>
+
+          <!-- 4 · Lista de productos -->
+          <section class="screen" id="s4" hidden aria-labelledby="t4">
+            <div class="ph">
+              <div><h1 id="t4">Productos</h1><p>48 productos en Boutique Sol de Mayo</p></div>
+              <div class="ph-a">
+                <button type="button" class="btn" id="emptyTg" aria-pressed="false">Ver estado vacío</button>
+                <button type="button" class="btn btn--primary" data-msg="Crear un producto no forma parte de esta maqueta."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg>Nuevo producto</button>
+              </div>
+            </div>
+            <section class="card" aria-label="Lista de productos">
+              <div class="fb" role="search">
+                <div class="search"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg><label class="sr" for="pQ">Buscar por nombre o código</label><input id="pQ" type="search" placeholder="Buscar por nombre o código" autocomplete="off"></div>
+                <label class="sr" for="pCat">Categoría</label>
+                <select class="fld" id="pCat"><option>Todas las categorías</option></select>
+                <label class="sr" for="pSt">Estado</label>
+                <select class="fld" id="pSt"><option>Todos los estados</option><option>Activo</option><option>Poco stock</option><option>Agotado</option></select>
+                <label class="sr" for="pSort">Ordenar por</label>
+                <select class="fld" id="pSort"><option value="rec">Más recientes</option><option value="name">Nombre (A–Z)</option><option value="price">Precio (menor a mayor)</option><option value="stock">Stock (menor a mayor)</option></select>
+              </div>
+              <div class="bulk" id="bulk">
+                <label class="sa"><input type="checkbox" id="selAllM"> Seleccionar todos</label>
+                <p id="bulkT" role="status" aria-live="polite"></p>
+                <div class="bulk-a" id="bulkA" hidden>
+                  <button type="button" class="btn btn--sm" data-msg="Cambiar la categoría en lote no forma parte de esta maqueta.">Cambiar categoría</button>
+                  <button type="button" class="btn btn--sm" data-msg="Desactivar en lote no forma parte de esta maqueta.">Desactivar</button>
+                  <button type="button" class="btn btn--sm btn--danger" data-msg="Eliminar en lote no forma parte de esta maqueta.">Eliminar</button>
+                </div>
+              </div>
+              <div id="pTable">
+                <table class="tbl tbl--stack tbl--cards">
+                  <thead><tr>
+                    <th scope="col" style="width:52px"><label class="chk"><input type="checkbox" id="selAll"><span class="sr">Seleccionar todos los productos</span></label></th>
+                    <th scope="col">Producto</th><th scope="col">Categoría</th><th scope="col" class="r">Precio</th><th scope="col" class="r">Stock</th><th scope="col">Estado</th><th scope="col"><span class="sr">Acciones</span></th>
+                  </tr></thead>
+                  <tbody id="pBody"></tbody>
+                </table>
+                <div class="pg" id="pg"></div>
+              </div>
+              <div class="empty" id="pEmpty" hidden></div>
+            </section>
+          </section>
+
+        </main>
+      </div>
+
+      <button type="button" class="fab" id="fab"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-cart"/></svg>Vender</button>
+    </div>
+
+    <!-- 5 · Tienda pública -->
+    <div class="shop" id="s5">
+      <header class="sh-top">
+        <div class="sh-brand">
+          <span class="logo"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg></span>
+          <div><b>Boutique Sol de Mayo</b><span>Ropa y accesorios · Guayaquil</span></div>
+        </div>
+        <div class="search" role="search">
+          <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
+          <label class="sr" for="shQ">Buscar en la tienda</label>
+          <input id="shQ" type="search" placeholder="Busca blusas, bolsos, sandalias…" autocomplete="off">
+          <kbd class="k-hide" aria-hidden="true">Ctrl K</kbd>
+        </div>
+        <button type="button" class="btn cart-btn" id="cartBtn" aria-controls="cart"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-cart"/></svg>Carrito<span class="cnt num" id="cartCnt">0</span><span class="sr"> productos</span></button>
+      </header>
+      <div class="sh-body">
+        <div class="sh-scroll">
+          <section class="sh-hero" aria-labelledby="t5">
+            <h1 id="t5">Ropa y accesorios para tu día a día</h1>
+            <p>Envíos a todo el Ecuador y retiro gratis en nuestro local de Guayaquil. Los precios no incluyen IVA; el 15 % se suma al final de tu compra.</p>
+          </section>
+          <main class="sh-main" id="shopMain">
+            <div class="chips" id="shChips" role="group" aria-label="Categorías"></div>
+            <h2 id="shT">Nuestros productos</h2>
+            <p class="count" id="shCount" role="status" aria-live="polite"></p>
+            <ul class="sg" id="shGrid" aria-labelledby="shT"></ul>
+          </main>
+          <footer class="sh-foot">
+            <div><h2>Horario de atención</h2><p>Lunes a sábado: 09:00 – 19:00</p><p>Domingo: 10:00 – 14:00</p></div>
+            <div><h2>Escríbenos por WhatsApp</h2><a href="#" data-msg="El enlace de WhatsApp es solo una demostración."><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-whatsapp"/></svg>+593 99 876 5432</a></div>
+            <div><h2>Visítanos</h2><p>Av. 9 de Octubre 1234 y Boyacá, Guayaquil</p><p>Tienda creada con DanStore</p></div>
+          </footer>
+        </div>
+        <aside class="cart" id="cart" aria-labelledby="cartT" tabindex="-1">
+          <div class="cart-h"><h2 id="cartT">Tu carrito</h2><button type="button" class="ibtn cart-close" id="cartClose" aria-label="Cerrar carrito"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-x"/></svg></button></div>
+          <div class="cart-b" id="shCartList" aria-live="polite"></div>
+          <div class="cart-f">
+            <dl class="tl num">
+              <div><dt>Subtotal</dt><dd id="cSub">$0.00</dd></div>
+              <div><dt>IVA 15 %</dt><dd id="cIva">$0.00</dd></div>
+              <div><dt>Envío en la ciudad</dt><dd id="cShip">$0.00</dd></div>
+              <div><dt><b>Total</b></dt><dd><b style="font-size:var(--ds-text-lg)" id="cTot">$0.00</b></dd></div>
+            </dl>
+            <button type="button" class="btn btn--primary btn--lg btn--block" id="checkout">Finalizar pedido</button>
+            <button type="button" class="btn btn--block" id="askWa"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-whatsapp"/></svg>Consultar por WhatsApp</button>
+          </div>
+        </aside>
+        <button type="button" class="shscrim" id="shScrim" tabindex="-1" aria-label="Cerrar carrito"></button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<footer class="legend"><p><strong>02 · Sobria</strong> — Ordenada y rápida para el día a día; menos cálida y con más densidad para quien recién empieza.</p></footer>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const app = $('#app'), stage = $('#stage'), sidebar = $('#sidebar');
+const ic = (n, c = '') => `<svg class="ic ${c}" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
+const r2 = n => Math.round(n * 100 + 1e-6) / 100;
+const money = n => (n < 0 ? '−' : '') + '$' + Math.abs(r2(n)).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/* ---------- Datos ---------- */
+const P = [
+  {id:1, code:'BLU-001', n:'Blusa de lino blanca', c:'Blusas', p:24.90, s:6, i:'blusa'},
+  {id:2, code:'CAM-014', n:'Camisa oxford celeste', c:'Camisas', p:29.50, s:3, i:'camisa'},
+  {id:3, code:'PAN-007', n:'Jean recto azul', c:'Pantalones', p:34.00, s:12, i:'pantalon'},
+  {id:4, code:'VES-003', n:'Vestido midi floral', c:'Vestidos', p:42.00, s:2, i:'vestido'},
+  {id:5, code:'ACC-021', n:'Bolso de cuero café', c:'Accesorios', p:55.00, s:4, i:'bolso'},
+  {id:6, code:'CAL-009', n:'Sandalias tejidas', c:'Calzado', p:27.90, s:0, i:'calzado'},
+  {id:7, code:'ACC-032', n:'Cinturón trenzado', c:'Accesorios', p:14.50, s:9, i:'cinturon'},
+  {id:8, code:'ACC-018', n:'Pañuelo de seda', c:'Accesorios', p:12.00, s:7, i:'panuelo'},
+  {id:9, code:'VES-015', n:'Vestido largo de lino bordado a mano con cinturón de tela y bolsillos laterales', c:'Vestidos', p:68.00, s:1, i:'vestido'}
+];
+const byId = id => P.find(p => p.id === id);
+const CATS = [['Todo','grid'],['Blusas','blusa'],['Camisas','camisa'],['Pantalones','pantalon'],['Vestidos','vestido'],['Accesorios','bolso'],['Calzado','calzado']];
+const tone = p => ['a','b','c'][p.id % 3];
+const thumb = (p, md) => `<span class="th th--${tone(p)}${md ? ' th--md' : ''}" aria-hidden="true">${ic(p.i)}</span>`;
+const stockState = p => p.s === 0 ? ['Agotado','bad'] : p.s <= 4 ? ['Poco stock','warn'] : ['Activo','ok'];
+const NAV = [
+  ['Operación', [['Inicio','home',2],['Vender','cart',3],['Ventas','receipt'],['Pedidos','clipboard',null,3]]],
+  ['Catálogo', [['Productos','tag',4],['Catálogos','layers']]],
+  ['Negocio', [['Clientes','users'],['Sorteos','gift'],['Reportes','chart'],['Mi tienda','store',5],['Equipo','team'],['Configuración','sliders']]]
+];
+const ACTIVE = {1:'Inicio', 2:'Inicio', 3:'Vender', 4:'Productos'};
+
+/* ---------- Aviso ---------- */
+let toastT;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.setAttribute('data-show', '');
+  clearTimeout(toastT); toastT = setTimeout(() => t.removeAttribute('data-show'), 2800);
+}
+
+/* ---------- Menú lateral ---------- */
+function navHTML(live, active, subset) {
+  return NAV.map(([g, items]) => {
+    const list = items.filter(it => !subset || subset.includes(it[0]));
+    if (!list.length) return '';
+    return `<div class="nav-group"><p class="nav-h lbl" aria-hidden="true">${g}</p><ul aria-label="${g}">` + list.map(([n, i, go, b]) => {
+      const cur = n === active ? ' aria-current="page"' : '';
+      const badge = b ? `<span class="nbadge">${b}<span class="sr"> nuevos</span></span>` : '';
+      const inner = `${ic(i)}<span class="lbl">${n}</span>${badge}`;
+      return live ? `<li><a class="nav-i" href="#" data-nav="${n}" ${go ? `data-go="${go}"` : ''}${cur} title="${n}">${inner}</a></li>`
+                  : `<li><div class="nav-i"${cur}>${inner}</div></li>`;
+    }).join('') + '</ul></div>';
+  }).join('');
+}
+const SUB = ['Inicio','Vender','Ventas','Pedidos','Productos','Clientes','Configuración'];
+function head(label) {
+  return `<div class="sb-head"><span class="logo">${ic('sun')}</span><div class="sb-brand lbl"><strong>DanStore</strong><span>Boutique Sol de Mayo</span></div></div>`;
+}
+$('#specRail').innerHTML = head() + `<div class="nav">${navHTML(false, 'Inicio', SUB)}</div>`;
+$('#specFull').innerHTML = head() + `<div class="nav">${navHTML(false, 'Inicio', SUB)}</div>`;
+
+let current = 2, phone = false, userRail = null;
+function renderNav() {
+  const rail = sidebar.classList.contains('is-rail');
+  $('#nav').innerHTML = navHTML(true, ACTIVE[current]);
+  $$('#nav .nav-i').forEach(a => { if (!rail) a.removeAttribute('title'); });
+}
+function applyRail(rail) {
+  sidebar.classList.toggle('is-rail', rail);
+  $('#navToggle').setAttribute('aria-expanded', String(!rail));
+  $('#navToggleT').textContent = rail ? 'Expandir menú' : 'Contraer menú';
+  $$('#nav .nav-i').forEach(a => rail ? a.setAttribute('title', a.dataset.nav) : a.removeAttribute('title'));
+}
+
+/* ---------- Distribución (según el ancho real de la app) ---------- */
+function layout() {
+  const w = app.clientWidth, sm = w <= 576;
+  app.toggleAttribute('data-sm', sm);
+  const rail = sm ? false : (userRail !== null ? userRail : w < 992);
+  applyRail(rail);
+  const ww = sm ? w : w - (rail ? 72 : 248);
+  app.toggleAttribute('data-stack', ww <= 720);
+  app.toggleAttribute('data-bar', sm || ww < 880);
+  app.toggleAttribute('data-shopwide', w >= 840);
+  if (!sm) closeDrawer(false);
+  drawChart();
+}
+function openDrawer() {
+  app.dataset.drawer = 'open'; $('#menuBtn').setAttribute('aria-expanded', 'true');
+  setTimeout(() => $('#drawerClose').focus(), 0);
+}
+function closeDrawer(focusBack = true) {
+  if (app.dataset.drawer !== 'open') return;
+  app.dataset.drawer = 'closed'; $('#menuBtn').setAttribute('aria-expanded', 'false');
+  if (focusBack && app.hasAttribute('data-sm')) $('#menuBtn').focus();
+}
+
+/* ---------- Gráfico de 7 días ---------- */
+const DAYS = [['sáb 28',392.10],['dom 29',455.80],['lun 30',268.40],['mar 1',311.90],['mié 2',349.60],['jue 3',434.30],['hoy',486.40]];
+function drawChart() {
+  const box = $('#chartBox'); if (!box) return;
+  const W = box.clientWidth; if (!W) return;
+  const H = 200, L = 44, R = 14, T = 12, B = 28, max = 600;
+  const x = i => L + i * (W - L - R) / (DAYS.length - 1), y = v => T + (H - T - B) * (1 - v / max);
+  const pts = DAYS.map((d, i) => [x(i), y(d[1])]);
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const area = line + ` L${pts[pts.length - 1][0].toFixed(1)} ${y(0)} L${pts[0][0].toFixed(1)} ${y(0)} Z`;
+  const grid = [0, 200, 400, 600].map(v => `<line class="ch-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="ch-tx" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">$${v}</text>`).join('');
+  const labels = DAYS.map((d, i) => `<text class="ch-tx ${i === 6 ? 'ch-tx--b' : ''}" x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === 6 ? 'end' : 'middle'}">${W < 420 && i % 2 && i !== 6 ? '' : (W < 420 ? d[0].split(' ')[0] : d[0])}</text>`).join('');
+  const dots = pts.map((p, i) => `<circle class="ch-dot ${i === 6 ? 'ch-dot--now' : ''}" cx="${p[0]}" cy="${p[1]}" r="${i === 6 ? 5 : 4}"><title>${DAYS[i][0]}: ${money(DAYS[i][1])}</title></circle>`).join('');
+  const alt = 'Gráfico de líneas de ventas diarias: ' + DAYS.map(d => `${d[0]} ${money(d[1])}`).join(', ');
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${alt}">${grid}<path class="ch-area" d="${area}"/><path class="ch-line" d="${line}"/>${dots}${labels}</svg>`;
+}
+
+/* ---------- Chips ---------- */
+function chipsHTML(sel) {
+  return CATS.map(([n, i]) => `<button type="button" class="chip" data-cat="${n}" aria-pressed="${n === sel}">${ic(i, 'ic--sm')}${n}</button>`).join('');
+}
+
+/* ---------- Dashboard: más vendidos ---------- */
+$('#topBody').innerHTML = [[1,18],[3,11],[8,9],[7,8],[2,7]].map(([id, u]) => {
+  const p = byId(id);
+  return `<tr><td><div class="pn">${thumb(p)}<b class="clamp2">${p.n}</b></div></td><td class="r num">${u}</td><td class="r num">${money(u * p.p)}</td></tr>`;
+}).join('');
+
+/* ---------- Pantalla 3: punto de venta ---------- */
+const pos = {cat:'Todo', q:'', cart:[{id:1, qty:2}, {id:8, qty:1}], pay:'Efectivo', cli:0};
+const CLIS = [['Consumidor final','Sin datos de facturación'],['Camila Intriago','Cliente frecuente · 5 compras'],['Luis Zambrano','Primera compra']];
+const matchP = (p, cat, q) => (cat === 'Todo' || p.c === cat) && (!q || (p.n + ' ' + p.code).toLowerCase().includes(q.toLowerCase()));
+function renderPosList() {
+  const list = P.filter(p => matchP(p, pos.cat, pos.q));
+  $('#posCount').textContent = list.length === 1 ? '1 producto' : `${list.length} productos`;
+  $('#posList').innerHTML = list.length ? list.map(p => {
+    const [st, k] = stockState(p), out = p.s === 0;
+    return `<li class="pi${out ? ' is-out' : ''}">${thumb(p, true)}
+      <div><p class="pi-n clamp2">${p.n}</p><p class="pi-m"><span>${p.code}</span><span class="bd bd--${k}">${out ? 'Agotado' : p.s + (p.s === 1 ? ' disponible' : ' disponibles')}</span></p></div>
+      <div style="display:grid;justify-items:end;gap:var(--ds-space-2)"><span class="pi-p num">${money(p.p)}</span>
+      <button type="button" class="btn btn--primary ibtn--solid" style="padding:0" data-add="${p.id}" aria-label="${out ? 'Agotado: ' + p.n : 'Agregar ' + p.n}"${out ? ' disabled' : ''}>${ic('plus')}</button></div></li>`;
+  }).join('') : `<li class="empty-cart" style="grid-column:1/-1">No encontramos productos con esa búsqueda. Prueba con otro nombre o código.</li>`;
+}
+function totals() {
+  const sub = pos.cart.reduce((a, l) => a + byId(l.id).p * l.qty, 0);
+  const pct = Math.min(100, Math.max(0, parseFloat($('#disc').value) || 0));
+  const disc = r2(sub * pct / 100), iva = r2((sub - disc) * 0.15), ship = parseFloat($('#ship').value) || 0;
+  return {sub, disc, iva, ship, total: r2(sub - disc + iva + ship)};
+}
+function renderCart() {
+  const n = pos.cart.reduce((a, l) => a + l.qty, 0);
+  $('#cartList').innerHTML = pos.cart.length ? pos.cart.map(l => {
+    const p = byId(l.id);
+    return `<div class="ci" data-id="${p.id}">${thumb(p)}
+      <div class="ci-n clamp2">${p.n}<small class="num">${money(p.p)} c/u</small></div>
+      <button type="button" class="ibtn ci-rm" data-rm="${p.id}" aria-label="Quitar ${p.n}">${ic('trash')}</button>
+      <div class="stp" role="group" aria-label="Cantidad de ${p.n}"><button type="button" data-dec="${p.id}" aria-label="Quitar una unidad de ${p.n}">${ic('minus', 'ic--sm')}</button><output class="num" aria-label="Cantidad">${l.qty}</output><button type="button" data-inc="${p.id}" aria-label="Agregar una unidad de ${p.n}"${l.qty >= p.s ? ' disabled' : ''}>${ic('plus', 'ic--sm')}</button></div>
+      <span class="ci-lt num">${money(p.p * l.qty)}</span></div>`;
+  }).join('') : `<p class="empty-cart">Todavía no has agregado productos. Búscalos arriba o toca «+» en cualquiera.</p>`;
+  const t = totals();
+  $('#tSub').textContent = money(t.sub); $('#tDisc').textContent = t.disc ? money(-t.disc) : '$0.00';
+  $('#tIva').textContent = money(t.iva); $('#tShip').textContent = money(t.ship);
+  $('#tTotal').textContent = money(t.total); $('#payAmt').textContent = money(t.total);
+  $('#sumTgT').textContent = n === 1 ? 'Venta actual · 1 producto' : `Venta actual · ${n} productos`;
+  $('#payBtn').disabled = !pos.cart.length; $('#clearCart').disabled = !pos.cart.length;
+}
+function addToCart(id) {
+  const p = byId(id); if (!p || p.s === 0) return;
+  const l = pos.cart.find(x => x.id === id);
+  if (l) { if (l.qty >= p.s) { toast(`Solo hay ${p.s} en stock de ${p.n}.`); return; } l.qty++; } else pos.cart.push({id, qty:1});
+  renderCart();
+}
+function charge() {
+  if (!pos.cart.length) return;
+  const t = totals();
+  toast(`Venta cobrada: ${money(t.total)} en ${pos.pay.toLowerCase()} (demostración).`);
+  pos.cart = []; renderCart();
+}
+$('#posChips').innerHTML = chipsHTML('Todo');
+$('#posChips').addEventListener('click', e => {
+  const b = e.target.closest('[data-cat]'); if (!b) return;
+  pos.cat = b.dataset.cat; $$('#posChips .chip').forEach(c => c.setAttribute('aria-pressed', String(c === b))); renderPosList();
+});
+$('#posQ').addEventListener('input', e => { pos.q = e.target.value.trim(); renderPosList(); });
+$('#posQ').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return; e.preventDefault();
+  const first = P.filter(p => matchP(p, pos.cat, pos.q) && p.s > 0)[0];
+  if (first) { addToCart(first.id); toast(`${first.n} agregado.`); $('#posQ').select(); } else toast('No hay un producto disponible para agregar.');
+});
+$('#posList').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) addToCart(+b.dataset.add); });
+$('#cartList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = +(b.dataset.inc || b.dataset.dec || b.dataset.rm), l = pos.cart.find(x => x.id === id); if (!l) return;
+  if (b.dataset.inc) l.qty = Math.min(byId(id).s, l.qty + 1);
+  else if (b.dataset.dec) { l.qty--; if (l.qty < 1) pos.cart = pos.cart.filter(x => x !== l); }
+  else pos.cart = pos.cart.filter(x => x !== l);
+  renderCart();
+});
+$('#clearCart').addEventListener('click', () => { pos.cart = []; renderCart(); });
+$('#disc').addEventListener('input', renderCart);
+$('#ship').addEventListener('change', renderCart);
+$('#pay').addEventListener('click', e => {
+  const b = e.target.closest('[data-pay]'); if (!b) return;
+  pos.pay = b.dataset.pay; $$('#pay button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+});
+$('#cliChange').addEventListener('click', () => {
+  pos.cli = (pos.cli + 1) % CLIS.length; $('#cliName').textContent = CLIS[pos.cli][0]; $('#cliSub').textContent = CLIS[pos.cli][1];
+});
+$('#payBtn').addEventListener('click', charge);
+$('#sumTg').addEventListener('click', () => {
+  const s = $('#sum'), open = !s.hasAttribute('data-open');
+  s.toggleAttribute('data-open', open); $('#sumTg').setAttribute('aria-expanded', String(open));
+  $('#sumTg .ic use').setAttribute('href', open ? '#i-chevd' : '#i-chevu');
+});
+
+/* ---------- Pantalla 4: productos ---------- */
+const prod = {q:'', cat:'Todas las categorías', st:'Todos los estados', sort:'rec', sel:new Set(), empty:false, page:1};
+$('#pCat').innerHTML += CATS.slice(1).map(c => `<option>${c[0]}</option>`).join('');
+function filtered() {
+  let l = P.filter(p => (prod.cat.startsWith('Todas') || p.c === prod.cat) && (prod.st.startsWith('Todos') || stockState(p)[0] === prod.st) &&
+    (!prod.q || (p.n + ' ' + p.code).toLowerCase().includes(prod.q.toLowerCase())));
+  const s = {rec:(a, b) => a.id - b.id, name:(a, b) => a.n.localeCompare(b.n, 'es'), price:(a, b) => a.p - b.p, stock:(a, b) => a.s - b.s}[prod.sort];
+  return l.sort(s);
+}
+const isFiltered = () => prod.q || !prod.cat.startsWith('Todas') || !prod.st.startsWith('Todos');
+function renderProducts() {
+  const empty = prod.empty, list = empty ? [] : filtered();
+  $('#pTable').hidden = !!(empty || !list.length);
+  const e = $('#pEmpty'); e.hidden = !(empty || !list.length);
+  if (empty) e.innerHTML = `<span class="empty-ic">${ic('box')}</span><h2>Todavía no tienes productos</h2><p>Agrega tu primer producto para empezar a vender y mostrarlo en tu tienda.</p><button type="button" class="btn btn--primary" data-msg="Crear un producto no forma parte de esta maqueta.">${ic('plus')}Crear el primero</button>`;
+  else if (!list.length) e.innerHTML = `<span class="empty-ic">${ic('search')}</span><h2>No encontramos productos</h2><p>Ningún producto coincide con tu búsqueda o tus filtros.</p><button type="button" class="btn" id="clearF">Limpiar filtros</button>`;
+  $('#pBody').innerHTML = list.map(p => {
+    const [st, k] = stockState(p), on = prod.sel.has(p.id);
+    return `<tr data-id="${p.id}" class="${on ? 'is-sel' : ''}">
+      <td class="c-sel"><label class="chk"><input type="checkbox" data-sel="${p.id}"${on ? ' checked' : ''} aria-label="Seleccionar ${p.n}"></label></td>
+      <td class="cell-main"><div class="pn">${thumb(p)}<div><b class="clamp2">${p.n}</b><small>${p.code}</small></div></div></td>
+      <td data-label="Categoría">${p.c}</td><td data-label="Precio" class="r num">${money(p.p)}</td><td data-label="Stock" class="r num">${p.s}</td>
+      <td data-label="Estado"><span class="bd bd--${k}">${st}</span></td>
+      <td class="c-act"><div class="acts"><button type="button" class="ibtn" data-msg="Editar no forma parte de esta maqueta." aria-label="Editar ${p.n}">${ic('edit')}</button><button type="button" class="ibtn" data-msg="Duplicar no forma parte de esta maqueta." aria-label="Duplicar ${p.n}">${ic('copy')}</button><button type="button" class="ibtn" data-msg="Eliminar no forma parte de esta maqueta." aria-label="Eliminar ${p.n}">${ic('trash')}</button></div></td></tr>`;
+  }).join('');
+  const ids = list.map(p => p.id), n = ids.filter(i => prod.sel.has(i)).length;
+  [$('#selAll'), $('#selAllM')].forEach(c => { c.checked = n > 0 && n === ids.length; c.indeterminate = n > 0 && n < ids.length; c.disabled = !ids.length; });
+  $('#bulk').classList.toggle('is-on', n > 0);
+  $('#bulkA').hidden = n === 0;
+  $('#bulkT').innerHTML = n ? `<b>${n}</b> ${n === 1 ? 'seleccionado' : 'seleccionados'}` : (empty ? '0 productos' : isFiltered() ? `${list.length} ${list.length === 1 ? 'resultado' : 'resultados'}` : `Mostrando 1–${list.length} de 48 productos`);
+  $('#pg').hidden = isFiltered();
+  const pages = [1, 2, 3, 4, 5, 6];
+  $('#pg').innerHTML = `<span class="count">Página ${prod.page} de 6</span><ul aria-label="Paginación"><li><button type="button" class="pgb" data-pg="${prod.page - 1}" aria-label="Página anterior"${prod.page === 1 ? ' disabled' : ''}>${ic('chevl', 'ic--sm')}</button></li>` +
+    pages.map(i => `<li><button type="button" class="pgb num" data-pg="${i}" ${i === prod.page ? 'aria-current="page"' : ''} aria-label="Página ${i}">${i}</button></li>`).join('') +
+    `<li><button type="button" class="pgb" data-pg="${prod.page + 1}" aria-label="Página siguiente"${prod.page === 6 ? ' disabled' : ''}>${ic('chevr', 'ic--sm')}</button></li></ul>`;
+}
+$('#pQ').addEventListener('input', e => { prod.q = e.target.value.trim(); renderProducts(); });
+$('#pCat').addEventListener('change', e => { prod.cat = e.target.value; renderProducts(); });
+$('#pSt').addEventListener('change', e => { prod.st = e.target.value; renderProducts(); });
+$('#pSort').addEventListener('change', e => { prod.sort = e.target.value; renderProducts(); });
+$('#pBody').addEventListener('change', e => {
+  const c = e.target.closest('[data-sel]'); if (!c) return;
+  c.checked ? prod.sel.add(+c.dataset.sel) : prod.sel.delete(+c.dataset.sel); renderProducts();
+  $(`[data-sel="${c.dataset.sel}"]`)?.focus();
+});
+[$('#selAll'), $('#selAllM')].forEach(c => c.addEventListener('change', () => {
+  const ids = filtered().map(p => p.id); ids.forEach(i => c.checked ? prod.sel.add(i) : prod.sel.delete(i)); renderProducts();
+}));
+$('#pg').addEventListener('click', e => {
+  const b = e.target.closest('[data-pg]'); if (!b || b.disabled) return;
+  prod.page = Math.min(6, Math.max(1, +b.dataset.pg)); renderProducts();
+  $(`#pg [data-pg="${prod.page}"][aria-label^="Página "]`)?.focus();
+});
+$('#emptyTg').addEventListener('click', e => {
+  prod.empty = !prod.empty; e.currentTarget.setAttribute('aria-pressed', String(prod.empty));
+  e.currentTarget.textContent = prod.empty ? 'Ver lista con datos' : 'Ver estado vacío'; renderProducts();
+});
+$('#pEmpty').addEventListener('click', e => {
+  if (e.target.closest('#clearF')) { prod.q = ''; prod.cat = 'Todas las categorías'; prod.st = 'Todos los estados'; $('#pQ').value = ''; $('#pCat').selectedIndex = 0; $('#pSt').selectedIndex = 0; renderProducts(); }
+});
+
+/* ---------- Pantalla 5: tienda pública ---------- */
+const shop = {cat:'Todo', q:'', cart:[{id:3, qty:1}, {id:7, qty:1}]};
+$('#shChips').innerHTML = chipsHTML('Todo');
+function renderShop() {
+  const list = P.filter(p => matchP(p, shop.cat, shop.q));
+  $('#shCount').textContent = list.length === 1 ? '1 producto' : `${list.length} productos`;
+  $('#shGrid').innerHTML = list.length ? list.map(p => {
+    const out = p.s === 0, low = !out && p.s <= 4;
+    return `<li class="sc${out ? ' is-out' : ''}"><div class="pic th--${tone(p)}" aria-hidden="true">${ic(p.i)}</div>
+      <div class="sc-b"><p class="sc-n clamp2">${p.n}</p><p class="sc-p num">${money(p.p)}</p>
+      ${out ? '<span class="bd bd--bad">Agotado</span>' : low ? `<span class="bd bd--warn">${p.s === 1 ? 'Queda 1' : 'Quedan ' + p.s}</span>` : ''}
+      <button type="button" class="btn btn--primary btn--block" data-sadd="${p.id}"${out ? ' disabled' : ''} aria-label="${out ? 'Agotado: ' + p.n : 'Agregar al carrito: ' + p.n}">${out ? 'Agotado' : 'Agregar'}</button></div></li>`;
+  }).join('') : `<li class="empty-cart" style="grid-column:1/-1">No encontramos productos con esa búsqueda.</li>`;
+}
+function renderShopCart() {
+  const n = shop.cart.reduce((a, l) => a + l.qty, 0);
+  $('#cartCnt').textContent = n;
+  $('#shCartList').innerHTML = shop.cart.length ? shop.cart.map(l => {
+    const p = byId(l.id);
+    return `<div class="ci">${thumb(p)}<div class="ci-n clamp2">${p.n}<small class="num">${money(p.p)} c/u</small></div>
+      <button type="button" class="ibtn ci-rm" data-srm="${p.id}" aria-label="Quitar ${p.n}">${ic('trash')}</button>
+      <div class="stp" role="group" aria-label="Cantidad de ${p.n}"><button type="button" data-sdec="${p.id}" aria-label="Quitar una unidad de ${p.n}">${ic('minus', 'ic--sm')}</button><output class="num" aria-label="Cantidad">${l.qty}</output><button type="button" data-sinc="${p.id}" aria-label="Agregar una unidad de ${p.n}"${l.qty >= p.s ? ' disabled' : ''}>${ic('plus', 'ic--sm')}</button></div>
+      <span class="ci-lt num">${money(p.p * l.qty)}</span></div>`;
+  }).join('') : `<p class="empty-cart">Tu carrito está vacío. Agrega algo que te guste.</p>`;
+  const sub = shop.cart.reduce((a, l) => a + byId(l.id).p * l.qty, 0), iva = r2(sub * 0.15), ship = sub ? 3.5 : 0;
+  $('#cSub').textContent = money(sub); $('#cIva').textContent = money(iva); $('#cShip').textContent = money(ship); $('#cTot').textContent = money(sub + iva + ship);
+  $('#checkout').disabled = !sub;
+}
+$('#shChips').addEventListener('click', e => {
+  const b = e.target.closest('[data-cat]'); if (!b) return;
+  shop.cat = b.dataset.cat; $$('#shChips .chip').forEach(c => c.setAttribute('aria-pressed', String(c === b))); renderShop();
+});
+$('#shQ').addEventListener('input', e => { shop.q = e.target.value.trim(); renderShop(); });
+$('#shGrid').addEventListener('click', e => {
+  const b = e.target.closest('[data-sadd]'); if (!b) return;
+  const p = byId(+b.dataset.sadd), l = shop.cart.find(x => x.id === p.id);
+  if (l) { if (l.qty >= p.s) { toast(`Solo quedan ${p.s} de ${p.n}.`); return; } l.qty++; } else shop.cart.push({id:p.id, qty:1});
+  renderShopCart(); toast(`${p.n} agregado al carrito.`);
+});
+$('#shCartList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = +(b.dataset.sinc || b.dataset.sdec || b.dataset.srm), l = shop.cart.find(x => x.id === id); if (!l) return;
+  if (b.dataset.sinc) l.qty = Math.min(byId(id).s, l.qty + 1);
+  else if (b.dataset.sdec) { l.qty--; if (l.qty < 1) shop.cart = shop.cart.filter(x => x !== l); }
+  else shop.cart = shop.cart.filter(x => x !== l);
+  renderShopCart();
+});
+const cart = $('#cart');
+function setCart(open, focusBack = true) {
+  if (app.hasAttribute('data-shopwide')) { cart.removeAttribute('data-open'); $('#cartBtn').removeAttribute('aria-expanded'); return; }
+  cart.toggleAttribute('data-open', open); $('#cartBtn').setAttribute('aria-expanded', String(open));
+  if (open) setTimeout(() => $('#cartClose').focus(), 0); else if (focusBack) $('#cartBtn').focus();
+}
+$('#cartBtn').addEventListener('click', () => {
+  if (app.hasAttribute('data-shopwide')) { cart.focus(); } else setCart(!cart.hasAttribute('data-open'));
+});
+$('#cartClose').addEventListener('click', () => setCart(false));
+$('#shScrim').addEventListener('click', () => setCart(false));
+$('#checkout').addEventListener('click', () => toast('Pedido enviado a Boutique Sol de Mayo (demostración).'));
+$('#askWa').addEventListener('click', () => toast('Se abriría WhatsApp con tu pedido (demostración).'));
+
+/* ---------- Navegación entre pantallas y vista ---------- */
+function go(n) {
+  current = n;
+  app.dataset.screen = n; app.dataset.mode = n === 5 ? 'shop' : 'admin';
+  $$('#scrSeg button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.scr === n)));
+  [1, 2, 3, 4].forEach(i => $('#s' + i).hidden = i !== n);
+  $('#main').scrollTop = 0;
+  renderNav(); applyRail(sidebar.classList.contains('is-rail'));
+  if (n === 1 && app.hasAttribute('data-sm')) openDrawer(); else closeDrawer(false);
+  setCart(false, false);
+  drawChart();
+}
+function setDevice(p) {
+  phone = p; stage.classList.toggle('is-phone', p);
+  $$('#devSeg button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.dev === 'phone') === p)));
+  layout(); go(current);
+}
+$('#scrSeg').addEventListener('click', e => { const b = e.target.closest('[data-scr]'); if (b) go(+b.dataset.scr); });
+$('#devSeg').addEventListener('click', e => { const b = e.target.closest('[data-dev]'); if (b) setDevice(b.dataset.dev === 'phone'); });
+$('#nav').addEventListener('click', e => {
+  const a = e.target.closest('a'); if (!a) return; e.preventDefault();
+  if (a.dataset.go) go(+a.dataset.go); else { toast(`«${a.dataset.nav}» no forma parte de esta maqueta.`); }
+  closeDrawer(false);
+});
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]');
+  if (g && !g.closest('#nav')) { e.preventDefault(); go(+g.dataset.go); }
+  const m = e.target.closest('[data-msg]'); if (m) { e.preventDefault(); toast(m.dataset.msg); closeUser(false); }
+  if (!e.target.closest('.ub')) closeUser(false);
+});
+$('#fab').addEventListener('click', () => go(3));
+$('#navToggle').addEventListener('click', () => { userRail = !sidebar.classList.contains('is-rail'); layout(); });
+$('#menuBtn').addEventListener('click', openDrawer);
+$('#drawerClose').addEventListener('click', () => closeDrawer());
+$('#scrim').addEventListener('click', () => closeDrawer());
+$('#bellBtn').addEventListener('click', () => toast('Tienes 3 pedidos nuevos por confirmar.'));
+
+/* Menú de cuenta */
+function closeUser(back) { const p = $('#userPop'); if (p.hidden) return; p.hidden = true; $('#userBtn').setAttribute('aria-expanded', 'false'); if (back) $('#userBtn').focus(); }
+$('#userBtn').addEventListener('click', () => {
+  const p = $('#userPop'), open = p.hidden; p.hidden = !open; $('#userBtn').setAttribute('aria-expanded', String(open));
+  if (open) p.querySelector('button').focus();
+});
+
+/* Teclado */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (!$('#userPop').hidden) { closeUser(true); return; }
+    if (app.dataset.drawer === 'open') { closeDrawer(); return; }
+    if (cart.hasAttribute('data-open')) { setCart(false); return; }
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); (app.dataset.mode === 'shop' ? $('#shQ') : $('#gSearch')).focus(); }
+  if (e.key === 'F9' && current === 3 && app.dataset.mode === 'admin') { e.preventDefault(); charge(); }
+  if (e.key === 'Tab' && app.dataset.drawer === 'open') {
+    const f = $$('#sidebar a, #sidebar button').filter(x => x.offsetParent !== null);
+    if (!f.length) return; const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+  if (e.key === 'Tab' && cart.hasAttribute('data-open')) {
+    const f = $$('#cart button:not(:disabled)'); const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+});
+
+/* Arranque (#3 abre la pantalla 3; #3m la abre en celular) */
+renderPosList(); renderCart(); renderProducts(); renderShop(); renderShopCart();
+new ResizeObserver(layout).observe(app);
+const h = /^#(\d)(m)?$/.exec(location.hash);
+layout();
+if (h) { if (h[2]) setDevice(true); go(Math.min(5, Math.max(1, +h[1]))); } else go(2);
+})();
+</script>
+</body>
+</html>

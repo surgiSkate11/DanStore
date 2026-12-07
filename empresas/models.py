@@ -13,6 +13,10 @@ from django.contrib.auth.models import User
 from .fields import EncryptedTextField
 
 
+
+# Color de marca de quien no eligió uno (rediseño 5.x): índigo, contraste 7.9:1 con texto blanco.
+COLOR_MARCA_POR_DEFECTO = "#4338CA"
+
 class Plan(models.Model):
     """
     Planes de suscripción SaaS y los módulos que incluyen.
@@ -65,7 +69,7 @@ class Empresa(models.Model):
     landing_titulo = models.CharField(max_length=200, blank=True, default="Bienvenido a nuestra tienda")
     landing_descripcion = models.TextField(blank=True, default="Descubre nuestros mejores productos al mejor precio.")
     mensaje_promocional = models.CharField(max_length=150, blank=True, help_text="Banner superior. Ej: ¡Envío gratis en compras mayores a $50!")
-    color_primario = models.CharField(max_length=7, default="#0d6efd", help_text="Color Hexadecimal (Ej: #0d6efd)")
+    color_primario = models.CharField(max_length=7, default=COLOR_MARCA_POR_DEFECTO, help_text="Color de tu marca en hexadecimal (Ej: #4338CA). Si no eliges uno, se usa el índigo de DanStore.")
     color_fondo = models.CharField(max_length=7, default="#faf9f7", help_text="Color de fondo de la tienda")
     color_cabecera = models.CharField(max_length=7, default="#faf9f7", help_text="Color de la barra de navegación")
     color_texto = models.CharField(max_length=7, default="#1a1611", help_text="Color principal de los textos")

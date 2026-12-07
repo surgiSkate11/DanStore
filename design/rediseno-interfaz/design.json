@@ -1,0 +1,9 @@
+{
+  "title": "Rediseño de la interfaz de DanStore",
+  "brief": "Interfaz profesional, moderna y consistente para la tienda multiempresa DanStore: menú lateral con íconos, buscador arriba y usuario a la derecha, fondo gris claro con tarjetas blancas, acento fuerte para acciones, chips de categoría, tarjetas de producto y panel de resumen en el punto de venta. Pantallas: estructura (también a 400 px), dashboard del negocio, crear venta, lista de productos y tienda pública. Inspirado en docs/idea.jpg sin copiarla.",
+  "artboards": [
+    { "file": "01-mostrador.html", "title": "01 Mostrador", "tradeoff": "Cálido y cercano al punto de venta; el naranja exige cuidar que no compita con las alertas", "width": 1440, "height": 900 },
+    { "file": "02-sobria.html", "title": "02 Sobria", "tradeoff": "Ordenada y rápida para el día a día; menos cálida y con más densidad para quien recién empieza", "width": 1440, "height": 900 },
+    { "file": "03-marca-del-negocio.html", "title": "03 Marca de cada negocio", "tradeoff": "Cada negocio se ve como propio y la tienda pública vende mejor; hay que validar el contraste de cada color de marca", "width": 1440, "height": 900 }
+  ]
+}
