@@ -15,13 +15,15 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from .adaptadores.whatsapp import ErrorTemporal, ErrorWhatsApp, obtener_adaptador
+from .adaptadores.whatsapp import TIMEOUT_SEGUNDOS, ErrorTemporal, ErrorWhatsApp, obtener_adaptador
 from .models import AvisoPedido, CanalWhatsApp
 
 logger = logging.getLogger(__name__)
 
 MAX_INTENTOS = 3
 PAUSAS_SEGUNDOS = (1, 2)  # entre intento y intento: 3 s en total como máximo
+# Tiempo máximo de todo el envío (intentos + pausas). Va dentro de la petición del dueño y gunicorn corta a 30 s.
+PRESUPUESTO_SEGUNDOS = 15
 MAX_LARGO_PRODUCTOS = 300  # la plantilla admite hasta 1024 caracteres por parámetro; aquí hay margen
 QUITO = ZoneInfo('America/Guayaquil')
 DIAS = ('lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom')
@@ -30,6 +32,11 @@ DIAS = ('lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom')
 def _dormir(segundos):
     """Pausa entre reintentos. Va aparte para que las pruebas la reemplacen."""
     time.sleep(segundos)
+
+
+def _reloj():
+    """Reloj monotónico del presupuesto. Va aparte para que las pruebas lo reemplacen."""
+    return time.monotonic()
 
 
 def programar_aviso_pedido_pagado(venta):
@@ -85,6 +92,7 @@ def _enviar(venta):
             return 'fallido', 0, '', 'Sin canal de WhatsApp activo para este negocio.'
         adaptador = obtener_adaptador()
         parametros = parametros_del_aviso(venta)
+        inicio = _reloj()
         while True:
             intentos += 1
             try:
@@ -94,11 +102,16 @@ def _enviar(venta):
                 )
                 return 'enviado', intentos, id_mensaje, ''
             except ErrorTemporal as error:
-                if intentos >= MAX_INTENTOS:
+                pausa = PAUSAS_SEGUNDOS[min(intentos, len(PAUSAS_SEGUNDOS)) - 1]
+                # Otro intento solo si, en el peor caso (la pausa y un intento que agota su tiempo límite),
+                # el envío completo sigue dentro del presupuesto.
+                fuera_de_presupuesto = _reloj() - inicio + pausa + TIMEOUT_SEGUNDOS > PRESUPUESTO_SEGUNDOS
+                if intentos >= MAX_INTENTOS or fuera_de_presupuesto:
                     return 'fallido', intentos, '', (
-                        f'No se pudo enviar tras {intentos} intentos: {_sin_token(error, canal)}'
+                        f'No se pudo enviar tras {intentos} '
+                        f'{"intento" if intentos == 1 else "intentos"}: {_sin_token(error, canal)}'
                     )
-                _dormir(PAUSAS_SEGUNDOS[intentos - 1])
+                _dormir(pausa)
             except ErrorWhatsApp as error:
                 return 'fallido', intentos, '', _sin_token(error, canal)
     except Exception as excepcion:  # noqa: BLE001: el aviso nunca debe romper la confirmación

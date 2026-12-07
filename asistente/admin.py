@@ -1,5 +1,7 @@
 from django import forms
 from django.contrib import admin
+from django.utils.decorators import method_decorator
+from django.views.decorators.debug import sensitive_post_parameters
 
 from .models import AvisoPedido, CanalWhatsApp
 
@@ -26,6 +28,7 @@ class CanalWhatsAppForm(forms.ModelForm):
 
 
 @admin.register(CanalWhatsApp)
+@method_decorator(sensitive_post_parameters('token_nuevo'), name='changeform_view')
 class CanalWhatsAppAdmin(admin.ModelAdmin):
     """Solo el superadmin: el canal se da de alta a mano, junto al dueño (S7)."""
     form = CanalWhatsAppForm

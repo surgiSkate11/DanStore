@@ -54,6 +54,11 @@ class WhatsAppCloudEnvioTests(CanalFalsoMixin, TestCase):
         })
         self.assertGreater(kwargs['timeout'], 0)
 
+    def test_el_tiempo_limite_de_cada_envio_es_de_5_segundos(self):
+        with mock.patch(POST, return_value=respuesta(200, OK)) as post:
+            WhatsAppCloud().enviar_texto(self.canal, '593991234567', 'Hola')
+        self.assertEqual(post.call_args.kwargs['timeout'], 5)
+
     def test_enviar_plantilla_lleva_idioma_y_parametros_de_texto_en_el_cuerpo(self):
         with mock.patch(POST, return_value=respuesta(200, OK)) as post:
             WhatsAppCloud().enviar_plantilla(
