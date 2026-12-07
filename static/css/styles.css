@@ -1,7 +1,72 @@
+/* ==========================================================
+   Tokens del sistema de diseño (design/system.md, sección 2)
+   El acento lo puede cambiar el JS (color de la empresa)
+   fijando --ds-accent, --ds-accent-hover, --ds-accent-soft,
+   --ds-on-accent y --ds-accent-rgb en :root.
+   ========================================================== */
+:root {
+    /* Tipografía. Nota: Plus Jakarta Sans primero (la carga base.html);
+       system.md decía solo system-ui, se antepuso para una sola familia. */
+    --ds-font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ds-text-xs: 0.75rem;
+    --ds-text-sm: 0.875rem;
+    --ds-text-md: 1rem;
+    --ds-text-lg: 1.25rem;
+    --ds-text-xl: 1.75rem;
+    --ds-text-2xl: 2.25rem;
+
+    /* Espaciado */
+    --ds-space-1: 4px;
+    --ds-space-2: 8px;
+    --ds-space-3: 12px;
+    --ds-space-4: 16px;
+    --ds-space-5: 24px;
+    --ds-space-6: 32px;
+    --ds-space-7: 48px;
+
+    /* Radios y sombras */
+    --ds-radius-sm: 8px;
+    --ds-radius-md: 12px;
+    --ds-radius-lg: 16px;
+    --ds-radius-pill: 999px;
+    --ds-shadow-1: 0 1px 2px rgba(15, 23, 42, .06);
+    --ds-shadow-2: 0 8px 24px -8px rgba(15, 23, 42, .16);
+
+    /* Neutros y estados */
+    --ds-bg: #F3F4F6;
+    --ds-surface: #FFFFFF;
+    --ds-border: #E5E7EB;
+    --ds-text: #111827;
+    --ds-text-muted: #4B5563;
+    --ds-success: #047857;
+    --ds-warning: #B45309;
+    --ds-danger: #B91C1C;
+
+    /* Acento (respaldo índigo; la empresa lo reemplaza) */
+    --ds-accent: #4338CA;
+    --ds-accent-hover: #3930AC;
+    --ds-accent-soft: #F0EFFB;
+    --ds-on-accent: #FFFFFF;
+    --ds-accent-rgb: 67, 56, 202;
+
+    /* Variables de Bootstrap 5.3 enlazadas a los tokens */
+    --bs-primary: var(--ds-accent);
+    --bs-primary-rgb: var(--ds-accent-rgb);
+    --bs-body-bg: var(--ds-bg);
+    --bs-body-color: var(--ds-text);
+    --bs-body-font-family: var(--ds-font);
+    --bs-border-color: var(--ds-border);
+    --bs-border-radius: var(--ds-radius-sm);
+    --bs-link-color: var(--ds-accent);
+    --bs-link-hover-color: var(--ds-accent-hover);
+    --bs-link-color-rgb: var(--ds-accent-rgb);
+    --bs-focus-ring-color: rgba(var(--ds-accent-rgb), .4);
+}
+
 /* Estilos globales */
 body {
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background-color: #f8f9fa;
+    font-family: var(--ds-font);
+    background-color: var(--ds-bg);
 }
 
 /* Navbar */
@@ -15,9 +80,11 @@ body {
     transition: transform 0.2s, box-shadow 0.2s;
 }
 
-.card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+/* Las tarjetas ya no se mueven: solo las clicables cambian borde/sombra */
+a.card:hover,
+.card-clicable:hover {
+    border-color: var(--ds-accent);
+    box-shadow: var(--ds-shadow-2);
 }
 
 /* Imágenes de productos */
@@ -31,8 +98,8 @@ body {
 }
 
 .estado-select:focus {
-    border-color: #0d6efd;
-    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+    border-color: var(--ds-accent);
+    box-shadow: 0 0 0 0.25rem rgba(var(--ds-accent-rgb), 0.25);
 }
 
 /* Botones */
@@ -41,9 +108,7 @@ body {
     transition: all 0.2s;
 }
 
-.btn:hover {
-    transform: translateY(-2px);
-}
+/* Sin translateY en hover (system.md: botón principal) */
 
 /* Selector de color personalizado */
 .form-control-color {
@@ -56,7 +121,7 @@ body {
 }
 
 .form-control-color:hover {
-    border-color: #0d6efd;
+    border-color: var(--ds-accent);
     transform: scale(1.05);
 }
 
@@ -69,7 +134,7 @@ body {
 .form-range::-webkit-slider-thumb {
     width: 20px;
     height: 20px;
-    background: #0d6efd;
+    background: var(--ds-accent);
     border-radius: 50%;
     cursor: pointer;
     transition: all 0.2s;
@@ -77,13 +142,13 @@ body {
 
 .form-range::-webkit-slider-thumb:hover {
     transform: scale(1.2);
-    background: #0b5ed7;
+    background: var(--ds-accent-hover);
 }
 
 .form-range::-moz-range-thumb {
     width: 20px;
     height: 20px;
-    background: #0d6efd;
+    background: var(--ds-accent);
     border-radius: 50%;
     cursor: pointer;
     transition: all 0.2s;
@@ -92,7 +157,7 @@ body {
 
 .form-range::-moz-range-thumb:hover {
     transform: scale(1.2);
-    background: #0b5ed7;
+    background: var(--ds-accent-hover);
 }
 
 /* Vista previa animada */
@@ -170,7 +235,7 @@ footer {
 /* Formularios */
 .form-control:focus,
 .form-select:focus {
-    border-color: #0d6efd;
+    border-color: var(--ds-accent);
     box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
 }
 
@@ -201,4 +266,376 @@ footer {
     .card-body h2 {
         font-size: 1.5rem;
     }
+}
+
+/* ==========================================================
+   Componentes Bootstrap enlazados al acento (var(--ds-accent))
+   ========================================================== */
+.btn-primary {
+    --bs-btn-color: var(--ds-on-accent);
+    --bs-btn-bg: var(--ds-accent);
+    --bs-btn-border-color: var(--ds-accent);
+    --bs-btn-hover-color: var(--ds-on-accent);
+    --bs-btn-hover-bg: var(--ds-accent-hover);
+    --bs-btn-hover-border-color: var(--ds-accent-hover);
+    --bs-btn-focus-shadow-rgb: var(--ds-accent-rgb);
+    --bs-btn-active-color: var(--ds-on-accent);
+    --bs-btn-active-bg: var(--ds-accent-hover);
+    --bs-btn-active-border-color: var(--ds-accent-hover);
+    --bs-btn-disabled-color: var(--ds-on-accent);
+    --bs-btn-disabled-bg: var(--ds-accent);
+    --bs-btn-disabled-border-color: var(--ds-accent);
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--ds-accent);
+    --bs-btn-border-color: var(--ds-accent);
+    --bs-btn-hover-color: var(--ds-on-accent);
+    --bs-btn-hover-bg: var(--ds-accent);
+    --bs-btn-hover-border-color: var(--ds-accent);
+    --bs-btn-focus-shadow-rgb: var(--ds-accent-rgb);
+    --bs-btn-active-color: var(--ds-on-accent);
+    --bs-btn-active-bg: var(--ds-accent-hover);
+    --bs-btn-active-border-color: var(--ds-accent-hover);
+    --bs-btn-disabled-color: var(--ds-accent);
+    --bs-btn-disabled-border-color: var(--ds-accent);
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--ds-accent);
+    box-shadow: 0 0 0 0.25rem rgba(var(--ds-accent-rgb), 0.25);
+}
+
+.nav-pills .nav-link.active,
+.nav-pills .show > .nav-link {
+    background-color: var(--ds-accent);
+    color: var(--ds-on-accent);
+}
+
+.badge.bg-primary,
+.bg-primary {
+    background-color: var(--ds-accent) !important;
+    color: var(--ds-on-accent);
+}
+
+.text-primary {
+    color: var(--ds-accent) !important;
+}
+
+/* ==========================================================
+   Accesibilidad: foco visible y movimiento reducido
+   ========================================================== */
+:focus-visible {
+    outline: 2px solid var(--ds-accent);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 3px rgba(var(--ds-accent-rgb), 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* ==========================================================
+   Estructura (5.1.0): menú lateral, barra superior y barra
+   inferior del celular. Usa solo los tokens --ds-*.
+   ========================================================== */
+.ds-skip {
+    position: absolute;
+    left: 8px;
+    top: -80px;
+    z-index: 2000;
+    padding: 12px 16px;
+    background: var(--ds-surface);
+    color: var(--ds-text);
+    border: 2px solid var(--ds-accent);
+    border-radius: var(--ds-radius-sm);
+    font-weight: 700;
+    text-decoration: none;
+}
+.ds-skip:focus { top: 8px; }
+
+.ds-shell { display: block; }
+.ds-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 100vh;
+}
+.ds-contenido {
+    flex: 1 0 auto;
+    width: 100%;
+    min-width: 0;
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: var(--ds-space-5) var(--ds-space-4);
+}
+#contenido-principal:focus { outline: 0; }
+.ds-pie { padding: var(--ds-space-4) 0; }
+
+/* Menú lateral: panel (offcanvas) por debajo de 1200 px, columna fija desde 1200 px */
+.ds-sidebar {
+    --bs-offcanvas-width: 300px;
+    max-width: 86vw;
+    background: var(--ds-surface);
+    border-right: 1px solid var(--ds-border);
+}
+.ds-sidebar:focus { outline: 0; }
+.ds-sidebar [hidden] { display: none !important; }
+.ds-sidebar__head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ds-space-3);
+    min-height: 64px;
+    padding: 0 var(--ds-space-4);
+    border-bottom: 1px solid var(--ds-border);
+}
+.ds-sidebar__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--ds-space-3);
+}
+.ds-marca {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    min-width: 0;
+    min-height: 44px;
+    color: var(--ds-text);
+    font-weight: 700;
+    text-decoration: none;
+}
+.ds-marca:hover { color: var(--ds-text); }
+.ds-marca__nombre {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ds-logo {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--ds-radius-sm);
+    object-fit: contain;
+}
+.ds-logo--mono {
+    display: grid;
+    place-items: center;
+    background: var(--ds-accent);
+    color: var(--ds-on-accent);
+    font-weight: 800;
+}
+.ds-lista { margin: 0; padding: 0; list-style: none; }
+.ds-grupo { margin-top: var(--ds-space-4); }
+.ds-grupo__titulo {
+    margin: 0 0 var(--ds-space-1);
+    padding: 0 var(--ds-space-3);
+    color: var(--ds-text-muted);
+    font-size: var(--ds-text-xs);
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+.ds-link {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    min-height: 44px;
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border-radius: var(--ds-radius-sm);
+    color: var(--ds-text);
+    font-size: var(--ds-text-sm);
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 150ms, color 150ms;
+}
+.ds-link > i { flex: none; width: 20px; font-size: 1.125rem; text-align: center; }
+.ds-link:hover { background: var(--ds-bg); color: var(--ds-text); }
+.ds-link[aria-current="page"] {
+    background: var(--ds-accent-soft);
+    color: var(--ds-accent);
+    font-weight: 700;
+}
+.ds-link__nota { display: block; color: var(--ds-text-muted); font-size: var(--ds-text-xs); font-weight: 400; }
+.ds-vacio { padding: var(--ds-space-3); color: var(--ds-text-muted); font-size: var(--ds-text-sm); }
+
+/* Barra superior */
+.ds-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 1030;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--ds-space-3);
+    height: 64px;
+    padding: 0 var(--ds-space-4);
+    background: var(--ds-surface);
+    border-bottom: 1px solid var(--ds-border);
+}
+.ds-ib {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: var(--ds-radius-sm);
+    background: transparent;
+    color: var(--ds-text);
+    font-size: 1.25rem;
+}
+.ds-ib:hover { background: var(--ds-bg); }
+.ds-menu-toggle, .ds-marca--movil, .ds-buscar--panel { display: none; }
+.ds-buscar {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 420px;
+}
+.ds-buscar > i {
+    position: absolute;
+    top: 50%;
+    left: var(--ds-space-3);
+    transform: translateY(-50%);
+    color: var(--ds-text-muted);
+    pointer-events: none;
+}
+.ds-buscar input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 var(--ds-space-3) 0 38px;
+    border: 1px solid var(--ds-border);
+    border-radius: var(--ds-radius-pill);
+    background: var(--ds-bg);
+    color: var(--ds-text);
+    font-size: var(--ds-text-md);
+}
+.ds-tools { display: flex; flex: none; align-items: center; gap: var(--ds-space-2); margin-left: auto; }
+.ds-user {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-2);
+    min-height: 44px;
+    padding: var(--ds-space-1) var(--ds-space-2);
+    border: 0;
+    border-radius: var(--ds-radius-pill);
+    background: transparent;
+    color: var(--ds-text);
+    text-align: left;
+}
+.ds-user:hover { background: var(--ds-bg); }
+.ds-user__av {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--ds-accent-soft);
+    color: var(--ds-accent);
+    font-weight: 800;
+}
+.ds-user__txt { display: grid; max-width: 200px; line-height: 1.2; }
+.ds-user__txt b, .ds-user__txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-user__txt b { font-size: var(--ds-text-sm); }
+.ds-user__txt small { color: var(--ds-text-muted); font-size: var(--ds-text-xs); }
+.ds-user__flecha { color: var(--ds-text-muted); font-size: var(--ds-text-xs); }
+.ds-avisos { min-width: 260px; padding: var(--ds-space-3); }
+.ds-avisos__titulo { margin: 0 0 var(--ds-space-1); font-weight: 700; }
+.ds-avisos__vacio { margin: 0 0 var(--ds-space-2); color: var(--ds-text-muted); font-size: var(--ds-text-sm); }
+.dropdown-header-premium h6.text-white { color: var(--ds-on-accent) !important; }
+
+/* Barra inferior (solo celular) */
+.ds-tabbar {
+    display: none;
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1030;
+    height: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--ds-accent);
+    color: var(--ds-on-accent);
+    box-shadow: 0 -4px 16px -6px rgba(15, 23, 42, .25);
+}
+.ds-tab {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 48px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: var(--ds-text-xs);
+    font-weight: 600;
+    text-decoration: none;
+}
+.ds-tab:hover { color: inherit; }
+.ds-tab > i { font-size: 1.35rem; line-height: 1; }
+.ds-tab[aria-current="page"] { font-weight: 800; box-shadow: inset 0 -3px 0 currentColor; }
+.ds-tab--vender > i { font-size: 1.75rem; }
+
+/* Foco visible en toda la estructura */
+.ds-skip:focus-visible, .ds-link:focus-visible, .ds-ib:focus-visible, .ds-user:focus-visible,
+.ds-marca:focus-visible, .ds-buscar input:focus-visible {
+    outline: 2px solid var(--ds-accent);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px rgba(var(--ds-accent-rgb), .4);
+}
+.ds-tab:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
+
+/* 1200 px o más: menú lateral fijo de 248 px */
+@media (min-width: 1200px) {
+    .ds-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); align-items: start; }
+    #ds-menu.ds-sidebar {
+        position: sticky;
+        top: 0;
+        z-index: 1020;
+        display: flex;
+        flex-direction: column;
+        width: 248px !important;
+        max-width: none;
+        height: 100vh !important;
+        background-color: var(--ds-surface) !important;
+        border-right: 1px solid var(--ds-border) !important;
+    }
+}
+
+/* 577 a 1199 px: el menú es un panel que abre el botón de la barra superior */
+@media (max-width: 1199.98px) {
+    .ds-menu-toggle { display: inline-grid; }
+}
+
+/* Celular, hasta 576 px: sin menú lateral, barra inferior fija */
+@media (max-width: 576px) {
+    .ds-menu-toggle, .ds-buscar--barra, .ds-user__txt, .ds-user__flecha { display: none; }
+    .ds-marca--movil { display: flex; flex: 1 1 auto; }
+    .ds-marca--movil .ds-logo { width: 32px; height: 32px; }
+    .ds-buscar--panel { display: block; max-width: none; margin-bottom: var(--ds-space-2); }
+    .ds-topbar { padding: 0 var(--ds-space-3); }
+    .ds-tabbar { display: flex; }
+    .ds-col { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (min-width: 768px) {
+    .ds-contenido { padding: var(--ds-space-5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ds-link { transition: none; }
 }

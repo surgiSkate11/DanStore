@@ -18,14 +18,10 @@
     
     {% load static %}
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    <script src="{% static 'js/interfaz.js' %}" defer></script>
     
     <style>
         /* Toast Notification System */
-        body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            background-color: #f8fafc;
-            color: #334155;
-        }
         .toast-notification {
             position: fixed;
             top: 20px;
@@ -216,8 +212,8 @@
         }
         
         .dropdown-header-premium {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
+            background: var(--ds-accent);
+            color: var(--ds-on-accent);
             padding: 20px 15px;
             text-align: center;
         }
@@ -254,95 +250,6 @@
             width: 26px;
         }
         
-        /* Premium Navbar SaaS */
-        .navbar-saas {
-            background: rgba(255, 255, 255, 0.85) !important;
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border-bottom: 1px solid rgba(226, 232, 240, 0.8);
-            box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.03);
-        }
-        .navbar-saas .nav-link {
-            color: #475569 !important;
-            transition: all 0.2s ease;
-        }
-        .navbar-saas .nav-link:hover, .navbar-saas .nav-link.active {
-            color: #3b82f6 !important;
-            transform: translateY(-1px);
-        }
-
-        /* ============================================================
-           NAVBAR MÓVIL: los submenús (Productos, Catálogo, Ventas,
-           Sorteos, Tienda) usan el dropdown de Bootstrap tal cual, que
-           por defecto es "position: absolute" — incluso dentro del menú
-           colapsado. En el celular eso hace que el submenú se abra
-           flotando ENCIMA del resto de los enlaces en vez de empujarlos
-           hacia abajo. Por debajo del breakpoint "lg" (donde el navbar
-           está colapsado a hamburguesa) lo convertimos en un acordeón
-           real: el submenú pasa a ocupar su lugar en el flujo normal.
-           ============================================================ */
-        @media (max-width: 1199.98px) {
-            /* :not(.dropdown-menu-premium) — la regla genérica de acordeón
-               es para los submenús normales del navbar (Productos, Catálogo,
-               Ventas, Sorteos, Tienda). El dropdown premium del perfil tiene
-               su propio diseño de tarjeta flotante (ver .dropdown-menu-premium
-               más arriba) y NO debe convertirse en acordeón: debe seguir
-               siendo position:absolute con su tarjeta, sombra y degradado. */
-            .navbar-collapse .dropdown-menu:not(.dropdown-menu-premium) {
-                position: static;
-                float: none;
-                width: 100%;
-                margin-top: 0;
-                border: none;
-                box-shadow: none;
-                background: #f8fafc;
-                border-radius: 10px;
-                padding: 0.4rem 0.5rem 0.4rem 1.25rem;
-            }
-            .navbar-collapse .dropdown-item:not(.dropdown-item-premium) {
-                padding-top: 0.55rem;
-                padding-bottom: 0.55rem;
-                border-radius: 8px;
-            }
-            .navbar-collapse .nav-item {
-                border-bottom: 1px solid rgba(226, 232, 240, 0.6);
-            }
-            .navbar-collapse .nav-item:last-child {
-                border-bottom: none;
-            }
-            .navbar-collapse .nav-link,
-            .navbar-collapse .dropdown-toggle {
-                padding-top: 0.65rem;
-                padding-bottom: 0.65rem;
-            }
-        }
-
-        /* ============================================================
-           DROPDOWN PREMIUM DEL PERFIL — versión responsive.
-           En escritorio conserva el comportamiento normal de Bootstrap
-           (position:absolute junto al toggle). En móvil/tablet pasa a
-           formar parte del FLUJO normal del acordeón (position:static),
-           igual que los demás submenús del navbar: al abrirse empuja
-           hacia abajo el contenido de la página en vez de flotar encima
-           y taparlo. Conserva su diseño propio (degradado, avatar,
-           badges, sombra, bordes redondeados) porque esta regla solo
-           toca posición/ancho, no toca .dropdown-header-premium ni
-           .dropdown-item-premium.
-           ============================================================ */
-        @media (max-width: 1199.98px) {
-            .dropdown-menu-premium {
-                position: static !important;
-                top: auto !important;
-                left: auto !important;
-                right: auto !important;
-                bottom: auto !important;
-                transform: none !important;
-                width: 100%;
-                max-width: 100%;
-                max-height: none;
-                margin: 0.5rem 0 0.25rem 0 !important;
-            }
-        }
 
         @media (max-width: 359.98px) {
             .dropdown-header-premium {
@@ -358,260 +265,14 @@
     
     {% block extra_css %}{% endblock %}
 </head>
-<body>
+<body data-brand-color="{{ empresa.color_primario|default:'#4338CA' }}">
+    <a class="ds-skip" href="#contenido-principal">Saltar al contenido</a>
     {% if user.is_authenticated %}
-    <!-- Navbar -->
-    <nav class="navbar navbar-expand-xl navbar-light navbar-saas sticky-top" style="z-index: 1031;">
-        <div class="container-fluid">
-            <a class="navbar-brand text-primary" href="{% url 'dashboard_router' %}" style="letter-spacing: -0.5px;">
-                <i class="bi bi-layers-fill me-1"></i> <span class="text-dark">{{ app_name|default:"Tiendita SaaS" }}</span>
-            </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Abrir menú de navegación">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
-                    
-                    {% if es_superadmin %}
-                    <!-- Menú Premium Exclusivo SaaS -->
-                    <li class="nav-item">
-                        <a class="nav-link fw-semibold px-3" href="{% url 'dashboard_saas' %}">
-                            <i class="bi bi-speedometer2 me-1"></i> Panel Global
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link fw-semibold px-3" href="{% url 'saas_empresas' %}">
-                            <i class="bi bi-buildings me-1"></i> Empresas Clientes
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link fw-semibold px-3" href="{% url 'saas_tickets' %}">
-                            <i class="bi bi-inbox me-1"></i> Soporte
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link fw-semibold px-3" href="{% url 'saas_pagos' %}">
-                            <i class="bi bi-cash-coin me-1"></i> Pagos
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link fw-semibold px-3" href="{% url 'saas_control_panel' %}">
-                            <i class="bi bi-database me-1"></i> Base de Datos
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link fw-semibold px-3" href="{% url 'saas_configuracion' %}">
-                            <i class="bi bi-sliders me-1"></i> Ajustes
-                        </a>
-                    </li>
-                    {% else %}
-                    <!-- Menú Operativo de Tienda -->
-                    <li class="nav-item">
-                        <a class="nav-link fw-semibold px-3" href="{% url 'dashboard_router' %}" id="tour-inicio">
-                            <i class="bi bi-house-door me-1"></i> Inicio
-                        </a>
-                    </li>
-                    {% if 'reportes' in modulos_permitidos %}
-                    <li class="nav-item">
-                        <a class="nav-link px-3" href="{% url 'tenant_reportes' %}" id="tour-reportes">
-                            <i class="bi bi-bar-chart-line me-1"></i> Reportes
-                        </a>
-                    </li>
-                    {% endif %}
-                    {% if 'productos' in modulos_permitidos %}
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="productosDropdown" role="button" data-bs-toggle="dropdown" data-bs-display="static">
-                            <i class="bi bi-box"></i> Productos
-                        </a>
-                        <ul class="dropdown-menu">
-                        {% if 'ver' in permisos.productos or 'crear' in permisos.productos %}
-                            <li><a class="dropdown-item" href="{% url 'lista_productos' %}">
-                                <i class="bi bi-list-ul"></i> Ver Todos
-                            </a></li>
-                        {% endif %}
-                        {% if 'crear' in permisos.productos %}
-                            <li><a class="dropdown-item" href="{% url 'crear_producto' %}">
-                                <i class="bi bi-plus-circle"></i> Agregar Producto
-                            </a></li>
-                            <li><a class="dropdown-item" href="{% url 'importar_excel' %}">
-                                <i class="bi bi-file-earmark-excel"></i> Importar Excel / CSV
-                            </a></li>
-                        {% endif %}
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="{% url 'sincronizar_sheets' %}">
-                                <div class="d-flex align-items-center">
-                                    <i class="bi bi-cloud-download me-2 fs-5"></i>
-                                    <div>
-                                        Sincronizar Google Sheets
-                                        {% if not tiene_credentials_google %}
-                                        <br><small style="font-size: 0.75rem; opacity: 0.85;"><i class="bi bi-google"></i> Iniciar sesión para continuar</small>
-                                        {% endif %}
-                                    </div>
-                                </div>
-                            </a></li>
-                        </ul>
-                    </li>
-                    {% endif %}
-                    {% if 'catalogos' in modulos_permitidos %}
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="catalogoDropdown" role="button" data-bs-toggle="dropdown" data-bs-display="static">
-                            <i class="bi bi-file-earmark-pdf"></i> Catálogo
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="{% url 'personalizar_catalogo' %}">
-                                <i class="bi bi-palette"></i> Personalizar Diseño
-                            </a></li>
-                            <li><a class="dropdown-item" href="{% url 'generar_catalogo' %}">
-                                <i class="bi bi-file-earmark-pdf"></i> Generar PDF
-                            </a></li>
-                        </ul>
-                    </li>
-                    {% endif %}
-                    {% if 'clientes' in modulos_permitidos %}
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="tour-clientes" role="button" data-bs-toggle="dropdown" data-bs-display="static">
-                            <i class="bi bi-star"></i> Clientes
-                        </a>
-                        <ul class="dropdown-menu">
-                        {% if 'ver' in permisos.clientes or 'crear' in permisos.clientes %}
-                            <li><a class="dropdown-item" href="{% url 'lista_clientes' %}">
-                                <i class="bi bi-list-ul"></i> Ver Clientes
-                            </a></li>
-                        {% endif %}
-                        {% if 'crear' in permisos.clientes %}
-                            <li><a class="dropdown-item" href="{% url 'crear_cliente' %}">
-                                <i class="bi bi-plus-circle"></i> Crear Cliente
-                            </a></li>
-                        {% endif %}
-                        {% if 'ver' in permisos.clientes or 'crear' in permisos.clientes %}
-                            <li><a class="dropdown-item" href="{% url 'exportar_clientes_csv' %}">
-                                <i class="bi bi-cloud-download"></i> Exportar CSV
-                            </a></li>
-                        {% endif %}
-                        </ul>
-                    </li>
-                    {% endif %}
-                    {% if 'ventas' in modulos_permitidos %}
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="ventasDropdown" role="button" data-bs-toggle="dropdown" data-bs-display="static">
-                            <i class="bi bi-receipt"></i> Ventas/Facturas
-                        </a>
-                        <ul class="dropdown-menu">
-                        {% if 'ver' in permisos.ventas or 'crear' in permisos.ventas %}
-                            <li><a class="dropdown-item" href="{% url 'lista_ventas' %}">
-                                <i class="bi bi-list-ul"></i> Ver Facturas
-                            </a></li>
-                            <li><a class="dropdown-item" href="{% url 'panel_pedidos' %}">
-                                <i class="bi bi-bag-check"></i> Pedidos
-                            </a></li>
-                        {% endif %}
-                        {% if 'crear' in permisos.ventas %}
-                            <li><a class="dropdown-item" href="{% url 'crear_venta' %}">
-                                <i class="bi bi-plus-circle"></i> Crear Factura
-                            </a></li>
-
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="{% url 'configuracion_facturas' %}">
-                                <i class="bi bi-gear"></i> Configuración
-                            </a></li>
-                        {% endif %}
-                        </ul>
-                    </li>
-                    {% endif %}
-                    
-                    {% if 'sorteos' in modulos_permitidos %}
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="sorteosDropdown" role="button" data-bs-toggle="dropdown" data-bs-display="static">
-                            <i class="bi bi-trophy"></i> Sorteos
-                        </a>
-                        <ul class="dropdown-menu">
-                        {% if 'ver' in permisos.sorteos or 'crear' in permisos.sorteos %}
-                            <li><a class="dropdown-item" href="{% url 'lista_sorteos' %}">
-                                <i class="bi bi-list-ul"></i> Ver Sorteos
-                            </a></li>
-                        {% endif %}
-                        {% if 'crear' in permisos.sorteos %}
-                            <li><a class="dropdown-item" href="{% url 'crear_sorteo' %}">
-                                <i class="bi bi-plus-circle"></i> Nuevo Sorteo
-                            </a></li>
-                        {% endif %}
-                        </ul>
-                    </li>
-                    {% endif %}
-                    
-                    {% if empresa and 'tienda' in modulos_permitidos %}
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" id="tiendaDropdown" role="button" data-bs-toggle="dropdown" data-bs-display="static">
-                            <i class="bi bi-shop-window text-dark"></i> Tienda Online
-                        </a>
-                        <ul class="dropdown-menu">
-                        {% if 'editar' in permisos.tienda %}
-                            <li><a class="dropdown-item" href="{% url 'configuracion_tienda' %}"><i class="bi bi-layout-wtf text-info me-2"></i> Editor Visual (Live)</a></li>
-                        {% endif %}
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="{% url 'tienda_publica' empresa.slug %}" target="_blank"><i class="bi bi-box-arrow-up-right text-success me-2"></i> Ver Tienda Pública</a></li>
-                        </ul>
-                    </li>
-                    {% endif %}
-                    {% endif %}
-                </ul>
-                <ul class="navbar-nav">
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle fw-bold" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" data-bs-display="static">
-                            <div class="d-inline-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-primary rounded-circle me-1" style="width: 32px; height: 32px;"><i class="bi bi-person-fill"></i></div> {{ user.username }}
-                        </a>
-                        <ul class="dropdown-menu dropdown-menu-end dropdown-menu-premium" style="margin-top: 12px;">
-                            <li>
-                                <div class="dropdown-header-premium">
-                                    <div class="avatar-circle">
-                                        {{ user.username|make_list|first|upper }}
-                                    </div>
-                                    <h6 class="mb-1 fw-bold text-white" style="letter-spacing: 0.5px; font-size: 0.95rem;">{{ user.get_full_name|default:user.username }}</h6>
-                                    <div class="d-flex align-items-center justify-content-center gap-2 mt-2">
-                                        <span class="badge bg-white text-primary px-2 py-1" style="font-size: 0.65rem; border-radius: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
-                                            {% if es_superadmin %}DUEÑO DEL SOFTWARE{% elif rol_usuario == 'owner' %}DUEÑO DE EMPRESA{% else %}{{ rol_usuario|title }}{% endif %}
-                                        </span>
-                                        {% if empresa and not empresa.activa %}
-                                        <span class="badge bg-danger px-2 py-1" style="font-size: 0.65rem; border-radius: 20px; box-shadow: 0 0 10px rgba(220, 53, 69, 0.6); border: 1px solid #fecaca;">
-                                            <i class="bi bi-circle-fill" style="font-size: 0.4rem; vertical-align: middle; margin-right: 2px;"></i> SUSPENDIDA
-                                        </span>
-                                        {% else %}
-                                        <span class="badge bg-success px-2 py-1" style="font-size: 0.65rem; border-radius: 20px; box-shadow: 0 0 10px rgba(25, 135, 84, 0.6); border: 1px solid #a7f3d0;">
-                                            <i class="bi bi-circle-fill" style="font-size: 0.4rem; vertical-align: middle; margin-right: 2px;"></i> ACTIVA
-                                        </span>
-                                        {% endif %}
-                                    </div>
-                                </div>
-                            </li>
-                            <li><div class="p-2">
-                                <a class="dropdown-item dropdown-item-premium rounded" href="{% url 'perfil' %}"><i class="bi bi-person-vcard text-primary"></i> Mi Perfil</a>
-                            
-                                {% if es_superadmin %}
-                                <!-- Opciones Rápidas exclusivas del Administrador SaaS -->
-                                <a class="dropdown-item dropdown-item-premium rounded" href="{% url 'saas_equipo' %}"><i class="bi bi-shield-fill-check text-success"></i> Equipo del Sistema</a>
-                                {% endif %}
-
-                                {% if rol_usuario == 'owner' %}
-                                <a class="dropdown-item dropdown-item-premium rounded" href="{% url 'lista_roles' %}"><i class="bi bi-shield-lock text-warning"></i> Roles y Permisos</a>
-                                <a class="dropdown-item dropdown-item-premium rounded" href="{% url 'lista_empleados' %}"><i class="bi bi-people text-success"></i> Mi Equipo</a>
-                                {% endif %}
-                                
-                                
-                                {% if rol_usuario == 'owner' or rol_usuario == 'employee' %}
-                                <a class="dropdown-item dropdown-item-premium rounded" href="#" data-bs-toggle="modal" data-bs-target="#supportModal"><i class="bi bi-headset text-info"></i> Soporte Técnico</a>
-                                {% endif %}
-                            
-                                <hr class="dropdown-divider my-2">
-                                <a class="dropdown-item dropdown-item-premium rounded text-danger fw-bold" href="{% url 'logout' %}">
-                                    <i class="bi bi-power"></i> Cerrar Sesión
-                                </a>
-                            </div></li>
-                        </ul>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </nav>
+    <!-- Estructura: menú lateral + barra superior (partials/) -->
+    <div class="ds-shell">
+    {% include "partials/_sidebar.html" %}
+    <div class="ds-col">
+    {% include "partials/_topbar.html" %}
     {% endif %}
     
     <!-- Messages -->
@@ -626,9 +287,25 @@
     {% endif %}
     
     <!-- Main Content -->
-    <main class="{% if user.is_authenticated %}{% if request.resolver_match.url_name != 'gestionar_premios' %}container mt-4{% endif %}{% endif %}">
+    <main id="contenido-principal" tabindex="-1" class="{% if user.is_authenticated %}{% if request.resolver_match.url_name != 'gestionar_premios' %}ds-contenido{% endif %}{% endif %}">
         {% block content %}{% endblock %}
     </main>
+
+    <!-- Footer -->
+    {% if user.is_authenticated and request.resolver_match.url_name != 'gestionar_premios' %}
+    <footer class="ds-pie">
+        <div class="container text-center">
+            <p class="mb-0" style="font-size: 0.875rem; color: var(--ds-text-muted);">
+                &copy; {% now "Y" %} <strong style="color: var(--ds-accent);">{{ app_name|default:"Tiendita SaaS" }}</strong> - Sistema de Gestión de Inventario
+            </p>
+        </div>
+    </footer>
+    {% endif %}
+    {% if user.is_authenticated %}
+    </div><!-- /.ds-col -->
+    </div><!-- /.ds-shell -->
+    {% include "partials/_bottombar.html" %}
+    {% endif %}
     
     <!-- Modal Genérico de Confirmación -->
     <div class="modal fade" id="confirmationModal" tabindex="-1" aria-hidden="true">
@@ -692,17 +369,6 @@
     </div>
     {% endif %}
 
-    <!-- Footer -->
-    {% if user.is_authenticated and request.resolver_match.url_name != 'gestionar_premios' %}
-    <footer class="mt-2">
-        <div class="container text-center">
-            <p class="mb-0" style="font-size: 0.875rem; color: #6b7280;">
-                &copy; {% now "Y" %} <strong style="color: #3b82f6;">{{ app_name|default:"Tiendita SaaS" }}</strong> - Sistema de Gestión de Inventario
-            </p>
-        </div>
-    </footer>
-    {% endif %}
-    
     <!-- jQuery (required for Select2) -->
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     

@@ -1,0 +1,28 @@
+{% comment %}
+  Barra inferior del celular (≤576 px): Inicio, Vender, Pedidos, Productos y «Más».
+  Cada acceso aparece solo si el usuario puede usar ese módulo (mismas reglas que el menú lateral).
+  «Más» abre el menú completo en el panel lateral (#ds-menu).
+{% endcomment %}{% with u=request.resolver_match.url_name %}
+<nav id="ds-tabbar" class="ds-tabbar" aria-label="Accesos rápidos">
+    {% if es_superadmin %}
+    <a class="ds-tab" href="{% url 'dashboard_saas' %}"{% if u == 'dashboard_saas' %} aria-current="page"{% endif %}><i class="bi bi-speedometer2" aria-hidden="true"></i><span>Inicio</span></a>
+    <a class="ds-tab" href="{% url 'saas_empresas' %}"{% if u == 'saas_empresas' %} aria-current="page"{% endif %}><i class="bi bi-buildings" aria-hidden="true"></i><span>Empresas</span></a>
+    <a class="ds-tab" href="{% url 'saas_tickets' %}"{% if u == 'saas_tickets' %} aria-current="page"{% endif %}><i class="bi bi-inbox" aria-hidden="true"></i><span>Soporte</span></a>
+    <a class="ds-tab" href="{% url 'saas_pagos' %}"{% if u == 'saas_pagos' %} aria-current="page"{% endif %}><i class="bi bi-cash-coin" aria-hidden="true"></i><span>Pagos</span></a>
+    {% else %}
+    <a class="ds-tab" href="{% url 'dashboard_router' %}"{% if u == 'dashboard_router' or u == 'dashboard_tenant' %} aria-current="page"{% endif %}><i class="bi bi-house-door" aria-hidden="true"></i><span>Inicio</span></a>
+    {% if 'ventas' in modulos_permitidos %}
+    {% if 'crear' in permisos.ventas %}
+    <a class="ds-tab ds-tab--vender" href="{% url 'crear_venta' %}"{% if u == 'crear_venta' %} aria-current="page"{% endif %}><i class="bi bi-plus-circle-fill" aria-hidden="true"></i><span>Vender</span></a>
+    {% endif %}
+    {% if 'ver' in permisos.ventas or 'crear' in permisos.ventas %}
+    <a class="ds-tab" href="{% url 'panel_pedidos' %}"{% if u == 'panel_pedidos' %} aria-current="page"{% endif %}><i class="bi bi-bag-check" aria-hidden="true"></i><span>Pedidos</span></a>
+    {% endif %}
+    {% endif %}
+    {% if 'productos' in modulos_permitidos %}{% if 'ver' in permisos.productos or 'crear' in permisos.productos %}
+    <a class="ds-tab" href="{% url 'lista_productos' %}"{% if u == 'lista_productos' %} aria-current="page"{% endif %}><i class="bi bi-box" aria-hidden="true"></i><span>Productos</span></a>
+    {% endif %}{% endif %}
+    {% endif %}
+    <button type="button" class="ds-tab" data-bs-toggle="offcanvas" data-bs-target="#ds-menu" aria-controls="ds-menu"><i class="bi bi-grid" aria-hidden="true"></i><span>Más</span></button>
+</nav>
+{% endwith %}

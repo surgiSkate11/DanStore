@@ -32,6 +32,7 @@ from .mail_utils import enviar_correo_saas
 from .mixins import requiere_modulo, requiere_rol_dueño
 from . import pagos
 from .models import (
+    COLOR_MARCA_POR_DEFECTO,
     MAX_TAMANO_COMPROBANTE, TIPO_POR_EXTENSION_COMPROBANTE, ComprobantePagoSuscripcion, ConfiguracionSaaS,
     CuentaBancaria, Empresa, MensajeTicket, PagoSuscripcion, Plan, SuscripcionEmpresa, Ticket,
     tipo_real_de_comprobante,
@@ -283,7 +284,7 @@ def configuracion_tienda(request):
         empresa.landing_titulo = request.POST.get('landing_titulo', '').strip()
         empresa.landing_descripcion = request.POST.get('landing_descripcion', '').strip()
         empresa.mensaje_promocional = request.POST.get('mensaje_promocional', '').strip()
-        empresa.color_primario = request.POST.get('color_primario', '#0d6efd').strip()
+        empresa.color_primario = (request.POST.get('color_primario') or COLOR_MARCA_POR_DEFECTO).strip()
         empresa.color_fondo = request.POST.get('color_fondo', '#faf9f7').strip()
         empresa.color_cabecera = request.POST.get('color_cabecera', '#faf9f7').strip()
         empresa.color_texto = request.POST.get('color_texto', '#1a1611').strip()
