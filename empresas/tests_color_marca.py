@@ -187,16 +187,14 @@ class ImpresionSeguraTests(ColorBase):
         Empresa.objects.filter(pk=self.empresa.pk).update(color_primario=valor)
 
     def test_tienda_publica_imprime_el_color_por_defecto_en_lugar_del_hostil(self):
-        for hostil in ('red;}body{display:none', "');alert(1);//", '"><script>x</script>', 'expression(x)'):
+        # Valores de 7 caracteres o menos: la columna es varchar(7) y PostgreSQL rechaza los más largos.
+        for hostil in ('red;}b{', "');x//", '"><u>x', 'exp(x)'):
             with self.subTest(color=hostil):
                 self.fijar(hostil)
                 html = self.client.get(reverse('tienda_publica', args=[self.empresa.slug])).content.decode()
                 self.assertIn(f'--brand: {COLOR_MARCA_POR_DEFECTO};', html)
                 self.assertIn(f"getContrastColor('{COLOR_MARCA_POR_DEFECTO}')", html)
-                self.assertNotIn('body{display:none', html)
-                self.assertNotIn('alert(1)', html)
-                self.assertNotIn('expression(x)', html)
-                self.assertNotIn('<script>x</script>', html)
+                self.assertNotIn(hostil, html)
 
     def test_tienda_publica_imprime_el_color_valido(self):
         self.fijar('#9F1239')
@@ -205,14 +203,13 @@ class ImpresionSeguraTests(ColorBase):
         self.assertIn("getContrastColor('#9F1239')", html)
 
     def test_tienda_publica_imprime_los_defectos_en_lugar_de_fondo_cabecera_y_texto_hostiles(self):
-        hostil = 'red;}body{display:none'
-        Empresa.objects.filter(pk=self.empresa.pk).update(color_fondo=hostil, color_cabecera="');alert(1);//", color_texto='"><b>')
+        Empresa.objects.filter(pk=self.empresa.pk).update(color_fondo='red;}b{', color_cabecera="');x//", color_texto='"><u>x')
         html = self.client.get(reverse('tienda_publica', args=[self.empresa.slug])).content.decode()
         self.assertIn('--surface: #FAF9F7;', html)
         self.assertIn('--header-bg: #FAF9F7;', html)
         self.assertIn('--ink: #1A1611;', html)
         self.assertIn("getContrastColor('#FAF9F7')", html)
-        for malo in ('body{display:none', 'alert(1)', '"><b>'):
+        for malo in ('red;}b{', "');x//", '"><u>x'):
             self.assertNotIn(malo, html)
 
     def test_tienda_publica_imprime_fondo_cabecera_y_texto_validos(self):
@@ -244,21 +241,21 @@ class ImpresionSeguraTests(ColorBase):
         cliente = Cliente.objects.create(nombre='C', ruc_cedula='0911111111')
         venta = Venta.objects.create(empresa=self.empresa, cliente=cliente, numero_factura='FAC-000001', canal='tienda')
         url = reverse('pedido_publico', args=[self.empresa.slug, venta.token])
-        self.fijar('red;}body{display:none')
+        self.fijar('red;}b{')
         html = self.client.get(url).content.decode()
         self.assertIn(f'--brand: {COLOR_MARCA_POR_DEFECTO};', html)
-        self.assertNotIn('body{display:none', html)
+        self.assertNotIn('red;}b{', html)
         self.fijar('#9F1239')
         self.assertIn('--brand: #9F1239;', self.client.get(url).content.decode())
 
     def test_pagina_interna_imprime_el_color_por_defecto_en_data_brand_color(self):
-        self.fijar('"><i>x</i>')
+        self.fijar('"><u>x')
         html = self.client.get(self.url).content.decode()
         self.assertRegex(html, rf'<body data-brand-color="{COLOR_MARCA_POR_DEFECTO}">')
-        self.assertNotIn('<i>x</i>', html)
+        self.assertNotIn('"><u>x', html)
 
     def test_la_pagina_mi_tienda_no_reimprime_un_valor_viejo_invalido(self):
-        self.fijar('red;}body{display:none')
+        self.fijar('red;}b{')
         html = self.client.get(self.url).content.decode()
-        self.assertNotIn('red;}body', html)
+        self.assertNotIn('red;}b{', html)
         self.assertRegex(html, rf'name="color_primario"[^>]*value="{COLOR_MARCA_POR_DEFECTO}"')
