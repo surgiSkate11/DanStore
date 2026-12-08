@@ -1,6 +1,25 @@
 from django import forms
 
-from .models import CuentaBancaria, HorarioAtencion
+from .models import CuentaBancaria, Empresa, HorarioAtencion
+
+MENSAJE_UMBRAL_STOCK = 'El umbral de poco stock debe ser un número entero entre 1 y 1000.'
+
+
+class UmbralStockBajoForm(forms.ModelForm):
+    """Umbral de "poco stock" de la configuración de la tienda (solo ese campo, siempre de la empresa del usuario).
+
+    Regla: entero entre 1 y 1000; vacío, 0, negativo, decimal o texto se rechazan con un solo mensaje.
+    """
+
+    class Meta:
+        model = Empresa
+        fields = ['umbral_stock_bajo']
+        error_messages = {
+            'umbral_stock_bajo': {
+                'required': MENSAJE_UMBRAL_STOCK, 'invalid': MENSAJE_UMBRAL_STOCK,
+                'min_value': MENSAJE_UMBRAL_STOCK, 'max_value': MENSAJE_UMBRAL_STOCK,
+            },
+        }
 
 
 class HorarioDiaForm(forms.ModelForm):

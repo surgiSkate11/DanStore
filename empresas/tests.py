@@ -1106,6 +1106,66 @@ class ComprobanteAdminDjangoTests(TestCase):
 		self.assertNotIn('delete_selected', self.admin.get_actions(self.request))
 
 
+
+class UmbralStockBajoConfiguracionTests(TestCase):
+    """Sprint 2 (S4): el dueño elige desde la configuración de la tienda cuándo hay "poco stock"."""
+
+    MENSAJE = 'El umbral de poco stock debe ser un número entero entre 1 y 1000.'
+
+    def setUp(self):
+        self.empresa, self.dueno = crear_empresa_con_dueno('umbral-a')
+        self.dueno.profile.onboarding_completado = True
+        self.dueno.profile.save(update_fields=['onboarding_completado'])
+        self.client.force_login(self.dueno)
+        self.url = reverse('configuracion_tienda')
+
+    def guardar(self, umbral, **extra):
+        datos = {'nombre_empresa': 'Nombre nuevo', 'umbral_stock_bajo': umbral}
+        datos.update(extra)
+        return self.client.post(self.url, datos, follow=True)
+
+    def valor(self):
+        self.empresa.refresh_from_db()
+        return self.empresa.umbral_stock_bajo
+
+    def test_el_valor_inicial_es_2_y_el_formulario_lo_muestra(self):
+        self.assertEqual(self.valor(), 2)
+        resp = self.client.get(self.url)
+        self.assertContains(resp, 'name="umbral_stock_bajo"')
+        self.assertContains(resp, 'Poco stock')
+
+    def test_un_umbral_valido_se_guarda(self):
+        resp = self.guardar('7')
+        self.assertEqual(self.valor(), 7)
+        self.assertContains(resp, 'Configuración de la tienda actualizada con éxito.')
+
+    def test_cero_se_rechaza_con_mensaje_en_espanol_y_no_cambia_nada(self):
+        self.guardar('5', nombre_empresa='Umbral-A')
+        resp = self.guardar('0')
+        self.assertEqual(self.valor(), 5)
+        self.assertEqual(self.empresa.nombre, 'Umbral-A')
+        self.assertContains(resp, self.MENSAJE)
+        self.assertNotContains(resp, 'Configuración de la tienda actualizada con éxito.')
+
+    def test_negativo_texto_vacio_decimal_y_demasiado_grande_se_rechazan(self):
+        for malo in ('-3', 'abc', '', '1001', '2.5'):
+            resp = self.guardar(malo)
+            self.assertEqual(self.valor(), 2, malo)
+            self.assertContains(resp, self.MENSAJE)
+
+    def test_guardar_sin_el_campo_conserva_el_umbral(self):
+        self.guardar('9')
+        resp = self.client.post(self.url, {'nombre_empresa': 'Otro nombre'}, follow=True)
+        self.assertEqual(self.valor(), 9)
+        self.assertContains(resp, 'Configuración de la tienda actualizada con éxito.')
+
+    def test_el_umbral_de_una_empresa_no_cambia_el_de_otra(self):
+        otra, _ = crear_empresa_con_dueno('umbral-b')
+        self.guardar('8')
+        otra.refresh_from_db()
+        self.assertEqual(otra.umbral_stock_bajo, 2)
+
+
 class ColorDeMarcaPorDefectoTests(TestCase):
 	"""L5 del rediseño: el color es personalizable; quien no elige uno ve el índigo del diseño."""
 

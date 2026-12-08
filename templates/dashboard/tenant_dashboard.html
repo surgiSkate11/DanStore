@@ -407,6 +407,40 @@
         </div>
     </div>
 
+    {% if puede_ver_pedidos %}
+    <!-- Pedidos de hoy por estado (tienda y WhatsApp); cada tarjeta lleva al panel de pedidos -->
+    <section class="mb-4" aria-labelledby="tableroPedidosTitulo">
+        <div class="ds-card-head">
+            <div>
+                <h3 class="ds-section" id="tableroPedidosTitulo"><i class="bi bi-kanban text-primary"></i> Pedidos de hoy</h3>
+                <p class="ds-section-hint">Por estado, solo los de hoy. Las acciones están en el panel de pedidos.</p>
+            </div>
+            <a href="{% url 'panel_pedidos' %}" class="ds-btn">Panel de pedidos</a>
+        </div>
+        <div class="ds-board">
+            {% for col in tablero_pedidos %}
+            <div class="ds-card ds-board-col ds-board-{{ col.codigo }}">
+                <div class="ds-board-head">
+                    <span class="ds-board-title">{{ col.etiqueta }}</span>
+                    <span class="ds-pill ds-board-count">{{ col.cantidad }}</span>
+                </div>
+                <div class="ds-board-total">${{ col.total|floatformat:"2g" }}</div>
+                {% for t in col.tarjetas %}
+                <a href="{{ t.url }}" class="ds-board-card">
+                    <span class="ds-board-card-top"><strong>{{ t.numero }}</strong><span>${{ t.total|floatformat:"2g" }}</span></span>
+                    <span class="ds-board-card-client text-truncate">{{ t.cliente }}</span>
+                    {% if t.entrega %}<span class="ds-board-card-entrega"><i class="bi bi-clock"></i> Entrega {{ t.entrega|date:"d/m H:i" }}</span>{% endif %}
+                </a>
+                {% empty %}
+                <div class="ds-board-empty">Sin pedidos</div>
+                {% endfor %}
+                {% if col.restantes %}<a href="{{ col.url }}" class="ds-board-more">y {{ col.restantes }} más</a>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
     {% if es_dueno %}
     <div class="ds-insight mb-4">
         <i class="bi bi-lightbulb-fill"></i>
@@ -450,7 +484,7 @@
                 <div class="ds-card-head">
                     <div>
                         <h3 class="ds-section"><i class="bi bi-exclamation-triangle text-warning"></i> Stock por agotarse</h3>
-                        <p class="ds-section-hint">Productos con 2 unidades o menos</p>
+                        <p class="ds-section-hint">Productos con {{ umbral_stock_bajo }} unidad{{ umbral_stock_bajo|pluralize:"es" }} o menos</p>
                     </div>
                     {% if 'productos' in modulos_permitidos %}<a href="{% url 'lista_productos' %}" class="ds-btn">Inventario</a>{% endif %}
                 </div>
