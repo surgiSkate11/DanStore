@@ -1,5 +1,5 @@
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 from functools import wraps
 
 from usuarios.utils import es_superadmin
@@ -39,15 +39,17 @@ def requiere_rol_dueño(view_func):
     Decorador para proteger vistas (Function-Based Views) y asegurar 
     que sólo el dueño de la empresa pueda acceder (Ej: Ver reportes o empleados).
 
-    Un superadmin siempre pasa (es_superadmin() es la única fuente de
-    verdad); un dueño de empresa pasa si su UserProfile.rol == 'owner'.
+    Un superadmin NO opera dentro de una empresa: va a su panel SaaS
+    (``dashboard_saas``) en GET y en POST, sin ejecutar la vista. Es la misma
+    regla de ``dashboard_tenant``; es_superadmin() es la única fuente de verdad.
+    Un dueño de empresa pasa si su UserProfile.rol == 'owner'.
     """
     def _wrapped_view(request, *args, **kwargs):
         if not hasattr(request, 'user') or not request.user.is_authenticated:
             raise PermissionDenied("Debe iniciar sesión.")
 
         if es_superadmin(request.user):
-            return view_func(request, *args, **kwargs)
+            return redirect('dashboard_saas')
 
         if hasattr(request.user, 'profile') and request.user.profile.rol == 'owner':
             return view_func(request, *args, **kwargs)
@@ -63,12 +65,11 @@ def requiere_modulo(modulo_codigo, accion='ver'):
     y si el usuario (si es empleado) tiene permiso asignado para verlo.
     Permite validación granular: 'ver', 'crear', 'editar', 'eliminar'.
 
-    CORREGIDO: antes comparaba ``perfil.rol in ['superadmin', 'owner']``.
-    'superadmin' nunca fue (ni es) un valor real de UserProfile.rol —
-    un superadmin siempre tiene rol=''. Esa comparación nunca era
-    verdadera para un superadmin real, así que cualquier vista protegida
-    con este decorador le tiraba PermissionDenied a un superadmin. Ahora
-    se usa es_superadmin(), la única fuente de verdad real (is_superuser).
+    Un superadmin NO opera dentro de una empresa: se le redirige a
+    ``dashboard_saas`` (GET y POST) y la vista no se ejecuta. Es la misma regla
+    que aplica ``dashboard_tenant``; es_superadmin() (is_superuser) es la única
+    fuente de verdad. Antes se le dejaba pasar para evitarle un
+    PermissionDenied, lo que le abría pantallas de negocio sin empresa.
     """
     def decorator(view_func):
         @wraps(view_func)
@@ -77,7 +78,7 @@ def requiere_modulo(modulo_codigo, accion='ver'):
                 raise PermissionDenied("Debe iniciar sesión.")
 
             if es_superadmin(request.user):
-                return view_func(request, *args, **kwargs)
+                return redirect('dashboard_saas')
 
             perfil = getattr(request.user, 'profile', None)
 

@@ -20,6 +20,7 @@ from clientes.models import Cliente
 from empresas.models import Empresa
 from empresas.testing import crear_empresa_con_dueno
 from productos.models import Producto, TipoProducto
+from usuarios.models import UserProfile
 from ventas.models import ConfiguracionFactura, DetalleVenta, Venta
 from ventas.views import crear_venta
 
@@ -27,11 +28,13 @@ from ventas.views import crear_venta
 class VentaFlowTests(TestCase):
     def setUp(self):
         self.empresa = Empresa.objects.create(nombre='Mi Tienda', slug='mi-tienda')
+        # Dueño real de la empresa: un superadmin ya no opera ventas (va a dashboard_saas).
         self.user = get_user_model().objects.create_user(
             username='admin',
             password='secret123',
-            is_staff=True,
-            is_superuser=True,
+        )
+        UserProfile.objects.update_or_create(
+            user=self.user, defaults={'empresa': self.empresa, 'rol': 'owner'},
         )
         self.tipo = TipoProducto.objects.create(empresa=self.empresa, nombre='Ropa')
         self.producto = Producto.objects.create(
@@ -422,7 +425,8 @@ class CrearVentaRevisionGGATests(TestCase):
             'factura_sin_datos': '1', 'productos': ['1'],
             'descuento': '0', 'envio': '0', 'otros_gastos': '0', 'metodo_pago': 'efectivo',
         })
-        self.assertRedirects(respuesta, reverse('lista_ventas'), fetch_redirect_response=False)
+        # El superadmin no opera dentro de una empresa: el decorador lo manda a su panel SaaS.
+        self.assertRedirects(respuesta, reverse('dashboard_saas'), fetch_redirect_response=False)
         self.assertEqual(Venta.objects.count(), ventas_antes)
         self.assertFalse(ConfiguracionFactura.objects.exists())
 
@@ -1798,8 +1802,8 @@ class PanelPosteriorVentaTests(GastosVentaBase):
         superusuario = get_user_model().objects.create_superuser('root-panel', 'root-panel@example.com', 'clave-segura-1')
         self.client.force_login(superusuario)
         respuesta = self.client.get(reverse('api_buscar_productos'), {'q': 'camisa'})
-        self.assertEqual(respuesta.status_code, 200)
-        self.assertEqual(respuesta.json(), [])
+        # Antes devolvía 200 con lista vacía; ahora el superadmin va a su panel SaaS.
+        self.assertRedirects(respuesta, reverse('dashboard_saas'), fetch_redirect_response=False)
 
 
 class LimpiezaPantallaVentaTests(GastosVentaBase):

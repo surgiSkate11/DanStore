@@ -224,12 +224,12 @@ class AislamientoTests(CuentasBase):
         self.assertTrue(CuentaBancaria.objects.filter(pk=self.ajena.pk).exists())
         self._intacta()
 
-    def test_superadmin_sin_empresa_recibe_404(self):
+    def test_superadmin_va_a_su_panel_saas(self):
         User.objects.create_superuser('root', 'root@example.com', CLAVE)
         self.client.logout()
         self.client.login(username='root', password=CLAVE)
-        self.assertEqual(self.client.get(self.url).status_code, 404)
-        self.assertEqual(self.client.post(self.url, _datos()).status_code, 404)
+        self.assertRedirects(self.client.get(self.url), reverse('dashboard_saas'), fetch_redirect_response=False)
+        self.assertRedirects(self.client.post(self.url, _datos()), reverse('dashboard_saas'), fetch_redirect_response=False)
         self.assertEqual(CuentaBancaria.objects.filter(empresa=self.empresa).count(), 0)
 
 

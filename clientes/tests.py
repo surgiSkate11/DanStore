@@ -259,8 +259,10 @@ class AislamientoClientesTests(TestCase):
 
 class ClientesSinEmpresaTests(TestCase):
     def test_superadmin_sin_empresa_no_abre_clientes_sin_empresa(self):
+        # Antes daba 404 (el decorador lo dejaba pasar y la vista no hallaba el cliente);
+        # ahora el decorador lo manda a su panel SaaS sin llegar a buscar el cliente.
         huerfano = Cliente.objects.create(nombre='Cliente Huerfano', ruc_cedula='5555555555')
         superadmin = User.objects.create_superuser('root', 'root@example.com', 'Clave-prueba-123')
         self.client.force_login(superadmin)
         respuesta = self.client.get(reverse('detalle_cliente', args=[huerfano.pk]))
-        self.assertEqual(respuesta.status_code, 404)
+        self.assertRedirects(respuesta, reverse('dashboard_saas'), fetch_redirect_response=False)
