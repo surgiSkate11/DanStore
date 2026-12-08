@@ -1,385 +1,146 @@
 {% extends 'base.html' %}
-
-{% block title %}Inventario de Productos - Tiendita{% endblock %}
+{% load static %}
+{% block title %}Productos - Tiendita{% endblock %}
 
 {% block extra_css %}
-<style>
-    .gradient-header {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        padding: 2rem 0;
-        border-radius: 12px;
-        margin-bottom: 2rem;
-        box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
-    }
-    
-    .filter-card {
-        border: none;
-        border-radius: 12px;
-        box-shadow: 0 2px 12px rgba(0,0,0,0.08);
-        transition: all 0.3s ease;
-    }
-    
-    .filter-card:hover {
-        box-shadow: 0 5px 20px rgba(0,0,0,0.12);
-    }
-    
-    .product-card {
-        border: none;
-        border-radius: 16px;
-        overflow: hidden;
-        transition: all 0.3s ease;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-        height: 100%;
-    }
-    
-    .product-card:hover {
-        transform: translateY(-8px);
-        box-shadow: 0 12px 24px rgba(0,0,0,0.15);
-    }
-    
-    .product-image-container {
-        position: relative;
-        height: 280px;
-        overflow: hidden;
-        background: linear-gradient(135deg, #f5f7fa 0%, #e4e9f2 100%);
-    }
-    
-    .product-image {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        transition: transform 0.3s ease;
-    }
-    
-    .product-card:hover .product-image {
-        transform: scale(1.05);
-    }
-    
-    .photo-upload-btn {
-        position: absolute;
-        bottom: 12px;
-        left: 12px;
-        background: rgba(255, 255, 255, 0.95);
-        border: none;
-        width: 42px;
-        height: 42px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-        transition: all 0.3s ease;
-        z-index: 10;
-    }
-    
-    .photo-upload-btn:hover {
-        background: #667eea;
-        color: white;
-        transform: scale(1.1);
-    }
-    
-    .photo-upload-btn i {
-        font-size: 1.2rem;
-    }
-    
-    .product-badge {
-        position: absolute;
-        top: 12px;
-        right: 12px;
-        background: rgba(255, 255, 255, 0.95);
-        padding: 6px 12px;
-        border-radius: 20px;
-        font-size: 0.75rem;
-        font-weight: 600;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-    }
-    
-    .badge-disponible { color: #10b981; border: 2px solid #10b981; }
-    .badge-vendido { color: #ef4444; border: 2px solid #ef4444; }
-    .badge-reservado { color: #f59e0b; border: 2px solid #f59e0b; }
-    
-    .product-body {
-        padding: 1.5rem;
-        background: white;
-    }
-    
-    /* Estilos para badges mejorados */
-    .badge {
-        padding: 0.4rem 0.8rem;
-        border-radius: 20px;
-        font-weight: 600;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.3rem;
-    }
-    
-    .filter-card {
-        border: none;
-        border-radius: 12px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-    }
-    
-    .pagination .page-link {
-        border-radius: 8px;
-        margin: 0 4px;
-        border: 2px solid #e5e7eb;
-        color: #667eea;
-        font-weight: 600;
-    }
-    
-    .pagination .page-item.active .page-link {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        border-color: #667eea;
-        color: white !important;
-    }
-    
-    .stats-card {
-        background: white;
-        border-radius: 12px;
-        padding: 1rem;
-        text-align: center;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-        border-left: 4px solid #667eea;
-    }
-    
-    .stats-number {
-        font-size: 2rem;
-        font-weight: 700;
-        color: #667eea;
-    }
-    
-    .stats-label {
-        color: #6b7280;
-        font-size: 0.875rem;
-        font-weight: 600;
-        text-transform: uppercase;
-    }
-
-    .product-actions {
-        position: relative;
-        z-index: 2;
-    }
-
-    .product-delete-btn {
-        position: absolute;
-        top: 12px;
-        left: 12px;
-        color: #9ca3af;
-        background: rgba(255, 255, 255, 0.95);
-        border-radius: 50%;
-        width: 34px;
-        height: 34px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.14);
-        z-index: 10;
-        transition: color 0.2s ease, background-color 0.2s ease;
-    }
-
-    .product-delete-btn:hover,
-    .product-delete-btn:focus-visible {
-        color: #dc3545;
-        background-color: #fff1f2;
-    }
-</style>
+<link rel="stylesheet" href="{% static 'css/productos.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-4">
-    <!-- Header -->
-    <div class="gradient-header">
-        <div class="container-fluid">
-            <div class="row align-items-center">
-                <div class="col">
-                    <h1 class="mb-2">
-                        <i class="bi bi-box-seam"></i> Inventario de Productos
-                    </h1>
-                    <p class="mb-0 opacity-90">Gestiona tu catálogo de productos</p>
-                </div>
-                <div class="col-auto d-flex gap-2">
-                    <a href="{% url 'crear_producto' %}" class="btn btn-light btn-lg shadow-sm">
-                        <i class="bi bi-plus-circle"></i> Nuevo Producto
-                    </a>
-                    <a href="{% url 'importar_excel' %}" class="btn btn-outline-light btn-lg shadow-sm">
-                        <i class="bi bi-file-earmark-excel"></i> Importar
-                    </a>
-                </div>
-            </div>
+<div class="container-fluid px-0 prod-page">
+    {# Encabezado compacto (5.3.0): título y acciones, sin gradiente. #}
+    <header class="prod-header">
+        <div>
+            <h1 class="prod-title">
+                <i class="bi bi-box-seam" aria-hidden="true"></i> Productos
+            </h1>
+            <p class="prod-subtitle">Gestiona tu catálogo de productos</p>
         </div>
-    </div>
+        <div class="prod-actions">
+            <a href="{% url 'crear_producto' %}" class="btn btn-primary prod-cta">
+                <i class="bi bi-plus-circle" aria-hidden="true"></i> Nuevo producto
+            </a>
+            <a href="{% url 'importar_excel' %}" class="btn btn-outline-secondary prod-secondary">
+                <i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Importar
+            </a>
+        </div>
+    </header>
 
     <!-- Filtros -->
-    <div class="card filter-card mb-4">
-        <div class="card-body">
-            <h5 class="card-title mb-3">
-                <i class="bi bi-funnel"></i> Filtros de Búsqueda
-            </h5>
-            <form method="get" class="row g-3">
-                <div class="col-12 col-sm-6 col-md-3">
-                    <label class="form-label fw-semibold">
-                        <i class="bi bi-people"></i> Categoría
-                    </label>
-                    <select name="categoria" class="form-select" id="filtro-categoria">
-                        <option value="">Todas las categorías</option>
-                        {% for categoria in categorias %}
-                            <option value="{{ categoria }}" {% if filtro_categoria == categoria %}selected{% endif %}>{{ categoria }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-12 col-sm-6 col-md-3">
-                    <label class="form-label fw-semibold">
-                        <i class="bi bi-tags"></i> Tipo de Producto
-                    </label>
-                    <select name="tipo_producto" class="form-select" id="filtro-tipo">
-                        <option value="">Todos los tipos</option>
-                        {% for tipo in tipos %}
-                            <option value="{{ tipo.id }}" {% if filtro_tipo == tipo.id|stringformat:"s" %}selected{% endif %}>{{ tipo.nombre }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-12 col-sm-6 col-md-2">
-                    <label class="form-label fw-semibold">
-                        <i class="bi bi-circle-fill"></i> Estado
-                    </label>
-                    <select name="estado" class="form-select" id="filtro-estado">
-                        <option value="">Todos los estados</option>
-                        {% for valor, label in estados %}
-                            <option value="{{ valor }}" {% if filtro_estado == valor %}selected{% endif %}>{{ label }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-12 col-sm-6 col-md-3">
-                    <label class="form-label fw-semibold">
-                        <i class="bi bi-search"></i> Buscar
-                    </label>
-                    <input type="text" name="busqueda" class="form-control" value="{{ filtro_busqueda }}" placeholder="Nombre, marca, categoría..." id="filtro-busqueda">
-                </div>
-                <div class="col-12 col-md-1 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary w-100" style="border-radius: 8px;">
-                        <i class="bi bi-search"></i> <span class="d-inline d-md-none">Buscar</span>
-                    </button>
-                </div>
-            </form>
+    <form method="get" class="prod-filters" role="search" aria-label="Filtrar productos">
+        <div class="prod-field prod-field--search">
+            <label for="filtro-busqueda"><i class="bi bi-search" aria-hidden="true"></i> Buscar</label>
+            <input type="text" name="busqueda" class="form-control" value="{{ filtro_busqueda }}" placeholder="Nombre, marca, categoría..." id="filtro-busqueda">
         </div>
-    </div>
+        <div class="prod-field">
+            <label for="filtro-categoria"><i class="bi bi-tag" aria-hidden="true"></i> Categoría</label>
+            <select name="categoria" class="form-select" id="filtro-categoria">
+                <option value="">Todas las categorías</option>
+                {% for categoria in categorias %}
+                    <option value="{{ categoria }}" {% if filtro_categoria == categoria %}selected{% endif %}>{{ categoria }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="prod-field">
+            <label for="filtro-tipo"><i class="bi bi-tags" aria-hidden="true"></i> Tipo de producto</label>
+            <select name="tipo_producto" class="form-select" id="filtro-tipo">
+                <option value="">Todos los tipos</option>
+                {% for tipo in tipos %}
+                    <option value="{{ tipo.id }}" {% if filtro_tipo == tipo.id|stringformat:"s" %}selected{% endif %}>{{ tipo.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="prod-field">
+            <label for="filtro-estado"><i class="bi bi-circle-fill" aria-hidden="true"></i> Estado</label>
+            <select name="estado" class="form-select" id="filtro-estado">
+                <option value="">Todos los estados</option>
+                {% for valor, label in estados %}
+                    <option value="{{ valor }}" {% if filtro_estado == valor %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary prod-submit">
+            <i class="bi bi-search" aria-hidden="true"></i> Buscar
+        </button>
+    </form>
     
     <!-- Lista de productos -->
     {% if page_obj %}
-    <div class="row g-4 mb-4">
+    <div class="prod-card">
+        <table class="prod-table">
+            <caption class="visually-hidden">Lista de productos: {{ page_obj.paginator.count }} en total</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Producto</th>
+                    <th scope="col">Categoría</th>
+                    <th scope="col" class="prod-num">Precio</th>
+                    <th scope="col" class="prod-num">Stock</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                </tr>
+            </thead>
+            <tbody>
         {% for producto in page_obj %}
-        <div class="col-12 col-sm-6 col-lg-4 col-xl-3 product-grid-item">
-            <div class="card product-card">
-                <!-- Imagen del producto -->
-                <div class="product-image-container">
-                    {% if producto.imagen %}
-                    <img src="{{ producto.imagen.url }}" class="product-image" alt="{{ producto.nombre }}" id="img-{{ producto.id }}">
-                    {% else %}
-                    <div class="d-flex align-items-center justify-content-center h-100">
-                        <i class="bi bi-image" style="font-size: 4rem; color: #d1d5db;"></i>
-                    </div>
-                    {% endif %}
-                    
-                    <!-- Botón para subir/tomar foto -->
-                    <button type="button" class="photo-upload-btn" onclick="abrirModalFoto({{ producto.id }})" title="Subir/Tomar foto">
-                        <i class="bi bi-camera"></i>
-                    </button>
-
-                    {% if 'eliminar' in permisos.productos %}
-                    <button type="button"
-                            class="btn btn-sm btn-link product-delete-btn"
-                            data-delete-url="{% url 'eliminar_producto' producto.pk %}"
-                            data-product-name="{{ producto.nombre|default:producto.tipo_producto|default:'Producto sin nombre' }}"
-                            title="Eliminar producto"
-                            aria-label="Eliminar {{ producto.nombre|default:producto.tipo_producto }}">
-                        <i class="bi bi-trash3" aria-hidden="true"></i>
-                    </button>
-                    {% endif %}
-                    
-                    <!-- Badge de estado -->
-                    <span class="product-badge badge-{{ producto.estado }}">
-                        {% if producto.estado == 'disponible' %}
-                            <i class="bi bi-check-circle"></i>
-                        {% elif producto.estado == 'vendido' %}
-                            <i class="bi bi-x-circle"></i>
-                        {% else %}
-                            <i class="bi bi-clock"></i>
-                        {% endif %}
-                        {{ producto.get_estado_display }}
-                    </span>
-                </div>
-                
-                <!-- Cuerpo del producto -->
-                <div class="product-body">
-                    <!-- Título del producto (Hacer click aquí enviará a la edición) -->
-                    <h5 class="mb-2" style="color: #1f2937; font-weight: 700; font-size: 1rem;">
-                        <a href="{% url 'editar_producto' producto.pk %}" class="text-decoration-none text-dark stretched-link">
-                            {% if producto.marca %}
-                                <strong style="color: #667eea;">{{ producto.marca }}</strong> —
-                            {% endif %}
-                            {{ producto.nombre|default:producto.tipo_producto }}
-                        </a>
-                    </h5>
-
-                    <!-- Badges -->
-                    <div class="mb-3">
-                        {% if producto.categoria %}
-                        <span class="badge bg-primary" style="font-size: 0.75rem;">
-                            <i class="bi bi-tag-fill"></i> {{ producto.categoria }}
-                        </span>
-                        {% endif %}
-                        {% if producto.variante %}
-                            <span class="badge bg-info text-dark" style="font-size: 0.75rem;">
-                                <i class="bi bi-arrows-angle-expand"></i> {{ producto.variante }}
+        {% with nombre=producto.nombre|default:producto.tipo_producto|default:'Producto sin nombre' %}
+                <tr class="product-grid-item">
+                    <td class="prod-cell-main" data-label="Producto">
+                        <div class="prod-thumb-cell">
+                            <span class="prod-thumb">
+                                {% if producto.imagen %}
+                                <img src="{{ producto.imagen.url }}" alt="" loading="lazy" id="img-{{ producto.id }}">
+                                {% else %}
+                                <i class="bi bi-image" aria-hidden="true"></i>
+                                {% endif %}
                             </span>
-                        {% endif %}
-                        {% if producto.color %}
-                            <span class="badge bg-secondary" style="font-size: 0.75rem;">
-                                <i class="bi bi-palette-fill"></i> {{ producto.color }}
-                            </span>
-                        {% endif %}
-                    </div>
-                    <!-- Info del producto -->
-                    <ul class="list-unstyled small mb-3" style="color: #6b7280;">
-                        {% if producto.precio %}
-                        <li class="mb-1">
-                            <i class="bi bi-tag-fill text-success"></i> 
-                            <strong style="color: #059669; font-size: 1.1rem;">${{ producto.precio }}</strong>
-                        </li>
-                        {% endif %}
-                        {% if producto.descripcion %}
-                        <li class="mb-1">
-                            <i class="bi bi-info-circle"></i> 
-                            <span style="font-size: 0.85rem;">{{ producto.descripcion|truncatewords:8 }}</span>
-                        </li>
-                        {% endif %}
-                    </ul>
-                    
-                    <!-- Estado (solo lectura) -->
-                    <div class="d-grid">
-                        <span class="badge 
-                            {% if producto.estado == 'disponible' %}bg-success
-                            {% elif producto.estado == 'separado' %}bg-warning text-dark
-                            {% elif producto.estado == 'vendido' %}bg-danger
-                            {% else %}bg-secondary
-                            {% endif %}" 
-                            style="font-size: 0.9rem; padding: 0.6rem; border-radius: 8px; font-weight: 600;">
-                            <i class="bi 
-                                {% if producto.estado == 'disponible' %}bi-check-circle
-                                {% elif producto.estado == 'separado' %}bi-clock-history
-                                {% elif producto.estado == 'vendido' %}bi-bag-check-fill
-                                {% else %}bi-question-circle
-                                {% endif %}"></i>
+                            <div class="prod-name-wrap">
+                                <!-- Título del producto (hacer clic envía a la edición) -->
+                                <a href="{% url 'editar_producto' producto.pk %}" class="prod-name"{% if producto.descripcion %} title="{{ producto.descripcion|truncatewords:20 }}"{% endif %}>
+                                    {% if producto.marca %}<span class="prod-brand">{{ producto.marca }}</span> — {% endif %}{{ nombre }}
+                                </a>
+                                {% if producto.tipo_producto or producto.variante or producto.color %}
+                                <span class="prod-meta">{% if producto.tipo_producto %}<span>{{ producto.tipo_producto }}</span>{% endif %}{% if producto.variante %}<span>{{ producto.variante }}</span>{% endif %}{% if producto.color %}<span>{{ producto.color }}</span>{% endif %}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </td>
+                    <td data-label="Categoría">
+                        {% if producto.categoria %}<span class="prod-chip">{{ producto.categoria }}</span>{% else %}<span class="text-muted">—</span>{% endif %}
+                    </td>
+                    <td class="prod-num prod-price" data-label="Precio">${{ producto.precio }}</td>
+                    <td class="prod-num prod-stock{% if producto.stock == 0 %} prod-stock--out{% elif producto.stock <= 3 %} prod-stock--low{% endif %}" data-label="Stock">{{ producto.stock }}</td>
+                    <td data-label="Estado">
+                        <!-- Estado (solo lectura) -->
+                        <span class="prod-badge prod-badge--{{ producto.estado }}">
+                            <i class="bi {% if producto.estado == 'disponible' %}bi-check-circle{% elif producto.estado == 'reservado' %}bi-clock-history{% elif producto.estado == 'vendido' %}bi-bag-check-fill{% else %}bi-question-circle{% endif %}" aria-hidden="true"></i>
                             {{ producto.get_estado_display }}
                         </span>
-                    </div>
-
-                </div>
-            </div>
-        </div>
+                    </td>
+                    <td class="prod-cell-actions">
+                        <div class="prod-row-actions">
+                            <a href="{% url 'editar_producto' producto.pk %}" class="prod-btn" aria-label="Editar {{ nombre }}">
+                                <i class="bi bi-pencil" aria-hidden="true"></i><span>Editar</span>
+                            </a>
+                            <!-- Botón para subir/tomar foto -->
+                            <button type="button" class="prod-btn photo-upload-btn" onclick="abrirModalFoto({{ producto.id }})" title="Subir/Tomar foto" aria-label="Subir o tomar foto de {{ nombre }}">
+                                <i class="bi bi-camera" aria-hidden="true"></i><span class="prod-btn-text">Foto</span>
+                            </button>
+                            {% if 'eliminar' in permisos.productos %}
+                            <button type="button"
+                                    class="prod-btn prod-btn--danger product-delete-btn"
+                                    data-delete-url="{% url 'eliminar_producto' producto.pk %}"
+                                    data-product-name="{{ producto.nombre|default:producto.tipo_producto|default:'Producto sin nombre' }}"
+                                    title="Eliminar producto"
+                                    aria-label="Eliminar {{ nombre }}">
+                                <i class="bi bi-trash3" aria-hidden="true"></i><span class="prod-btn-text">Eliminar</span>
+                            </button>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+        {% endwith %}
         {% endfor %}
+            </tbody>
+        </table>
     </div>
     
     <!-- Paginación -->
@@ -422,18 +183,14 @@
     {% endif %}
     
     {% else %}
-    <div class="text-center py-5">
-        <div class="card mx-auto" style="max-width: 500px; border: none; box-shadow: 0 4px 12px rgba(0,0,0,0.1); border-radius: 12px;">
-            <div class="card-body p-5">
-                <i class="bi bi-inbox" style="font-size: 4rem; color: #667eea;"></i>
-                <h4 class="mt-3 mb-2" style="color: #1f2937;">No hay productos</h4>
-                <p class="text-muted mb-4">Tu inventario está vacío. ¡Agrega tu primer producto!</p>
-                <a href="{% url 'crear_producto' %}" class="btn btn-primary btn-lg" style="border-radius: 8px;">
-                    <i class="bi bi-plus-circle"></i> Agregar Producto
-                </a>
-            </div>
-        </div>
-    </div>
+    <section class="prod-empty" aria-labelledby="prod-empty-titulo">
+        <i class="bi bi-inbox" aria-hidden="true"></i>
+        <h2 id="prod-empty-titulo">No hay productos</h2>
+        <p>Tu inventario está vacío. ¡Agrega tu primer producto!</p>
+        <a href="{% url 'crear_producto' %}" class="btn btn-primary prod-cta">
+            <i class="bi bi-plus-circle" aria-hidden="true"></i> Agregar Producto
+        </a>
+    </section>
     {% endif %}
 </div>
 
@@ -441,11 +198,11 @@
 <div class="modal fade" id="modalFoto" tabindex="-1" aria-labelledby="modalFotoLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
         <div class="modal-content" style="border-radius: 12px; border: none; box-shadow: 0 8px 24px rgba(0,0,0,0.15);">
-            <div class="modal-header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 12px 12px 0 0;">
+            <div class="modal-header" style="background: var(--ds-surface); color: var(--ds-text); border-bottom: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0;">
                 <h5 class="modal-title" id="modalFotoLabel">
                     <i class="bi bi-camera-fill"></i> Subir/Tomar Foto
                 </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body p-3 p-md-4">
                 <form id="formFoto" enctype="multipart/form-data">
@@ -615,8 +372,8 @@ function inicializarDropZone() {
         dropZone.addEventListener(evento, function(e) {
             e.preventDefault();
             e.stopPropagation();
-            dropZone.style.borderColor = '#667eea';
-            dropZone.style.backgroundColor = 'rgba(102, 126, 234, 0.05)';
+            dropZone.style.borderColor = 'var(--ds-accent)';
+            dropZone.style.backgroundColor = 'rgba(var(--ds-accent-rgb), 0.05)';
         });
     });
 

@@ -1,60 +1,11 @@
 {% extends 'base.html' %}
-{% load l10n %}
+{% load l10n static %}
 
 {% block title %}Crear Venta - {{ empresa.nombre|default:app_name }}{% endblock %}
 
 {% block extra_css %}
 <style>
-    .producto-seleccionable {
-        cursor: pointer;
-        transition: all 0.2s ease;
-        border: 2px solid transparent;
-    }
-    
-    .producto-seleccionable:hover {
-        border-color: #667eea;
-        transform: scale(1.02);
-    }
-    
-    .producto-seleccionado {
-        border-color: #10b981 !important;
-        background-color: #f0fdf4;
-    }
-    
-    .producto-seleccionado::after {
-        content: "✓";
-        position: absolute;
-        top: 10px;
-        right: 10px;
-        background: #10b981;
-        color: white;
-        border-radius: 50%;
-        width: 30px;
-        height: 30px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: bold;
-    }
-    
-    .form-section {
-        background: white;
-        border-radius: 12px;
-        padding: 2rem;
-        box-shadow: 0 2px 12px rgba(0,0,0,0.08);
-    }
-    
-    .productos-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-        gap: 1rem;
-        max-height: 600px;
-        overflow-y: auto;
-        padding: 1rem;
-        background: #f9fafb;
-        border-radius: 8px;
-    }
-    
+    /* Estilos del punto de venta (tarjetas, panel, resumen): static/css/punto_venta.css */
     /* Búsqueda de cliente personalizada profesional */
     .search-cliente-wrapper {
         position: relative;
@@ -65,12 +16,11 @@
         border-left: none;
         padding: 12px 16px;
         font-size: 15px;
-        transition: all 0.3s ease;
     }
     
     #searchClienteInput:focus {
-        border-color: #667eea;
-        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        border-color: var(--ds-accent);
+        box-shadow: 0 0 0 3px rgba(var(--ds-accent-rgb), .4);
     }
     
     .search-results-dropdown {
@@ -132,8 +82,8 @@
         width: 36px;
         height: 36px;
         border-radius: 50%;
-        background: #e0e7ff;
-        color: #4f46e5;
+        background: var(--ds-accent-soft);
+        color: var(--ds-accent);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -143,17 +93,17 @@
     }
     
     .search-result-item:hover {
-        background: #f8f9ff;
+        background: var(--ds-accent-soft);
     }
     
     .search-result-item:hover .search-result-icon {
-        background: #4f46e5;
-        color: #ffffff;
+        background: var(--ds-accent);
+        color: var(--ds-on-accent);
     }
     
     .search-result-item.active {
-        background: #667eea;
-        color: white;
+        background: var(--ds-accent);
+        color: var(--ds-on-accent);
     }
     
     .search-result-item:last-child {
@@ -190,292 +140,7 @@
         border-radius: 0 0 12px 12px;
     }
     
-    .input-group-text {
-        border-right: none;
-        background: white;
-        color: #667eea;
-    }
-    
-    #clearSearchBtn {
-        border-left: none;
-    }
-    
-    /* Resumen de Totales Profesional */
-    .resumen-totales {
-        background: white;
-        border-radius: 12px;
-        overflow: hidden;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-        border: 2px solid #667eea;
-    }
-    
-    .resumen-header {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        padding: 12px 16px;
-        font-weight: 600;
-    }
-    
-    .resumen-body {
-        padding: 16px;
-    }
-    
-    .resumen-item {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 10px 0;
-        font-size: 15px;
-    }
-    
-    .resumen-label {
-        color: #666;
-        font-weight: 500;
-    }
-    
-    .resumen-value {
-        font-weight: 600;
-        color: #333;
-        font-size: 16px;
-    }
-    
-    .resumen-divider {
-        border-top: 2px dashed #e0e0e0;
-        margin: 12px 0;
-    }
-    
-    .resumen-total {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 16px;
-        background: linear-gradient(135deg, #f8f9ff 0%, #e8eaff 100%);
-        border-radius: 8px;
-        margin-top: 8px;
-    }
-    
-    .resumen-total-label {
-        font-weight: 700;
-        font-size: 16px;
-        color: #667eea;
-        letter-spacing: 0.5px;
-    }
-    
-    .resumen-total-value {
-        font-weight: 800;
-        font-size: 26px;
-        background: linear-gradient(135deg, #667eea, #764ba2);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        animation: pulse-total 2s infinite;
-    }
-    
-    @keyframes pulse-total {
-        0%, 100% { transform: scale(1); }
-        50% { transform: scale(1.05); }
-    }
-    
-    .input-group-text {
-        font-weight: 600;
-        border-color: #ced4da;
-    }
-    
-    .form-section input:focus,
-    .form-section select:focus,
-    .form-section textarea:focus {
-        border-color: #667eea;
-        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
-    }
-    
-    /* Header de Página Profesional */
-    .page-header {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        padding: 2rem 2rem 2.5rem 2rem;
-        border-radius: 16px;
-        box-shadow: 0 8px 24px rgba(102, 126, 234, 0.3);
-        color: white;
-        position: relative;
-        overflow: hidden;
-    }
-    
-    .page-header::before {
-        content: '';
-        position: absolute;
-        top: -50%;
-        right: -10%;
-        width: 300px;
-        height: 300px;
-        background: rgba(255, 255, 255, 0.1);
-        border-radius: 50%;
-        animation: float 6s ease-in-out infinite;
-        pointer-events: none;
-    }
-    
-    @keyframes float {
-        0%, 100% { transform: translateY(0) rotate(0deg); }
-        50% { transform: translateY(-20px) rotate(180deg); }
-    }
-    
-    .page-title {
-        font-size: 2.5rem;
-        font-weight: 800;
-        text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
-        position: relative;
-        z-index: 1;
-    }
-    
-    .page-subtitle {
-        font-size: 1rem;
-        opacity: 0.95;
-        position: relative;
-        z-index: 1;
-    }
-    
-    /* Mejorar Form Section */
-    .form-section {
-        background: white;
-        border-radius: 16px;
-        padding: 2rem 2rem 0.5rem 2rem;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.08);
-        margin-bottom: 0.5rem;
-        border: 1px solid #e5e7eb;
-        transition: all 0.3s ease;
-    }
-    
-    .form-section:hover {
-        box-shadow: 0 8px 24px rgba(0,0,0,0.12);
-        transform: translateY(-2px);
-    }
-
-    .client-condition-wrap {
-        display: flex;
-        align-items: center;
-        justify-content: flex-start;
-        margin-top: 1rem;
-        padding: 0.75rem 1rem;
-        border-radius: 12px;
-        border: 1px solid #e5e7eb;
-        background: linear-gradient(135deg, rgba(102, 126, 234, 0.03), rgba(118, 75, 162, 0.02));
-        max-width: 470px;
-        transition: all 0.3s ease;
-    }
-
-    .client-condition-wrap:hover {
-        border-color: #d1d5db;
-        background: linear-gradient(135deg, rgba(102, 126, 234, 0.05), rgba(118, 75, 162, 0.03));
-    }
-
-    .client-switch {
-        display: flex;
-        align-items: center;
-        gap: 0.8rem;
-        margin: 0;
-        width: 100%;
-    }
-
-    .client-switch .form-check-input {
-        width: 3rem;
-        height: 1.6rem;
-        margin-top: 0.12rem;
-        border-radius: 999px;
-        border: 2px solid #d1d5db;
-        background-color: #f9fafb;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-        transition: all 0.3s ease;
-    }
-
-    .client-switch .form-check-input:hover {
-        border-color: #667eea;
-        box-shadow: 0 2px 6px rgba(102, 126, 234, 0.15);
-    }
-
-    .client-switch .form-check-input:checked {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        border-color: #667eea;
-        box-shadow: 0 2px 8px rgba(102, 126, 234, 0.25);
-    }
-
-    .client-switch .form-check-label {
-        font-size: 0.95rem;
-        color: #4b5563;
-        font-weight: 500;
-        letter-spacing: 0px;
-        cursor: pointer;
-        user-select: none;
-        transition: color 0.3s ease;
-    }
-
-    .client-switch .form-check-input:checked + .form-check-label {
-        color: #667eea;
-        font-weight: 600;
-    }
-
-    .client-info-panel {
-        margin-top: 1rem;
-        border-radius: 14px !important;
-        border: 1px solid #bae6fd;
-        background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
-        color: #0f172a;
-        box-shadow: 0 8px 18px rgba(14, 116, 144, 0.08);
-    }
-
-    .client-info-panel .bi {
-        color: #0284c7;
-    }
-    
-    /* Z-index fix for Client Search */
-    .form-section-cliente {
-        position: relative;
-        z-index: 100;
-    }
-    
-    /* Badge Contador Profesional */
-    .badge-contador {
-        position: absolute;
-        top: -8px;
-        right: 0;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        padding: 0.5rem 1rem;
-        border-radius: 20px;
-        font-size: 0.85rem;
-        font-weight: 600;
-        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-        z-index: 10;
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        transition: all 0.3s ease;
-    }
-    
-    .badge-contador i {
-        font-size: 1rem;
-    }
-    
-    .badge-contador-numero {
-        font-size: 1.1rem;
-        font-weight: 700;
-        min-width: 20px;
-        text-align: center;
-    }
-    
-    @keyframes scaleUp {
-        0% { transform: scale(1); }
-        50% { transform: scale(1.3); }
-        100% { transform: scale(1); }
-    }
-    
-    @keyframes slideDown {
-        from {
-            opacity: 0;
-            transform: translateY(-20px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-    
+    /* El contador late una vez al agregar un producto (se apaga con prefers-reduced-motion en punto_venta.css) */
     .badge-contador.tiene-productos {
         animation: pulseScale 0.6s ease;
     }
@@ -485,561 +150,7 @@
         50% { transform: scale(1.1); }
     }
     
-    /* Productos Grid Mejorado (mantiene el auto-fill responsive de arriba;
-       solo se agregan aquí los detalles visuales adicionales) */
-    .productos-grid {
-        gap: 1.25rem;
-        padding: 1.25rem;
-        background: linear-gradient(135deg, #f8f9ff 0%, #fff 100%);
-        border-radius: 12px;
-        border: 2px solid #e5e7eb;
-    }
-
-    .producto-seleccionable {
-        width: 100%;
-        height: fit-content;
-        justify-self: stretch;
-    }
-    
-    /* Producto Card Mejorado (complementa estilos anteriores) */
-    
-    .producto-seleccionable:hover {
-        border-color: #667eea;
-        transform: translateY(-3px);
-        box-shadow: 0 6px 12px rgba(102, 126, 234, 0.25);
-    }
-    
-    .producto-seleccionado {
-        border-color: #10b981 !important;
-        background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
-        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
-        transform: translateY(0);
-    }
-    
-    .producto-seleccionado::after {
-        content: "✓";
-        position: absolute;
-        top: 12px;
-        right: 12px;
-        background: linear-gradient(135deg, #10b981, #059669);
-        color: white;
-        border-radius: 50%;
-        width: 35px;
-        height: 35px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: bold;
-        font-size: 18px;
-        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
-        animation: checkmark 0.4s ease;
-    }
-    
-    @keyframes checkmark {
-        0% { transform: scale(0) rotate(0deg); }
-        50% { transform: scale(1.2) rotate(180deg); }
-        100% { transform: scale(1) rotate(360deg); }
-    }
-    
-    /* Botón Crear Venta Mejorado */
-    #btnCrearVenta {
-        background: linear-gradient(135deg, #1e40af 0%, #7c3aed 100%);
-        border: none;
-        padding: 1rem 3rem;
-        font-size: 1.25rem;
-        font-weight: 700;
-        border-radius: 16px;
-        box-shadow: 0 8px 20px rgba(30, 64, 175, 0.3), 0 4px 12px rgba(124, 58, 237, 0.2);
-        transition: all 0.3s ease;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-        color: white;
-    }
-    
-    #btnCrearVenta:hover:not(:disabled) {
-        transform: translateY(-4px);
-        box-shadow: 0 12px 28px rgba(30, 64, 175, 0.4), 0 6px 16px rgba(124, 58, 237, 0.3);
-        background: linear-gradient(135deg, #1e3a8a 0%, #6d28d9 100%);
-    }
-    
-    #btnCrearVenta:disabled {
-        background: #d1d5db;
-        cursor: not-allowed;
-        box-shadow: none;
-    }
-    
-    /* Labels Mejorados */
-    .form-label.fw-semibold {
-        color: #374151;
-        font-size: 0.95rem;
-        margin-bottom: 0.5rem;
-        font-weight: 600;
-    }
-    
-    /* Input Groups Mejorados */
-    .input-group-text {
-        background: linear-gradient(135deg, #f8f9ff, #fff);
-        border-color: #d1d5db;
-        color: #667eea;
-        font-weight: 700;
-    }
-    
-    /* Card Headers con Iconos */
-    .form-section h5 {
-        font-weight: 700;
-        font-size: 1.25rem;
-        color: #1f2937;
-        margin-bottom: 1.5rem;
-        padding-bottom: 0.75rem;
-        border-bottom: 2px solid #e5e7eb;
-    }
-    
-    .form-section h5 i {
-        font-size: 1.5rem;
-        margin-right: 0.5rem;
-        vertical-align: middle;
-    }
-    
-    /* Filtros y Búsqueda */
-    .filtros-container {
-        background: linear-gradient(135deg, #f8f9ff 0%, #fff 100%);
-        padding: 1.25rem;
-        border-radius: 12px;
-        margin-bottom: 1.0rem;
-        border: 2px solid #e5e7eb;
-        box-shadow: 0 2px 8px rgba(102, 126, 234, 0.08);
-    }
-    
-    .filter-btn {
-        padding: 0.5rem 1.1rem;
-        border: 2px solid #e5e7eb;
-        background: white;
-        border-radius: 24px;
-        transition: all 0.3s ease;
-        cursor: pointer;
-        font-size: 0.875rem;
-        font-weight: 600;
-        color: #6b7280;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        white-space: nowrap;
-    }
-    
-    .filter-btn i {
-        font-size: 0.95rem;
-    }
-    
-    .filter-btn:hover {
-        border-color: #667eea;
-        color: #667eea;
-        transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.25);
-        background: #f8f9ff;
-    }
-    
-    .filter-btn.active {
-        background: linear-gradient(135deg, #667eea, #764ba2);
-        border-color: #667eea;
-        color: white;
-        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-        transform: translateY(0);
-    }
-    
-    .search-productos-wrapper {
-        position: relative;
-    }
-    
-    .search-productos-input {
-        border: 2px solid #e5e7eb;
-        border-radius: 12px;
-        padding: 0.65rem 1rem 0.65rem 2.8rem;
-        transition: all 0.3s ease;
-        font-size: 0.95rem;
-        background: white;
-        width: 80%;
-    }
-    
-    .search-productos-input:focus {
-        border-color: #667eea;
-        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
-        outline: none;
-        background: #fafbff;
-    }
-    
-    .search-icon {
-        position: absolute;
-        left: 1rem;
-        top: 50%;
-        transform: translateY(-50%);
-        color: #9ca3af;
-        font-size: 1.15rem;
-        pointer-events: none;
-    }
-    
-    /* Mensaje de productos no encontrados */
-    .mensaje-vacio {
-        display: flex !important;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        min-height: 500px;
-        grid-column: 1 / -1;
-        width: 100%;
-        padding: 3rem 2rem;
-        text-align: center;
-    }
-    
-    .mensaje-vacio .empty-icon {
-        font-size: 6rem;
-        color: #cbd5e1;
-        margin-bottom: 2rem;
-        opacity: 0.9;
-        animation: fadeInDown 0.6s ease;
-    }
-    
-    @keyframes fadeInDown {
-        from {
-            opacity: 0;
-            transform: translateY(-20px);
-        }
-        to {
-            opacity: 0.9;
-            transform: translateY(0);
-        }
-    }
-    
-    .mensaje-vacio .empty-text {
-        font-size: 1.35rem;
-        color: #64748b;
-        font-weight: 600;
-        margin-bottom: 2rem;
-        text-align: center;
-        max-width: 450px;
-        line-height: 1.6;
-    }
-    
-    .mensaje-vacio .btn-limpiar {
-        padding: 0.85rem 2.5rem;
-        font-size: 1.1rem;
-        font-weight: 700;
-        border-radius: 14px;
-        border: 3px solid #667eea;
-        color: #667eea;
-        background: white;
-        transition: all 0.3s ease;
-        box-shadow: 0 4px 16px rgba(102, 126, 234, 0.2);
-        display: inline-flex;
-        align-items: center;
-        gap: 0.6rem;
-    }
-    
-    .mensaje-vacio .btn-limpiar:hover {
-        background: linear-gradient(135deg, #667eea, #764ba2);
-        color: white;
-        border-color: #667eea;
-        transform: translateY(-3px);
-        box-shadow: 0 8px 20px rgba(102, 126, 234, 0.35);
-    }
-    
-    .mensaje-vacio .btn-limpiar i {
-        font-size: 1.2rem;
-    }
-    
-    /* Paginación */
-    .pagination-container {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        gap: 0.5rem;
-        margin: 0.5rem 0 0.5rem 0;
-        padding: 0;
-    }
-    
-    .pagination-btn {
-        padding: 0.4rem 0.8rem;
-        border: 2px solid #e5e7eb;
-        background: white;
-        border-radius: 8px;
-        cursor: pointer;
-        font-weight: 600;
-        transition: all 0.3s ease;
-        color: #374151;
-        margin: 0;
-    }
-    
-    .pagination-btn:hover:not(:disabled) {
-        border-color: #667eea;
-        color: #667eea;
-        transform: translateY(-2px);
-        box-shadow: 0 4px 8px rgba(102, 126, 234, 0.2);
-    }
-    
-    .pagination-btn:disabled {
-        opacity: 0.4;
-        cursor: not-allowed;
-    }
-    
-    .pagination-btn.active {
-        background: linear-gradient(135deg, #667eea, #764ba2);
-        border-color: #667eea;
-        color: white;
-        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-    }
-    
-    .pagination-info {
-        padding: 0.4rem 0.8rem;
-        font-weight: 600;
-        color: #667eea;
-        font-size: 0.95rem;
-        margin: 0;
-    }
-    
-    /* Tabla de Facturación Profesional */
-    .facturacion-section {
-        background: linear-gradient(180deg, #ffffff 0%, #f8faff 100%);
-        border-radius: 18px;
-        padding: 2rem;
-        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
-        border: 1px solid #e5e7eb;
-        margin-top: 0;
-    }
-
-    .facturacion-section .section-title {
-        display: flex;
-        align-items: center;
-        gap: 0.6rem;
-        font-size: 1.28rem;
-        font-weight: 800;
-        color: #111827;
-        margin-bottom: 1.2rem;
-        letter-spacing: -0.3px;
-    }
-
-    .facturacion-section .section-title i {
-        color: #667eea;
-        font-size: 1.45rem;
-    }
-    
-    .factura-tabla {
-        width: 100%;
-        margin-top: 1.5rem;
-        border-collapse: separate;
-        border-spacing: 0;
-        overflow: hidden;
-        border-radius: 12px;
-        border: 2px solid #e5e7eb;
-    }
-    
-    .factura-tabla thead {
-        background: linear-gradient(135deg, #1e40af 0%, #7c3aed 100%);
-        color: white;
-    }
-    
-    .factura-tabla th {
-        padding: 1rem;
-        font-weight: 700;
-        text-align: left;
-        font-size: 0.95rem;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-    }
-    
-    .factura-tabla tbody tr {
-        border-bottom: 1px solid #e5e7eb;
-        transition: all 0.2s ease;
-    }
-    
-    .factura-tabla tbody tr:hover {
-        background: #f8f9ff;
-    }
-    
-    .factura-tabla td {
-        padding: 1rem;
-        font-size: 0.95rem;
-        color: #374151;
-    }
-    
-    .producto-nombre {
-        font-weight: 600;
-        color: #1f2937;
-    }
-    
-    .producto-categoria {
-        font-size: 0.85rem;
-        color: #6b7280;
-        font-weight: 500;
-    }
-    
-    .precio-unitario {
-        font-weight: 600;
-        color: #10b981;
-    }
-    
-    .btn-eliminar-producto {
-        padding: 0.4rem 0.8rem;
-        border: none;
-        background: #fef2f2;
-        color: #ef4444;
-        border-radius: 8px;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        font-size: 0.85rem;
-        font-weight: 600;
-    }
-    
-    .btn-eliminar-producto:hover {
-        background: #ef4444;
-        color: white;
-        transform: scale(1.05);
-    }
-    
-    .tabla-vacia {
-        text-align: center;
-        padding: 3rem;
-        color: #9ca3af;
-    }
-    
-    .tabla-vacia i {
-        font-size: 3rem;
-        margin-bottom: 1rem;
-        opacity: 0.5;
-    }
-    
-    .resumen-final {
-        background: #ffffff;
-        border-radius: 12px;
-        padding: 1.5rem;
-        margin-top: 1.5rem;
-        border: 2px solid #e5e7eb;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
-        position: relative;
-    }
-    
-    .resumen-final::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 4px;
-        background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 100%);
-        border-radius: 12px 12px 0 0;
-    }
-    
-    .resumen-fila {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 0.875rem 0;
-        font-size: 1rem;
-        border-bottom: 1px solid #e5e7eb;
-        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    }
-    
-    .resumen-fila:last-child {
-        border-bottom: none;
-    }
-    
-    .resumen-fila span:first-child {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-    }
-    
-    .resumen-fila.total-final {
-        background: linear-gradient(135deg, #1e40af 0%, #7c3aed 100%);
-        padding: 1rem 1.25rem;
-        margin: 1.5rem 0 0 0;
-        border-radius: 12px;
-        font-size: 1rem;
-        font-weight: 700;
-        box-shadow: 0 8px 24px rgba(30, 64, 175, 0.25), 0 4px 12px rgba(124, 58, 237, 0.15);
-        animation: pulse-glow 3s ease-in-out infinite;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-    }
-    
-    @keyframes pulse-glow {
-        0%, 100% { box-shadow: 0 8px 24px rgba(30, 64, 175, 0.25), 0 4px 12px rgba(124, 58, 237, 0.15); }
-        50% { box-shadow: 0 12px 32px rgba(30, 64, 175, 0.35), 0 6px 16px rgba(124, 58, 237, 0.25); }
-    }
-    
-    .resumen-fila.total-final span {
-        color: white !important;
-        text-shadow: 0 2px 8px rgba(0,0,0,0.2);
-        letter-spacing: 0.8px;
-        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    }
-    
-    .resumen-fila.total-final span:first-child {
-        font-size: 0.95rem;
-        font-weight: 700;
-        text-transform: uppercase;
-    }
-    
-    .resumen-fila.total-final .valor {
-        font-size: 1.5rem;
-        font-weight: 900;
-        color: white !important;
-        font-family: 'Courier New', monospace;
-        animation: scale-pulse 2s ease-in-out infinite;
-        white-space: nowrap;
-    }
-    
-    @keyframes scale-pulse {
-        0%, 100% { transform: scale(1); }
-        50% { transform: scale(1.05); }
-    }
-    
-    /* Animaciones para tabla de facturación */
-    @keyframes slideIn {
-        from {
-            opacity: 0;
-            transform: translateX(-20px);
-        }
-        to {
-            opacity: 1;
-            transform: translateX(0);
-        }
-    }
-    
-    @keyframes slideOut {
-        from {
-            opacity: 1;
-            transform: translateX(0);
-        }
-        to {
-            opacity: 0;
-            transform: translateX(20px);
-        }
-    }
-    
-    /* Hover en filas de tabla - deshabilitado */
-    .factura-tabla tbody tr:not(.tabla-vacia):hover {
-        /* Sin efectos hover */
-    }
-    
-    /* Alternar colores de filas tipo factura profesional */
-    .factura-tabla tbody tr:nth-child(even):not(.tabla-vacia) {
-        background: linear-gradient(to right, #fafafa 0%, #ffffff 100%);
-    }
-    
-    .factura-tabla tbody tr:nth-child(odd):not(.tabla-vacia) {
-        background: linear-gradient(to right, #ffffff 0%, #fafafa 100%);
-    }
-    
-    /* Tarjetas de productos en modo edición */
-    .producto-card-edicion {
-        transition: all 0.3s ease;
-    }
-    
-    .producto-card-edicion:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 8px 20px rgba(0,0,0,0.12);
-    }
-    
+    /* Tarjetas de productos en modo edición (el resto vive en punto_venta.css) */
     /* Responsive para tarjetas de productos */
     @media (max-width: 576px) {
         .producto-card-edicion .card-body {
@@ -1055,144 +166,54 @@
         }
     }
 </style>
+<link rel="stylesheet" href="{% static 'css/punto_venta.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid px-4">
-    <!-- Header Profesional con Gradiente -->
-    <div class="page-header mb-4">
-        <div class="row align-items-center position-relative z-1">
-            <div class="col-md-8">
-                <h1 class="mb-2">
-                    <i class="bi {% if modo_edicion %}bi-pencil-fill{% else %}bi-plus-circle-fill{% endif %}"></i> 
-                    {% if modo_edicion %}Editar Venta #{{ venta.numero_factura }}{% else %}Crear Nueva Venta{% endif %}
-                </h1>
-                <p class="page-subtitle mb-0">
-                    <i class="bi bi-info-circle"></i> 
-                    {% if modo_edicion %}
-                    Ajusta los descuentos, costos adicionales o notas de esta venta
-                    {% else %}
-                    Selecciona productos y completa la información para generar la factura
-                    {% endif %}
-                </p>
-            </div>
-            <div class="col-md-4 text-end">
-                <a href="{% url 'lista_ventas' %}" class="btn btn-outline-light btn-lg">
-                    <i class="bi bi-arrow-left-circle"></i> Volver a Ventas
-                </a>
-            </div>
+<div class="container-fluid px-0 pv-page">
+    {# Encabezado compacto del punto de venta (5.2.0): título y vuelta a la lista, sin gradiente. #}
+    <header class="pv-header">
+        <div class="pv-header-txt">
+            <h1 class="pv-title">
+                <i class="bi {% if modo_edicion %}bi-pencil-fill{% else %}bi-plus-circle-fill{% endif %}" aria-hidden="true"></i>
+                {% if modo_edicion %}Editar Venta #{{ venta.numero_factura }}{% else %}Crear Nueva Venta{% endif %}
+            </h1>
+            <p class="pv-subtitle">
+                {% if modo_edicion %}
+                Ajusta los descuentos, costos adicionales o notas de esta venta
+                {% else %}
+                Busca un producto, tócalo para agregarlo y cobra
+                {% endif %}
+            </p>
         </div>
-    </div>
+        <a href="{% url 'lista_ventas' %}" class="btn btn-outline-secondary pv-back">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a ventas
+        </a>
+    </header>
     
     {# Marca para el JS: solo con un mensaje de error se recupera el borrador de la venta (3.7.1). #}
     {% if not modo_edicion %}{% for message in messages %}{% if message.level_tag == 'error' %}<span hidden data-venta-error="1"></span>{% endif %}{% endfor %}{% endif %}
-    <form method="post" id="formVenta">
+    <form method="post" id="formVenta" class="pv-layout">
         {% csrf_token %}
         {% if token_envio %}<input type="hidden" name="token_envio" value="{{ token_envio }}">{% endif %}
-        <!-- SECCIÓN 1: Información del Cliente -->
-        <div class="row">
-            <div class="col-12">
-                <div class="form-section form-section-cliente">
-                    <h5>
-                        <i class="bi bi-person-fill" style="color: #667eea;"></i> Información del Cliente
-                    </h5>
-                    
-                    {% if modo_edicion %}
-                    <!-- Modo edición: Cliente no se puede cambiar -->
-                    <div class="alert alert-info d-flex align-items-center">
-                        <i class="bi bi-person-circle me-3" style="font-size: 3rem;"></i>
-                        <div>
-                            <h5 class="mb-1">{{ cliente.nombre }}</h5>
-                            {% if cliente.telefono %}
-                            <p class="mb-0"><i class="bi bi-telephone"></i> {{ cliente.telefono }}</p>
-                            {% endif %}
-                            {% if cliente.direccion %}
-                            <p class="mb-0"><i class="bi bi-geo-alt"></i> {{ cliente.direccion }}</p>
-                            {% endif %}
-                        </div>
-                    </div>
-                    <input type="hidden" name="cliente_id" value="{{ cliente.id }}">
-                    {% else %}
-                        {% if cliente_seleccionado %}
-                        <div class="alert alert-info d-flex align-items-center" style="background: #e0f2fe; border-color: #bae6fd; border-radius: 12px;">
-                            <i class="bi bi-person-check-fill me-3" style="font-size: 2.5rem; color: #0284c7;"></i>
-                            <div>
-                                <h5 class="mb-1" style="color: #0c4a6e; font-weight: 700;">{{ cliente_seleccionado }}</h5>
-                                <p class="mb-0 small" style="color: #0284c7;">Cliente preseleccionado automáticamente desde las deudas</p>
-                            </div>
-                        </div>
-                        <input type="hidden" name="cliente_id" id="selectCliente" value="{{ cliente_seleccionado }}">
-                        {% else %}
-                        <div class="mb-3">
-                            <div class="d-flex gap-2 align-items-stretch" style="position: relative; z-index: 100;">
-                                <div class="search-cliente-wrapper flex-grow-1" style="position: relative;">
-                                    <div class="input-group input-group-lg" style="border-radius: 10px; border: 2px solid #e5e7eb; overflow: visible; background: white; height: 100%;">
-                                        <span class="input-group-text bg-white border-0 text-primary">
-                                            <i class="bi bi-search"></i>
-                                        </span>
-                                        <input type="text" id="searchClienteInput" class="form-control border-0 shadow-none" placeholder="Escribe el nombre, Cédula o RUC..." autocomplete="off">
-                                        <button type="button" class="btn btn-light bg-white border-0" id="clearSearchBtn" style="display: none; border-radius: 0 8px 8px 0;">
-                                            <i class="bi bi-x-lg text-muted"></i>
-                                        </button>
-                                    </div>
-                                    <div class="search-results-dropdown" id="searchResultsDropdown"></div>
-                                </div>
-                                <button type="button" class="btn btn-primary d-flex align-items-center justify-content-center shadow-sm" data-bs-toggle="modal" data-bs-target="#crearClienteModal" style="border-radius: 10px; padding: 0 1.25rem; white-space: nowrap; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; font-weight: 600; transition: all 0.3s ease;">
-                                    <i class="bi bi-person-plus-fill me-2"></i> Nuevo
-                                </button>
-                                <input type="hidden" name="cliente_id" id="selectCliente" required>
-                            </div>
-                        </div>
-
-                        <div class="client-condition-wrap">
-                            <div class="form-check form-switch client-switch">
-                                <input class="form-check-input" type="checkbox" id="facturaSinDatos" name="factura_sin_datos" value="1">
-                                <label class="form-check-label" for="facturaSinDatos">
-                                    Factura sin datos del cliente (consumidor final)
-                                </label>
-                            </div>
-                        </div>
-                        
-                        <!-- Información adicional del cliente (teléfono/dirección) -->
-                        <div id="infoClienteSeleccionado" style="display: none;" class="client-info-panel mt-3 p-3">
-                            <div class="d-flex align-items-start">
-                                <i class="bi bi-info-circle-fill me-2" style="font-size: 1.2rem;"></i>
-                                <div>
-                                    <p class="mb-1"><strong>CI/RUC:</strong> <span id="cedulaClienteInfo">-</span></p>
-                                    <p class="mb-1"><strong>Teléfono:</strong> <span id="telefonoClienteInfo">-</span></p>
-                                    <p class="mb-0"><strong>Dirección:</strong> <span id="direccionClienteInfo">-</span></p>
-                                </div>
-                            </div>
-                        </div>
-                        {% endif %}
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-        
-        <!-- SECCIÓN 2: Productos -->
+        <div class="pv-main">
+        {# SECCIÓN 2: productos (columna izquierda). El cliente y el resumen van en el panel "Venta actual". #}
         {% if modo_edicion %}
         <!-- Modo Edición: Mostrar productos como tarjetas -->
-        <div class="row">
-            <div class="col-12">
-                <div class="form-section">
-                    <h5>
-                        <i class="bi bi-bag-check-fill" style="color: #667eea;"></i> Productos de esta Venta
-                    </h5>
-                    
-                    <!-- Grid de productos en forma de tarjetas -->
-                    <div class="row g-3">
+        <section class="pv-card" aria-labelledby="pvProductosTitulo">
+            <h2 class="pv-card-title" id="pvProductosTitulo"><i class="bi bi-bag-check-fill" aria-hidden="true"></i> Productos de esta venta</h2>
+            <div class="row g-3">
                         {% for detalle in venta.detalles.all %}
                         <div class="col-6 col-md-4 col-lg-3">
-                            <div class="card h-100 producto-card-edicion" style="border: 2px solid #e5e7eb; border-radius: 12px; overflow: hidden;">
+                            <div class="card h-100 producto-card-edicion">
                                 <!-- Imagen del producto -->
-                                <div style="position: relative; padding-top: 100%; background: #f3f4f6;">
+                                <div class="pv-edit-img">
                                     {% if detalle.producto.imagen %}
                                     <img src="{{ detalle.producto.imagen.url }}" 
-                                         style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;">
+                                         alt="">
                                     {% else %}
-                                    <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
-                                        <i class="bi bi-image text-muted" style="font-size: 3rem;"></i>
+                                    <div class="pv-edit-ph">
+                                        <i class="bi bi-image" aria-hidden="true"></i>
                                     </div>
                                     {% endif %}
                                 </div>
@@ -1201,30 +222,29 @@
                                 <div class="card-body p-3">
                                     <!-- Categoría -->
                                     <div class="mb-2">
-                                        <span class="badge" style="background: #667eea; font-size: 0.75rem;">
+                                        <span class="badge pv-edit-badge">
                                         {{ detalle.producto.categoria|default:"General" }}
                                         </span>
                                     </div>
                                     
                                     <!-- Nombre del producto -->
-                                    <h6 class="mb-1" style="font-weight: 600; font-size: 0.9rem; line-height: 1.3;">
+                                    <h6 class="pv-edit-name">
                                     {{ detalle.producto.tipo_producto|default:detalle.producto.nombre }}
                                     </h6>
                                     
                                     <!-- Marca -->
                                     {% if detalle.producto.marca %}
-                                    <p class="text-muted mb-2" style="font-size: 0.8rem;">
+                                    <p class="pv-edit-marca">
                                         {{ detalle.producto.marca }}
                                     </p>
                                     {% endif %}
                                     
                                     <!-- Precio -->
-                                    <div class="mt-2 pt-2" style="border-top: 1px solid #e5e7eb;">
+                                    <div class="pv-edit-precio">
                                         <div class="d-flex justify-content-between align-items-center">
-                                            <span class="text-muted" style="font-size: 0.8rem;">Precio:</span>
+                                            <span>Precio:</span>
                                             <strong class="precio-producto-edicion" 
-                                                    data-precio="{{ detalle.precio_unitario }}"
-                                                    style="color: #10b981; font-size: 1.1rem;">
+                                                    data-precio="{{ detalle.precio_unitario }}">
                                                 ${{ detalle.precio_unitario|floatformat:2 }}
                                             </strong>
                                         </div>
@@ -1236,86 +256,61 @@
                             </div>
                         </div>
                         {% endfor %}
-                    </div>
-                </div>
             </div>
-        </div>
+        </section>
         {% else %}
         <!-- Modo Creación: Mostrar búsqueda completa de productos -->
-        <div class="row">
-            <div class="col-12">
-                <div class="form-section">
-                    <div style="position: relative; margin-bottom: 0.5rem;">
-                        <h5>
-                            <i class="bi bi-bag-check-fill" style="color: #667eea;"></i> Selecciona los Productos
-                        </h5>
-                        <div class="badge-contador" id="badgeContador">
-                            <i class="bi bi-check-circle-fill"></i>
+        <section class="pv-card pv-catalogo" aria-labelledby="pvCatalogoTitulo">
+                    <div class="pv-catalogo-head">
+                        <h2 class="pv-card-title" id="pvCatalogoTitulo"><i class="bi bi-bag-check-fill" aria-hidden="true"></i> Selecciona los productos</h2>
+                        <div class="badge-contador" id="badgeContador" role="status">
+                            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
                             <span class="badge-contador-numero" id="contadorProductos">0</span>
                             <span>seleccionados</span>
                         </div>
                     </div>
                     
                     <!-- Filtros y Búsqueda -->
-                    <div class="filtros-container">
-                        <div class="row g-3">
-                            <div class="col-md-8">
-                                <label class="form-label fw-semibold mb-2" style="color: #374151; font-size: 0.9rem;">
-                                    <i class="bi bi-funnel-fill" style="color: #667eea;"></i> Filtrar por Categoría
-                                </label>
-                                <div class="d-flex flex-wrap gap-2" id="categoriasFiltroContainer">
-                                    <button type="button" class="filter-btn active" data-categoria="todos">
-                                        <i class="bi bi-grid-3x3-gap"></i> Todos
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="search-productos-wrapper">
-                                    <i class="bi bi-search search-icon"></i>
-                                    <input type="text" class="form-control search-productos-input" 
-                                           id="searchProductos" autofocus autocomplete="off"
-                                           data-url-api="{% url 'api_buscar_productos' %}"
-                                           placeholder="Buscar producto por nombre (Enter agrega el primero)">
-                                </div>
-                            </div>
+                    <div class="pv-toolbar">
+                        <div class="pv-search" role="search">
+                            <label for="searchProductos" class="visually-hidden">Buscar producto por nombre</label>
+                            <i class="bi bi-search pv-search-icon" aria-hidden="true"></i>
+                            <input type="text" class="form-control pv-search-input"
+                                   id="searchProductos" autofocus autocomplete="off"
+                                   data-url-api="{% url 'api_buscar_productos' %}"
+                                   placeholder="Buscar producto por nombre (Enter agrega el primero)">
+                        </div>
+                        <div class="pv-chips" id="categoriasFiltroContainer" role="group" aria-label="Filtrar por categoría">
+                            <button type="button" class="filter-btn active" data-categoria="todos" aria-pressed="true">
+                                <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> Todos
+                            </button>
                         </div>
                     </div>
                     
                     
-                    <div class="productos-grid" id="productosGrid">
+                    <div class="pv-grid" id="productosGrid">
                         {% for producto in productos %}
-                        <div class="card producto-seleccionable" 
-                             data-producto-id="{{ producto.id }}" 
+                        <div class="card producto-seleccionable"
+                             data-producto-id="{{ producto.id }}"
                              data-precio="{{ producto.precio|unlocalize }}"
                              data-stock="{{ producto.stock|unlocalize }}"
                          data-categoria="{{ producto.categoria }}"
                          data-titulo="{{ producto.nombre }}">
-                            <div class="position-relative">
+                            <div class="pv-prod-img">
                                 {% if producto.imagen %}
-                                <img src="{{ producto.imagen.url }}" class="card-img-top" 
-                                     style="height: 150px; object-fit: cover;">
+                                <img src="{{ producto.imagen.url }}" alt="" loading="lazy">
                                 {% else %}
-                                <div class="bg-light d-flex align-items-center justify-content-center" 
-                                     style="height: 150px;">
-                                    <i class="bi bi-image" style="font-size: 2rem; color: #d1d5db;"></i>
-                                </div>
+                                <span class="pv-prod-ph"><i class="bi bi-image" aria-hidden="true"></i></span>
                                 {% endif %}
                                 {% if producto.stock %}
-                                <div style="position: absolute; top: 8px; right: 8px; background: linear-gradient(135deg, #10b981, #059669); color: white; padding: 0.35rem 0.75rem; border-radius: 20px; font-size: 0.75rem; font-weight: 700; box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);">
-                                    <i class="bi bi-box2" style="margin-right: 0.3rem;"></i>Stock: {{ producto.stock }}
-                                </div>
+                                <span class="pv-stock{% if producto.stock <= 5 %} pv-stock--bajo{% endif %}"><i class="bi bi-box2" aria-hidden="true"></i> Stock: {{ producto.stock }}</span>
                                 {% endif %}
                             </div>
-                            <div class="card-body p-2">
-                                <h6 class="card-title mb-1" style="font-size: 0.875rem;">
-                            {{ producto.tipo_producto|default:producto.nombre }}
-                                </h6>
-                                <p class="card-text mb-1">
-                            <small class="text-muted">{{ producto.categoria|default:"General" }}</small>
-                                </p>
-                                <p class="card-text mb-0">
-                                    <strong style="color: #10b981;">${{ producto.precio }}</strong>
-                                </p>
+                            <div class="pv-prod-body">
+                                <h3 class="pv-prod-name">{{ producto.tipo_producto|default:producto.nombre }}</h3>
+                                <p class="pv-prod-cat">{{ producto.categoria|default:"General" }}</p>
+                                <p class="pv-prod-price">${{ producto.precio }}</p>
+                                <button type="button" class="btn pv-add" aria-label="Agregar {{ producto.tipo_producto|default:producto.nombre }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar</button>
                             </div>
                         </div>
                         {% empty %}
@@ -1337,186 +332,234 @@
                             Siguiente <i class="bi bi-chevron-right"></i>
                         </button>
                     </div>
-                </div>
-            </div>
-        </div>
+        </section>
         {% endif %}
+        </div>{# /.pv-main #}
         
-        <!-- SECCIÓN 3: Facturación Profesional (Fila completa) -->
-        <div class="row" style="margin-top: 0;">
-            <div class="col-12">
-                <div class="facturacion-section" style="padding-top: 1rem;">
-                    <h5 class="section-title">
-                        <i class="bi bi-receipt-cutoff"></i>
-                        Detalle de Facturación
-                    </h5>
+        {# Panel "Venta actual" (columna derecha fija): cliente, productos, ajustes y total. En celular es una hoja sobre la barra inferior (#pvBar). #}
+        <aside class="pv-side" id="pvSide" aria-labelledby="pvSideTitulo">
+            <div class="pv-side-head">
+                <h2 id="pvSideTitulo">Venta actual</h2>
+                <button type="button" class="pv-side-close" id="pvSideClose" aria-label="Cerrar la venta actual"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            </div>
+            <div class="pv-side-body">
+            <!-- Cliente -->
+            <section class="pv-block form-section-cliente" aria-labelledby="pvClienteTitulo">
+                <h3 class="pv-block-title" id="pvClienteTitulo"><i class="bi bi-person-fill" aria-hidden="true"></i> Cliente</h3>
+                {% if modo_edicion %}
+                <!-- Modo edición: Cliente no se puede cambiar -->
+                <div class="pv-cliente-fijo">
+                    <i class="bi bi-person-circle" aria-hidden="true"></i>
+                    <div>
+                        <strong>{{ cliente.nombre }}</strong>
+                        {% if cliente.telefono %}
+                        <span><i class="bi bi-telephone" aria-hidden="true"></i> {{ cliente.telefono }}</span>
+                        {% endif %}
+                        {% if cliente.direccion %}
+                        <span><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ cliente.direccion }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <input type="hidden" name="cliente_id" value="{{ cliente.id }}">
+                {% else %}
+                    {% if cliente_seleccionado %}
+                    <div class="pv-cliente-fijo">
+                        <i class="bi bi-person-check-fill" aria-hidden="true"></i>
+                        <div>
+                            <strong>{{ cliente_seleccionado }}</strong>
+                            <span>Cliente preseleccionado automáticamente desde las deudas</span>
+                        </div>
+                    </div>
+                    <input type="hidden" name="cliente_id" id="selectCliente" value="{{ cliente_seleccionado }}">
+                    {% else %}
+                    <div class="pv-cliente-buscar">
+                        <div class="search-cliente-wrapper">
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+                                <input type="text" id="searchClienteInput" class="form-control" placeholder="Escribe el nombre, Cédula o RUC..." aria-label="Buscar cliente por nombre, cédula o RUC" autocomplete="off">
+                                <button type="button" class="btn" id="clearSearchBtn" style="display: none;" aria-label="Quitar cliente">
+                                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <div class="search-results-dropdown" id="searchResultsDropdown"></div>
+                        </div>
+                        <button type="button" class="btn btn-primary pv-nuevo-cliente" data-bs-toggle="modal" data-bs-target="#crearClienteModal">
+                            <i class="bi bi-person-plus-fill" aria-hidden="true"></i> Nuevo
+                        </button>
+                        <input type="hidden" name="cliente_id" id="selectCliente" required>
+                    </div>
+
+                    <div class="client-condition-wrap">
+                        <div class="form-check form-switch client-switch">
+                            <input class="form-check-input" type="checkbox" id="facturaSinDatos" name="factura_sin_datos" value="1">
+                            <label class="form-check-label" for="facturaSinDatos">
+                                Factura sin datos del cliente (consumidor final)
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Información adicional del cliente (teléfono/dirección) -->
+                    <div id="infoClienteSeleccionado" style="display: none;" class="client-info-panel">
+                        <p><strong>CI/RUC:</strong> <span id="cedulaClienteInfo">-</span></p>
+                        <p><strong>Teléfono:</strong> <span id="telefonoClienteInfo">-</span></p>
+                        <p><strong>Dirección:</strong> <span id="direccionClienteInfo">-</span></p>
+                    </div>
+                    {% endif %}
+                {% endif %}
+            </section>
+
+            <!-- Productos de la venta -->
+            <section class="pv-block pv-items" aria-labelledby="pvItemsTitulo">
+                    <h3 class="pv-block-title" id="pvItemsTitulo"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i> Productos de la venta</h3>
                     
                     <!-- Tabla de Productos Seleccionados -->
-                    <div class="table-responsive">
-                    <table class="factura-tabla">
-                        <thead>
+                    <div class="pv-items-wrap">
+                    <table class="factura-tabla pv-tabla">
+                        <thead class="visually-hidden">
                             <tr>
-                                <th style="width: 10%; text-align: center;">#</th>
-                                <th style="width: {% if modo_edicion %}45%{% else %}30%{% endif %};">Producto</th>
-                                <th style="width: {% if modo_edicion %}25%{% else %}20%{% endif %};">Categoría</th>
+                                <th>#</th>
+                                <th>Producto</th>
+                                <th>Categoría</th>
                                 {% if not modo_edicion %}
                                 <th style="text-align: center;">Cantidad</th>
                                 {% endif %}
-                                <th style="width: {% if modo_edicion %}20%{% else %}15%{% endif %}; text-align: center;">Precio</th>
+                                <th>Precio</th>
                                 {% if not modo_edicion %}
-                                <th style="width: 10%; text-align: center;">Acción</th>
+                                <th>Acción</th>
                                 {% endif %}
                             </tr>
                         </thead>
                         <tbody id="tablaProductosSeleccionados">
                             <tr class="tabla-vacia">
                                 <td colspan="{% if modo_edicion %}4{% else %}6{% endif %}">
-                                    <div style="padding: 2rem; text-align: center; color: #9ca3af;">
-                                        <i class="bi bi-cart-x" style="font-size: 3rem; opacity: 0.3;"></i>
-                                        <p style="margin-top: 1rem; font-size: 1.1rem; font-weight: 600; color: #6b7280;">No hay productos seleccionados</p>
-                                        <p style="margin: 0; font-size: 0.9rem;">Escribe en el buscador y presiona Enter, o haz clic en un producto del catálogo</p>
+                                    <div class="pv-vacio">
+                                        <i class="bi bi-cart-x" aria-hidden="true"></i>
+                                        <strong>No hay productos seleccionados</strong>
+                                        <span>Escribe en el buscador y presiona Enter, o haz clic en un producto del catálogo</span>
                                     </div>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                     </div>
+            </section>
 
-                    <!-- Resumen de Totales -->
-                    <div class="row mt-4">
-                        <div class="col-md-6">
-                            <!-- Gastos Adicionales -->
-                            <div style="background: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%); padding: 2rem; border-radius: 16px; border: 2px solid #e5e7eb; box-shadow: 0 10px 28px rgba(59, 130, 246, 0.08); position: relative; overflow: hidden;">
-                                <div style="position: absolute; top: 0; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 100%);"></div>
-                                <h6 style="font-weight: 800; margin-bottom: 1.5rem; color: #111827; font-size: 1.18rem; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; letter-spacing: -0.3px; display: flex; align-items: center; gap: 0.5rem;">
-                                    <i class="bi bi-calculator" style="color: #3b82f6; font-size: 1.2rem;"></i> Gastos Adicionales
-                                </h6>
+            <!-- Gastos adicionales -->
+            <section class="pv-block pv-ajustes" aria-labelledby="pvAjustesTitulo">
+                                <h3 class="pv-block-title" id="pvAjustesTitulo"><i class="bi bi-calculator" aria-hidden="true"></i> Gastos adicionales</h3>
                                 
                                 <div class="mb-3">
-                                    <label class="form-label fw-semibold" style="font-size: 0.9rem; color: #374151; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;">
-                                        <i class="bi bi-percent" style="color: #dc2626;"></i> Descuento ({% if modo_edicion %}${% else %}%{% endif %})
+                                    <label class="form-label" for="inputDescuento">
+                                        Descuento ({% if modo_edicion %}${% else %}%{% endif %})
                                     </label>
-                                    <div class="input-group" style="border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(220, 38, 38, 0.08);">
-                                        <span class="input-group-text" style="background: linear-gradient(135deg, #dc2626, #991b1b); color: white; border: none; font-weight: 600; font-family: 'Courier New', monospace;">{% if modo_edicion %}${% else %}%{% endif %}</span>
+                                    <div class="input-group">
+                                        <span class="input-group-text">{% if modo_edicion %}${% else %}%{% endif %}</span>
                                         {% comment %}Al editar, el descuento guardado es dinero: se muestra y se reenvía tal cual, sin pasarlo por porcentaje.{% endcomment %}
                                         <input type="number" id="inputDescuento" class="form-control" 
-                                               {% if modo_edicion %}data-modo="dinero" value="{{ venta.descuento|floatformat:'2u' }}" step="0.01" min="0" max="{{ venta.subtotal|floatformat:'2u' }}" placeholder="0.00"{% else %}data-modo="porcentaje" value="0" step="1" min="0" max="100" placeholder="0"{% endif %}
-                                               style="border: 1px solid #fecaca; font-weight: 600; color: #111827; font-family: 'Courier New', monospace; font-size: 1.1rem;">
+                                               {% if modo_edicion %}data-modo="dinero" value="{{ venta.descuento|floatformat:'2u' }}" step="0.01" min="0" max="{{ venta.subtotal|floatformat:'2u' }}" placeholder="0.00"{% else %}data-modo="porcentaje" value="0" step="1" min="0" max="100" placeholder="0"{% endif %}>
                                     </div>
                                     <input type="hidden" name="descuento" id="hiddenDescuento" value="{% if modo_edicion %}{{ venta.descuento|floatformat:'2u' }}{% else %}0{% endif %}">
                                 </div>
                                 
                                 <div class="mb-3">
-                                    <label class="form-label fw-semibold" style="font-size: 0.9rem; color: #374151; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;">
-                                        <i class="bi bi-truck" style="color: #3b82f6;"></i> Envío ($)
+                                    <label class="form-label" for="inputEnvio">
+                                        Envío ($)
                                     </label>
-                                    <div class="input-group" style="border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(59, 130, 246, 0.08);">
-                                        <span class="input-group-text" style="background: linear-gradient(135deg, #3b82f6, #1e40af); color: white; border: none; font-weight: 600; font-family: 'Courier New', monospace;">$</span>
+                                    <div class="input-group">
+                                        <span class="input-group-text">$</span>
                                         <input type="number" id="inputEnvio" name="envio" class="form-control" 
-                                               value="{% if modo_edicion and venta.envio %}{{ venta.envio|floatformat:2 }}{% else %}0{% endif %}" step="0.01" min="0" placeholder="0.00"
-                                               style="border: 1px solid #bfdbfe; font-weight: 600; color: #111827; font-family: 'Courier New', monospace; font-size: 1.1rem;">
+                                               value="{% if modo_edicion and venta.envio %}{{ venta.envio|floatformat:2 }}{% else %}0{% endif %}" step="0.01" min="0" placeholder="0.00">
                                     </div>
                                 </div>
                                 
                                 <div class="mb-3">
-                                    <label class="form-label fw-semibold" style="font-size: 0.9rem; color: #374151; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;">
-                                        <i class="bi bi-tag" style="color: #8b5cf6;"></i> Otros Gastos ($)
+                                    <label class="form-label" for="inputOtrosGastos">
+                                        Otros gastos ($)
                                     </label>
-                                    <div class="input-group" style="border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(139, 92, 246, 0.08);">
-                                        <span class="input-group-text" style="background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: white; border: none; font-weight: 600; font-family: 'Courier New', monospace;">$</span>
+                                    <div class="input-group">
+                                        <span class="input-group-text">$</span>
                                         <input type="number" id="inputOtrosGastos" name="otros_gastos" class="form-control" 
-                                               value="{% if modo_edicion and venta.otros_gastos %}{{ venta.otros_gastos|floatformat:2 }}{% else %}0{% endif %}" step="0.01" min="0" placeholder="0.00"
-                                               style="border: 1px solid #ddd6fe; font-weight: 600; color: #111827; font-family: 'Courier New', monospace; font-size: 1.1rem;">
+                                               value="{% if modo_edicion and venta.otros_gastos %}{{ venta.otros_gastos|floatformat:2 }}{% else %}0{% endif %}" step="0.01" min="0" placeholder="0.00">
                                     </div>
                                 </div>
                                 
                                 <div class="mb-3">
-                                    <label class="form-label fw-semibold" style="font-size: 0.9rem; color: #374151; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;">
-                                        <i class="bi bi-pencil" style="color: #8b5cf6;"></i> Descripción
+                                    <label class="form-label" for="descripcionOtros">
+                                        Descripción
                                     </label>
-                                    <input type="text" name="descripcion_otros" class="form-control" 
+                                    <input type="text" name="descripcion_otros" id="descripcionOtros" class="form-control"
                                            value="{% if modo_edicion and venta.descripcion_otros %}{{ venta.descripcion_otros }}{% endif %}"
-                                           placeholder="Ej: Embalaje, Transporte"
-                                           style="border-radius: 10px; border: 1px solid #e5e7eb; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04); font-weight: 500; color: #111827;">
+                                           placeholder="Ej: Embalaje, Transporte">
                                 </div>
-                            </div>
-                        </div>
+            </section>
                         
-                        <div class="col-md-6">
-                            <!-- Resumen Final -->
-                            <div class="resumen-final">
-                                <h6 style="font-weight: 700; margin-bottom: 1.5rem; color: #111827; font-size: 1.15rem; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; letter-spacing: -0.3px;">
-                                    <i class="bi bi-receipt" style="color: #3b82f6; margin-right: 0.5rem; font-size: 1.2rem;"></i> Resumen de Venta
-                                </h6>
+            <!-- Resumen final -->
+            <section class="pv-block pv-resumen" aria-labelledby="pvResumenTitulo">
+                                <h3 class="pv-block-title" id="pvResumenTitulo"><i class="bi bi-receipt" aria-hidden="true"></i> Resumen de venta</h3>
                                 
-                                <div class="resumen-fila">
-                                    <span style="font-weight: 600; color: #374151; font-size: 0.95rem;">Subtotal:</span>
-                                    <span style="font-weight: 800; color: #059669; font-size: 1.1rem; font-family: 'Courier New', monospace;" id="subtotalDisplay">$0.00</span>
-                                </div>
-                                
-                                <div class="resumen-fila" id="ivaRow" style="display: flex;">
-                                    <span style="font-weight: 600; color: #374151; font-size: 0.95rem;">
-                                        <i class="bi bi-percent" style="color: #f59e0b;"></i> IVA (<span id="ivaPorcentajeEtiqueta">{{ porcentaje_iva|unlocalize }}</span>%):
-                                    </span>
-                                    <span style="font-weight: 800; color: #f59e0b; font-size: 1.1rem; font-family: 'Courier New', monospace;" id="ivaDisplay">+$0.00</span>
+                                <div class="pv-fila">
+                                    <span>Subtotal</span>
+                                    <span class="pv-monto" id="subtotalDisplay">$0.00</span>
                                 </div>
 
-                                <div class="resumen-fila" id="descuentoRow" style="display: none;">
-                                    <span style="font-weight: 600; color: #374151; font-size: 0.95rem;">
-                                        <i class="bi bi-dash-circle" style="color: #dc2626;"></i> Descuento{% if not modo_edicion %} (<span id="descuentoPorcentaje">0</span>%){% endif %}:
-                                    </span>
-                                    <span style="font-weight: 800; color: #dc2626; font-size: 1.1rem; font-family: 'Courier New', monospace;" id="descuentoDisplay">-$0.00</span>
+                                <div class="pv-fila" id="descuentoRow" style="display: none;">
+                                    <span>Descuento{% if not modo_edicion %} (<span id="descuentoPorcentaje">0</span>%){% endif %}</span>
+                                    <span class="pv-monto pv-monto--menos" id="descuentoDisplay">-$0.00</span>
                                 </div>
                                 
-                                <div class="resumen-fila" id="envioRow" style="display: none;">
-                                    <span style="font-weight: 600; color: #374151; font-size: 0.95rem;">
-                                        <i class="bi bi-truck" style="color: #3b82f6;"></i> Envío:
-                                    </span>
-                                    <span style="font-weight: 800; color: #3b82f6; font-size: 1.1rem; font-family: 'Courier New', monospace;" id="envioDisplay">+$0.00</span>
+                                <div class="pv-fila" id="ivaRow" style="display: flex;">
+                                    <span>IVA (<span id="ivaPorcentajeEtiqueta">{{ porcentaje_iva|unlocalize }}</span>%)</span>
+                                    <span class="pv-monto" id="ivaDisplay">+$0.00</span>
                                 </div>
                                 
-                                <div class="resumen-fila" id="otrosRow" style="display: none;">
-                                    <span style="font-weight: 600; color: #374151; font-size: 0.95rem;">
-                                        <i class="bi bi-tag" style="color: #8b5cf6;"></i> Otros gastos:
-                                    </span>
-                                    <span style="font-weight: 800; color: #8b5cf6; font-size: 1.1rem; font-family: 'Courier New', monospace;" id="otrosDisplay">+$0.00</span>
+                                <div class="pv-fila" id="envioRow" style="display: none;">
+                                    <span>Envío</span>
+                                    <span class="pv-monto" id="envioDisplay">+$0.00</span>
                                 </div>
                                 
-                                <div class="resumen-fila total-final">
-                                    <span>TOTAL A PAGAR:</span>
-                                    <span class="valor" id="totalDisplay">$0.00</span>
+                                <div class="pv-fila" id="otrosRow" style="display: none;">
+                                    <span>Otros gastos</span>
+                                    <span class="pv-monto" id="otrosDisplay">+$0.00</span>
                                 </div>
                                 
-                                <div style="margin-top: 1.5rem;">
-                                    <label class="form-label fw-semibold" style="font-size: 0.9rem; color: #374151; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;">
-                                        <i class="bi bi-journal-text" style="color: #3b82f6;"></i> Notas Adicionales
+                                
+                                <div class="pv-notas">
+                                    <label class="form-label" for="notasVenta">
+                                        Notas adicionales
                                     </label>
-                                    <textarea name="notas" class="form-control" rows="3" 
-                                              placeholder="Agregar notas o comentarios sobre esta venta..."
-                                              style="border-radius: 10px; border: 1px solid #e5e7eb; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04); font-weight: 500; color: #111827; resize: vertical;">{% if modo_edicion and venta.notas %}{{ venta.notas }}{% endif %}</textarea>
+                                    <textarea name="notas" id="notasVenta" class="form-control" rows="2"
+                                              placeholder="Agregar notas o comentarios sobre esta venta...">{% if modo_edicion and venta.notas %}{{ venta.notas }}{% endif %}</textarea>
                                 </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+            </section>
+            </div>{# /.pv-side-body #}
         
         <!-- Botón Crear/Actualizar Venta -->
-        <div class="text-center mb-5 mt-4">
-            <button type="submit" class="btn btn-lg px-5" id="btnCrearVenta" {% if not modo_edicion %}disabled{% endif %}>
-                <i class="bi {% if modo_edicion %}bi-save-fill{% else %}bi-check-circle-fill{% endif %}"></i> 
-                {% if modo_edicion %}Actualizar Venta{% else %}Crear Venta y Generar Factura{% endif %}
-            </button>
-            <p class="text-muted mt-3 mb-0">
-                <i class="bi bi-shield-check"></i> 
-                {% if modo_edicion %}
-                Los cambios se guardarán inmediatamente
-                {% else %}
-                La factura se generará automáticamente después de crear la venta
-                {% endif %}
-            </p>
-        </div>
+            <div class="pv-side-foot">
+                {# El total queda siempre a la vista, junto al botón, aunque el panel tenga que desplazarse. #}
+                <div class="pv-fila pv-total">
+                    <span>Total a pagar</span>
+                    <span class="pv-monto" id="totalDisplay">$0.00</span>
+                </div>
+                <button type="submit" class="btn btn-primary pv-guardar" id="btnCrearVenta" {% if not modo_edicion %}disabled{% endif %}>
+                    <i class="bi {% if modo_edicion %}bi-save-fill{% else %}bi-check-circle-fill{% endif %}"></i>
+                    {% if modo_edicion %}Actualizar Venta{% else %}Crear Venta y Generar Factura{% endif %}
+                </button>
+                <p class="pv-hint">
+                    <i class="bi bi-shield-check" aria-hidden="true"></i>
+                    {% if modo_edicion %}
+                    Los cambios se guardarán inmediatamente
+                    {% else %}
+                    La factura se generará automáticamente después de crear la venta. Atajo: <kbd>F9</kbd>
+                    {% endif %}
+                </p>
+            </div>
+        </aside>
+        {# Celular (≤ 576 px): el panel es una hoja que se abre desde esta barra, siempre sobre la barra inferior del menú. #}
+        <div class="pv-scrim" id="pvScrim"></div>
+        <button type="button" class="pv-bar" id="pvBar" aria-expanded="false" aria-controls="pvSide">
+            <span class="pv-bar-txt"><span id="pvBarCantidad">0 productos</span> · <strong id="pvBarTotal">$0.00</strong></span>
+            <span class="pv-bar-act">Ver venta <i class="bi bi-chevron-up" aria-hidden="true"></i></span>
+        </button>
     </form>
     
 </div>
@@ -1552,12 +595,13 @@ function generarBotonesCategoria() {
         btn.type = 'button';
         btn.className = 'filter-btn';
         btn.dataset.categoria = cat;
-        btn.innerHTML = `<i class="bi bi-tag"></i> ${escaparHtml(cat)}`;
+        btn.innerHTML = `<i class="bi bi-tag" aria-hidden="true"></i> ${escaparHtml(cat)}`;
         contenedorFiltros.appendChild(btn);
     });
     categoriaActual = 'todos';
     contenedorFiltros.querySelectorAll('.filter-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.categoria === 'todos');
+        b.setAttribute('aria-pressed', b.dataset.categoria === 'todos' ? 'true' : 'false');
     });
 }
 
@@ -1584,19 +628,17 @@ function crearTarjetaDeApi(p) {
     tarjeta.dataset.stock = String(p.stock);
     tarjeta.dataset.categoria = p.categoria || '';
     tarjeta.dataset.titulo = p.nombre;
+    const stockBajo = Number(p.stock) <= 5 ? ' pv-stock--bajo' : '';
     tarjeta.innerHTML = `
-        <div class="position-relative">
-            <div class="bg-light d-flex align-items-center justify-content-center" style="height: 150px;">
-                <i class="bi bi-image" style="font-size: 2rem; color: #d1d5db;"></i>
-            </div>
-            <div style="position: absolute; top: 8px; right: 8px; background: linear-gradient(135deg, #10b981, #059669); color: white; padding: 0.35rem 0.75rem; border-radius: 20px; font-size: 0.75rem; font-weight: 700; box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);">
-                <i class="bi bi-box2" style="margin-right: 0.3rem;"></i>Stock: ${escaparHtml(p.stock)}
-            </div>
+        <div class="pv-prod-img">
+            <span class="pv-prod-ph"><i class="bi bi-image" aria-hidden="true"></i></span>
+            <span class="pv-stock${stockBajo}"><i class="bi bi-box2" aria-hidden="true"></i> Stock: ${escaparHtml(p.stock)}</span>
         </div>
-        <div class="card-body p-2">
-            <h6 class="card-title mb-1" style="font-size: 0.875rem;">${escaparHtml(p.nombre)}</h6>
-            <p class="card-text mb-1"><small class="text-muted">${escaparHtml(p.categoria || 'General')}</small></p>
-            <p class="card-text mb-0"><strong style="color: #10b981;">$${escaparHtml(p.precio)}</strong></p>
+        <div class="pv-prod-body">
+            <h3 class="pv-prod-name">${escaparHtml(p.nombre)}</h3>
+            <p class="pv-prod-cat">${escaparHtml(p.categoria || 'General')}</p>
+            <p class="pv-prod-price">$${escaparHtml(p.precio)}</p>
+            <button type="button" class="btn pv-add" aria-label="Agregar ${escaparHtml(p.nombre)}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar</button>
         </div>
     `;
     return tarjeta;
@@ -1648,8 +690,12 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('categoriasFiltroContainer').addEventListener('click', function(e) {
         const btn = e.target.closest('.filter-btn');
         if (!btn) return;
-            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.filter-btn').forEach(b => {
+            b.classList.remove('active');
+            b.setAttribute('aria-pressed', 'false');
+        });
         btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
         categoriaActual = btn.dataset.categoria;
         paginaActual = 1;
         aplicarFiltrosYPaginacion();
@@ -1762,10 +808,10 @@ function textoTablaVacia() {
     return `
         <tr class="tabla-vacia">
             <td colspan="6">
-                <div style="padding: 2rem; text-align: center; color: #9ca3af;">
-                    <i class="bi bi-cart-x" style="font-size: 3rem; opacity: 0.3;"></i>
-                    <p style="margin-top: 1rem; font-size: 1.1rem; font-weight: 600; color: #6b7280;">No hay productos seleccionados</p>
-                    <p style="margin: 0; font-size: 0.9rem;">Escribe en el buscador y presiona Enter, o haz clic en un producto del catálogo</p>
+                <div class="pv-vacio">
+                    <i class="bi bi-cart-x" aria-hidden="true"></i>
+                    <strong>No hay productos seleccionados</strong>
+                    <span>Escribe en el buscador y presiona Enter, o haz clic en un producto del catálogo</span>
                 </div>
             </td>
         </tr>
@@ -1791,33 +837,26 @@ function actualizarFila(item) {
 function crearFila(item) {
     const fila = document.createElement('tr');
     fila.dataset.productoId = item.id;
-    const colores = { bg: '#f8f9ff', border: '#667eea', icon: '#4f46e5' };
+    fila.className = 'pv-linea';
     const maximo = item.stock > 0 ? ` max="${item.stock}"` : '';
     fila.innerHTML = `
-        <td style="text-align: center; font-weight: 800; color: #1f2937; font-size: 1.1rem; background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%); border-right: 3px solid #e5e7eb;"></td>
-        <td style="font-weight: 600; color: #111827; font-size: 1rem; padding-left: 1.25rem;">
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <i class="bi bi-box-seam-fill" style="color: #667eea; font-size: 1.1rem;"></i>
-                <span>${escaparHtml(item.nombre)}</span>
-            </div>
-            <small class="text-muted">$${item.precio.toFixed(2)} c/u</small>
+        <td class="pv-linea-n"></td>
+        <td class="pv-linea-nombre">
+            <span class="pv-linea-titulo">${escaparHtml(item.nombre)}</span>
+            <small class="pv-linea-unit">$${item.precio.toFixed(2)} c/u</small>
         </td>
-        <td>
-            <span style="background: ${colores.bg}; color: ${colores.icon}; padding: 0.5rem 1rem; border-radius: 12px; font-size: 0.85rem; font-weight: 700; border: 2px solid ${colores.border}; display: inline-flex; align-items: center; gap: 0.4rem; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
-                <i class="bi bi-tag-fill"></i> ${escaparHtml(item.categoria)}
-            </span>
-        </td>
-        <td style="text-align: center; white-space: nowrap;">
-            <div class="input-group input-group-sm justify-content-center flex-nowrap" style="max-width: 150px; margin: 0 auto;">
-                <button type="button" class="btn btn-outline-secondary" data-accion="menos" aria-label="Quitar una unidad">&minus;</button>
-                <input type="number" class="form-control text-center cantidad-input" min="1"${maximo} step="1" value="${item.cantidad}" aria-label="Cantidad" style="font-weight: 700;">
-                <button type="button" class="btn btn-outline-secondary" data-accion="mas" aria-label="Agregar una unidad">+</button>
+        <td class="pv-linea-cat">${escaparHtml(item.categoria)}</td>
+        <td class="pv-linea-cant">
+            <div class="pv-qty">
+                <button type="button" class="btn" data-accion="menos" aria-label="Quitar una unidad">&minus;</button>
+                <input type="number" class="form-control cantidad-input" min="1"${maximo} step="1" value="${item.cantidad}" aria-label="Cantidad">
+                <button type="button" class="btn" data-accion="mas" aria-label="Agregar una unidad">+</button>
             </div>
         </td>
-        <td class="total-linea" style="text-align: center; font-weight: 800; font-size: 1.25rem; color: #059669; font-family: 'Courier New', monospace; background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border-left: 3px solid #10b981;"></td>
-        <td style="text-align: center;">
-            <button type="button" class="btn btn-sm btn-outline-danger" data-accion="quitar" aria-label="Quitar producto">
-                <i class="bi bi-trash-fill"></i>
+        <td class="total-linea pv-linea-total"></td>
+        <td class="pv-linea-quitar">
+            <button type="button" class="btn pv-quitar" data-accion="quitar" aria-label="Quitar producto">
+                <i class="bi bi-trash" aria-hidden="true"></i>
             </button>
         </td>
     `;
@@ -2486,28 +1525,16 @@ document.addEventListener('DOMContentLoaded', function() {
             const categoriaElem = card.querySelector('.badge');
             const categoria = categoriaElem.textContent.trim();
             
-            const colores = { bg: '#f8f9ff', border: '#667eea', icon: '#4f46e5' };
-            
             // Crear fila en la tabla
             const fila = document.createElement('tr');
+            fila.className = 'pv-linea';
             fila.innerHTML = `
-                <td style="text-align: center; font-weight: 800; color: #1f2937; font-size: 1.1rem; background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%); border-right: 3px solid #e5e7eb;">
-                    ${index + 1}
+                <td class="pv-linea-n">${index + 1}</td>
+                <td class="pv-linea-nombre">
+                    <span class="pv-linea-titulo">${escaparHtml(nombre)}</span>
                 </td>
-                <td style="font-weight: 600; color: #111827; font-size: 1rem; padding-left: 1.25rem;">
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                        <i class="bi bi-box-seam-fill" style="color: #667eea; font-size: 1.1rem;"></i>
-                        <span>${escaparHtml(nombre)}</span>
-                    </div>
-                </td>
-                <td>
-                    <span style="background: ${colores.bg}; color: ${colores.icon}; padding: 0.5rem 1rem; border-radius: 12px; font-size: 0.85rem; font-weight: 700; border: 2px solid ${colores.border}; display: inline-flex; align-items: center; gap: 0.4rem; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
-                        <i class="bi bi-tag-fill"></i> ${escaparHtml(categoria)}
-                    </span>
-                </td>
-                <td style="text-align: center; font-weight: 800; font-size: 1.25rem; color: #059669; font-family: 'Courier New', monospace; background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border-left: 3px solid #10b981;">
-                    $${precio.toFixed(2)}
-                </td>
+                <td class="pv-linea-cat">${escaparHtml(categoria)}</td>
+                <td class="pv-linea-total">$${precio.toFixed(2)}</td>
             `;
             tbody.appendChild(fila);
         });
@@ -2601,5 +1628,59 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 {% endif %}
+
+<!-- Barra de venta del celular (≤ 576 px): lee el resumen que ya calcula la página, no calcula nada por su cuenta -->
+<script>
+(function () {
+    const barra = document.getElementById('pvBar');
+    const panel = document.getElementById('pvSide');
+    const velo = document.getElementById('pvScrim');
+    const cerrar = document.getElementById('pvSideClose');
+    const tbody = document.getElementById('tablaProductosSeleccionados');
+    const totalPagina = document.getElementById('totalDisplay');
+    if (!barra || !panel || !tbody || !totalPagina) return;
+
+    function unidades() {
+        let n = 0;
+        tbody.querySelectorAll('tr:not(.tabla-vacia)').forEach(fila => {
+            const cantidad = fila.querySelector('.cantidad-input');
+            n += cantidad ? (parseInt(cantidad.value, 10) || 0) : 1;
+        });
+        return n;
+    }
+    function pintar() {
+        const n = unidades();
+        document.getElementById('pvBarCantidad').textContent = n + (n === 1 ? ' producto' : ' productos');
+        document.getElementById('pvBarTotal').textContent = totalPagina.textContent.trim() || '$0.00';
+    }
+    function abrir() {
+        panel.classList.add('is-open');
+        velo.classList.add('is-open');
+        barra.setAttribute('aria-expanded', 'true');
+        cerrar.focus();
+    }
+    function cerrarPanel(devolverFoco) {
+        if (!panel.classList.contains('is-open')) return;
+        panel.classList.remove('is-open');
+        velo.classList.remove('is-open');
+        barra.setAttribute('aria-expanded', 'false');
+        if (devolverFoco) barra.focus();
+    }
+
+    barra.addEventListener('click', abrir);
+    cerrar.addEventListener('click', () => cerrarPanel(true));
+    velo.addEventListener('click', () => cerrarPanel(true));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && panel.classList.contains('is-open')) cerrarPanel(true); });
+    // Si un campo del panel no pasa la validación con el panel cerrado, se abre para que se vea el error.
+    document.getElementById('formVenta').addEventListener('invalid', () => {
+        if (window.matchMedia('(max-width: 576px)').matches && !panel.classList.contains('is-open')) abrir();
+    }, true);
+
+    const observador = new MutationObserver(pintar);
+    observador.observe(tbody, { childList: true, subtree: true, characterData: true });
+    observador.observe(totalPagina, { childList: true, characterData: true });
+    pintar();
+})();
+</script>
 
 {% endblock %}
