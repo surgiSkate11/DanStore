@@ -118,3 +118,23 @@
     .ds .ds-kpi-value { font-size: 1.5rem; }
     .ds .ds-card { padding: 1.1rem; }
 }
+
+/* Asistente de configuración (Sprint 2, 4.5): aviso del Dashboard, barra de progreso y pasos */
+.ds .ds-setup-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; background: var(--ds-warning-soft); border: 1px solid #fde68a; border-radius: 14px; padding: .85rem 1rem; color: #92400e; font-size: .9rem; }
+.ds .ds-setup-banner strong { color: #78350f; }
+.ds .ds-progress { height: 10px; background: var(--ds-border); border-radius: 999px; overflow: hidden; }
+.ds .ds-progress-bar { height: 100%; background: var(--ds-profit); border-radius: 999px; transition: width .3s; }
+.ds .ds-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .75rem; }
+.ds .ds-step { display: flex; align-items: flex-start; gap: .85rem; background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: 14px; padding: 1rem; }
+.ds .ds-step-mark { flex: 0 0 auto; width: 2rem; height: 2rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--ds-border); color: var(--ds-muted); font-weight: 700; }
+.ds .ds-step.is-done .ds-step-mark { background: var(--ds-profit-soft); color: var(--ds-profit); }
+.ds .ds-step-body { flex: 1 1 auto; min-width: 0; }
+.ds .ds-step-title { font-weight: 700; margin: 0 0 .15rem; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.ds .ds-step-desc { color: var(--ds-muted); font-size: .85rem; margin: 0 0 .6rem; }
+.ds .ds-step-ok { background: var(--ds-profit-soft); color: #047857; }
+.ds .ds-step-pending { background: var(--ds-warning-soft); color: #b45309; }
+.ds .ds-step-optional { background: var(--ds-border); color: var(--ds-muted); }
+.ds .ds-success { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; background: var(--ds-profit-soft); border: 1px solid #a7f3d0; border-radius: 14px; padding: 1rem; color: #065f46; }
+@media (max-width: 576px) {
+    .ds .ds-setup-banner .ds-btn, .ds .ds-success .ds-btn, .ds .ds-step .ds-btn { width: 100%; justify-content: center; }
+}

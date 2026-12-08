@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Configura tu tienda | {{ empresa.nombre }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/analytics.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="ui-v2 ds container py-3 py-md-4" style="max-width: 760px;">
+    <div class="ds-header">
+        <div>
+            <div class="ds-eyebrow">Asistente de configuración</div>
+            <h1 class="ds-title">Configura tu tienda</h1>
+            <p class="ds-subtitle">Sigue los pasos en el orden que quieras. Tu avance se guarda solo: puedes volver cuando quieras.</p>
+        </div>
+        <a href="{% url 'dashboard_tenant' %}" class="ds-btn"><i class="bi bi-arrow-left"></i> Dashboard</a>
+    </div>
+
+    <div class="ds-card mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold">Tu avance</span>
+            <span class="ds-pill ds-step-optional">{{ configuracion.completos }} de {{ configuracion.total }}</span>
+        </div>
+        <div class="ds-progress" role="progressbar" aria-label="Avance de la configuración"
+             aria-valuenow="{{ configuracion.porcentaje }}" aria-valuemin="0" aria-valuemax="100">
+            <div class="ds-progress-bar" style="width: {{ configuracion.porcentaje }}%;"></div>
+        </div>
+    </div>
+
+    {% if configuracion.obligatorios_completos %}
+    <div class="ds-success mb-3">
+        <div>
+            <strong><i class="bi bi-check-circle-fill"></i> Tu tienda está lista</strong>
+            <div class="small">Ya puedes vender: lo obligatorio está completo. Los pasos opcionales puedes hacerlos cuando quieras.</div>
+        </div>
+        <a href="{% url 'dashboard_tenant' %}" class="ds-btn">Ir al Dashboard</a>
+    </div>
+    {% endif %}
+
+    <ol class="ds-steps">
+        {% for paso in configuracion.pasos %}
+        <li class="ds-step{% if paso.completo %} is-done{% endif %}">
+            <span class="ds-step-mark">{% if paso.completo %}<i class="bi bi-check-lg"></i>{% else %}{{ forloop.counter }}{% endif %}</span>
+            <div class="ds-step-body">
+                <h2 class="ds-step-title h6">
+                    {{ paso.titulo }}
+                    {% if paso.obligatorio %}<span class="ds-pill ds-step-pending">Obligatorio</span>{% else %}<span class="ds-pill ds-step-optional">Opcional</span>{% endif %}
+                    {% if paso.completo %}<span class="ds-pill ds-step-ok">Listo</span>{% endif %}
+                </h2>
+                <p class="ds-step-desc">{{ paso.descripcion }}</p>
+                <a href="{{ paso.url }}" class="ds-btn">{% if paso.completo %}Revisar{% else %}Configurar{% endif %} <i class="bi bi-arrow-right"></i></a>
+            </div>
+        </li>
+        {% endfor %}
+    </ol>
+</div>
+{% endblock %}
