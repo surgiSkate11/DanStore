@@ -761,12 +761,14 @@ class AislamientoTests(PanelBase):
                 self.assertEqual(self.accion(accion, venta=mostrador).status_code, 404)
         self.assertEqual(self.estado(mostrador), 'completada')
 
-    def test_un_superadmin_sin_empresa_recibe_404(self):
+    def test_un_superadmin_va_a_su_panel_saas_y_no_cambia_nada(self):
+        # Antes recibía 404 (el decorador lo dejaba pasar y la vista no hallaba la venta).
         root = User.objects.create_superuser('root', 'root@example.com', CLAVE)
         cliente = Client()
         cliente.force_login(root)
         for accion in ACCIONES:
-            self.assertEqual(self.accion(accion, cliente=cliente).status_code, 404)
+            self.assertRedirects(
+                self.accion(accion, cliente=cliente), reverse('dashboard_saas'), fetch_redirect_response=False)
         self.assertSinCambios()
 
 

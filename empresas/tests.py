@@ -602,15 +602,14 @@ class EmpresaSinSuscripcionTests(TestCase):
 class PagoExitosoSuperadminTests(TestCase):
 	"""B2 (L15): un superadmin sin empresa que abre `pago_exitoso` no debe dar 500."""
 
-	def test_superadmin_sin_empresa_vuelve_al_router_con_mensaje(self):
-		from django.contrib.messages import get_messages
+	def test_superadmin_sin_empresa_va_a_su_panel_saas(self):
+		# Antes volvía al router con un mensaje de "sin empresa"; ahora `requiere_rol_dueño`
+		# lo manda directo a `dashboard_saas` sin ejecutar la vista.
 		plan = Plan.objects.create(nombre='Pro')
 		superadmin = User.objects.create_superuser('super_pago', 'sp@example.com', 'Clave-prueba-123')
 		self.client.force_login(superadmin)
 		respuesta = self.client.get(reverse('pago_exitoso', args=[plan.id, 'mensual']))
-		self.assertRedirects(respuesta, reverse('dashboard_router'), fetch_redirect_response=False)
-		mensajes = [str(m) for m in get_messages(respuesta.wsgi_request)]
-		self.assertTrue(any('empresa' in m.lower() for m in mensajes), mensajes)
+		self.assertRedirects(respuesta, reverse('dashboard_saas'), fetch_redirect_response=False)
 
 
 class AdminNoBorraEmpresasNiSuscripcionesTests(TestCase):
@@ -947,12 +946,12 @@ class ReportarComprobanteTests(ComprobanteSuscripcionBase):
 
 	# --- validación 3: superadmin sin empresa, sin error 500 ---
 
-	def test_un_superadmin_sin_empresa_recibe_un_mensaje_y_no_se_crea_nada(self):
+	def test_un_superadmin_va_a_su_panel_saas_y_no_se_crea_nada(self):
+		# Antes recibía un mensaje de "sin empresa"; ahora `requiere_rol_dueño` lo manda a `dashboard_saas`.
 		superadmin = User.objects.create_superuser('super_sin_empresa', 'se@example.com', 'Clave-prueba-123')
 		self.client.force_login(superadmin)
 		respuesta = self.client.post(self.url, self.datos())
-		self.assertEqual(respuesta.status_code, 302)
-		self.assertIn(MENSAJE_SIN_EMPRESA, self.textos(respuesta))
+		self.assertRedirects(respuesta, reverse('dashboard_saas'), fetch_redirect_response=False)
 		self.assertEqual(self.conteos(), (0, 0, 0))
 		self.assertEqual(self.archivos_guardados(), 0)
 
