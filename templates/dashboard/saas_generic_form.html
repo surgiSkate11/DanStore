@@ -409,6 +409,7 @@
     .cancel-button {
         background: #ffffff;
         color: #475569;
+        text-decoration: none;
     }
 
     .cancel-button:hover {
@@ -506,11 +507,11 @@
 
         <!-- Botón volver -->
         <a
-            href="javascript:history.back()"
+            href="{% url 'saas_listar_registros' request.resolver_match.kwargs.app_label request.resolver_match.kwargs.model_name %}"
             class="back-button"
         >
             <i class="bi bi-arrow-left"></i>
-            Volver
+            Volver a la lista
         </a>
 
 
@@ -761,13 +762,13 @@
                     <!-- Botones -->
                     <div class="form-actions">
 
-                        <button
-                            type="button"
-                            onclick="history.back()"
+                        <a
+                            href="{% url 'saas_listar_registros' request.resolver_match.kwargs.app_label request.resolver_match.kwargs.model_name %}"
+                            
                             class="cancel-button"
                         >
                             Cancelar
-                        </button>
+                        </a>
 
 
                         <button

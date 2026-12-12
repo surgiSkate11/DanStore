@@ -186,8 +186,8 @@
                 {% endif %}
             </p>
         </div>
-        <a href="{% url 'lista_ventas' %}" class="btn btn-outline-secondary pv-back">
-            <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a ventas
+        <a href="{% url 'lista_ventas' %}" class="btn btn-outline-secondary pv-back" id="pvCancelar">
+            <i class="bi bi-x-lg" aria-hidden="true"></i> Cancelar
         </a>
     </header>
     
@@ -1628,6 +1628,26 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 {% endif %}
+
+<script>
+// «Cancelar» sale al listado; si la venta ya tiene productos, primero pregunta.
+(function () {
+    const enlace = document.getElementById('pvCancelar');
+    const filas = document.getElementById('tablaProductosSeleccionados');
+    if (!enlace || !filas || typeof showConfirmationModal !== 'function') return;
+    enlace.addEventListener('click', function (e) {
+        if (!filas.querySelector('tr:not(.tabla-vacia)')) return;
+        e.preventDefault();
+        showConfirmationModal({
+            title: '¿Salir sin guardar?',
+            message: 'Los productos de esta venta se van a perder.',
+            icon: '<i class="bi bi-exclamation-triangle text-warning" aria-hidden="true"></i>',
+            confirmText: 'Salir sin guardar',
+            onConfirm: function () { window.location.href = enlace.href; },
+        });
+    });
+})();
+</script>
 
 <!-- Barra de venta del celular (≤ 576 px): lee el resumen que ya calcula la página, no calcula nada por su cuenta -->
 <script>
