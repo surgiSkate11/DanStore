@@ -79,9 +79,13 @@
                     {% endif %}
 
                     <hr class="dropdown-divider my-2">
-                    <a class="dropdown-item dropdown-item-premium rounded text-danger fw-bold" href="{% url 'logout' %}">
-                        <i class="bi bi-power"></i> Cerrar Sesión
-                    </a>
+                    {# Django 5 cierra sesión solo por POST: con un enlace (GET) daba 405 y la sesión seguía abierta. #}
+                    <form method="post" action="{% url 'logout' %}" class="m-0">
+                        {% csrf_token %}
+                        <button type="submit" class="dropdown-item dropdown-item-premium rounded text-danger fw-bold">
+                            <i class="bi bi-power"></i> Cerrar sesión
+                        </button>
+                    </form>
                 </div></li>
             </ul>
         </div>

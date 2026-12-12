@@ -734,7 +734,7 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
                 "cancellationUrl": url_cancelado
             }
 
-            response = requests.post('https://pay.payphonetodoesposible.com/api/button/Prepare', headers=headers, json=data)
+            response = requests.post('https://pay.payphonetodoesposible.com/api/button/Prepare', headers=headers, json=data, timeout=pagos.TIMEOUT_SEGUNDOS)
 
             if response.status_code == 200:
                 return redirect(response.json().get('paymentUrl'))
@@ -769,7 +769,7 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
                 "auto_return": "approved",
                 "external_reference": str(pago.codigo),
             }
-            response = requests.post("https://api.mercadopago.com/checkout/preferences", headers=headers, json=data)
+            response = requests.post("https://api.mercadopago.com/checkout/preferences", headers=headers, json=data, timeout=pagos.TIMEOUT_SEGUNDOS)
             if response.status_code in [200, 201]:
                 registrar_pago(response.json().get('id'))
                 return redirect(response.json().get('init_point'))
@@ -799,7 +799,7 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
                 "redirect_url": url_exito,
                 "cancel_url": url_cancelado
             }
-            response = requests.post('https://api.commerce.coinbase.com/charges', headers=headers, json=data)
+            response = requests.post('https://api.commerce.coinbase.com/charges', headers=headers, json=data, timeout=pagos.TIMEOUT_SEGUNDOS)
             if response.status_code == 201:
                 return redirect(response.json()['data']['hosted_url'])
             else:
@@ -822,7 +822,7 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
                 "callback_url": url_retorno,
                 "callback_method": "get"
             }
-            response = requests.post("https://api.razorpay.com/v1/payment_links", auth=auth, json=data)
+            response = requests.post("https://api.razorpay.com/v1/payment_links", auth=auth, json=data, timeout=pagos.TIMEOUT_SEGUNDOS)
             if response.status_code == 200:
                 registrar_pago(response.json().get('id'))
                 return redirect(response.json().get('short_url'))

@@ -15,6 +15,8 @@ from paypalcheckoutsdk.core import PayPalHttpClient, SandboxEnvironment
 from paypalcheckoutsdk.orders import OrdersCaptureRequest, OrdersGetRequest
 
 TIMEOUT_SEGUNDOS = 15
+# El SDK de Stripe espera hasta 80 s por defecto: más que el timeout de gunicorn.
+stripe.default_http_client = stripe.http_client.RequestsClient(timeout=TIMEOUT_SEGUNDOS)
 
 # Parámetro del retorno que trae el id del checkout guardado en `PagoSuscripcion.referencia`.
 PARAMETRO_REFERENCIA = {

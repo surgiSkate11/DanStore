@@ -290,7 +290,7 @@
         
         showConfirmationModal({
             title: 'Eliminar Cliente',
-            message: `¿Estás seguro de que deseas eliminar a <strong>${nombre}</strong>?${warningMsg}`,
+            message: `¿Estás seguro de que deseas eliminar a <strong>${escaparHtml(nombre)}</strong>?${warningMsg}`,
             icon: '<div style="font-size: 3.5rem;"><i class="bi bi-person-x-fill text-danger"></i></div>',
             confirmText: 'Sí, Eliminar',
             onConfirm: function() {
