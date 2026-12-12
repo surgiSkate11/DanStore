@@ -129,12 +129,12 @@
         
         if (action === 'toggle_estado') {
             title = isActive ? 'Suspender Empleado' : 'Reactivar Empleado';
-            message = isActive ? `¿Estás seguro de suspender el acceso de <strong>${username}</strong>? No podrá ingresar al sistema.` : `¿Deseas reactivar el acceso de <strong>${username}</strong> a la plataforma?`;
+            message = isActive ? `¿Estás seguro de suspender el acceso de <strong>${escaparHtml(username)}</strong>? No podrá ingresar al sistema.` : `¿Deseas reactivar el acceso de <strong>${escaparHtml(username)}</strong> a la plataforma?`;
             icon = isActive ? '<i class="bi bi-pause-circle-fill text-warning"></i>' : '<i class="bi bi-play-circle-fill text-success"></i>';
             confirmText = isActive ? 'Sí, Suspender' : 'Sí, Reactivar';
         } else if (action === 'eliminar') {
             title = 'Eliminar Definitivamente';
-            message = `¿Estás seguro de eliminar a <strong>${username}</strong>?<br><br><span class="text-danger small"><i class="bi bi-exclamation-triangle-fill"></i> Se borrará su cuenta y no podrá recuperarse. Las ventas que haya realizado se mantendrán en el sistema para tus reportes.</span>`;
+            message = `¿Estás seguro de eliminar a <strong>${escaparHtml(username)}</strong>?<br><br><span class="text-danger small"><i class="bi bi-exclamation-triangle-fill"></i> Se borrará su cuenta y no podrá recuperarse. Las ventas que haya realizado se mantendrán en el sistema para tus reportes.</span>`;
             icon = '<i class="bi bi-person-x-fill text-danger"></i>';
             confirmText = 'Sí, Eliminar';
         }

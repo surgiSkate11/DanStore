@@ -437,11 +437,14 @@
                 <div class="toast-content">
                     <div class="toast-icon">${TOAST_ICONS[type]}</div>
                     <div class="toast-message">
-                        <h6>${TOAST_TITLES[type]}</h6>
-                        <p>${message}</p>
+                        <h6></h6>
+                        <p></p>
                     </div>
                 </div>
             `;
+            // Título y mensaje como texto: pueden traer nombres que escribió un usuario.
+            toast.querySelector('h6').textContent = TOAST_TITLES[type];
+            toast.querySelector('p').textContent = message;
             
             document.body.appendChild(toast);
             
@@ -454,7 +457,13 @@
             }, duracion);
         }
         
-        // Función para mostrar un modal de confirmación genérico y elegante
+        // Escapa texto para insertarlo dentro de HTML (nombres que escribe un usuario).
+        function escaparHtml(valor) {
+            return String(valor ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+        }
+
+        // Modal de confirmación. `message` admite HTML de formato (negritas):
+        // todo dato que venga de un usuario se pasa por escaparHtml() antes.
         function showConfirmationModal({ title, message, icon, confirmText = 'Confirmar', onConfirm }) {
             const modalElement = document.getElementById('confirmationModal');
             if (!modalElement) return;
@@ -516,11 +525,14 @@
                 <div class="toast-content">
                     <div class="toast-icon">${TOAST_ICONS[type]}</div>
                     <div class="toast-message">
-                        <h6>${finalTitle}</h6>
-                        <p>${message}</p>
+                        <h6></h6>
+                        <p></p>
                     </div>
                 </div>
             `;
+            // Título y mensaje como texto: pueden traer nombres que escribió un usuario.
+            toast.querySelector('h6').textContent = finalTitle;
+            toast.querySelector('p').textContent = message;
             
             document.body.appendChild(toast);
             
