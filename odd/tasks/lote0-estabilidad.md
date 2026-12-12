@@ -15,3 +15,4 @@ Corrige la causa probable de "Algo salió mal", el cierre de sesión con 405 y u
 ## Log
 - L1: El usuario aprobó el plan por lotes: "Sí, empezá con el Lote 0 (Recomendado)". Decisiones del mismo momento: suscripción anual "Solo bloquear" y productos "No por ahora" (sin SKU). Esas son de otros lotes.
 - L2: El aviso de WhatsApp de 33 s (causa 4 del agente 2) ya está corregido en `main` (#42).
+- L3: Suite completa: 1121 tests con 8 fallos en 2 tests que daban por sentado el enlace GET de logout (`tests_interfaz` esperaba `href` a logout y la página de venta tomaba el primer `</form>`, que ahora es el del menú). Se ajustaron los dos tests al formulario POST; 23 OK.
