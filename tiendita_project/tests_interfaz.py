@@ -121,11 +121,13 @@ class MenuLateralDelDuenoTests(TestCase):
         # PRESERVE: lo que ya existía en el menú de usuario sigue ahí.
         pagina = analizar(self.client.get(reverse('lista_productos')))
         enlaces = hrefs(pagina)
-        for nombre in ('perfil', 'lista_roles', 'lista_empleados', 'logout'):
+        for nombre in ('perfil', 'lista_roles', 'lista_empleados'):
             self.assertIn(reverse(nombre), enlaces, nombre)
         html = self.client.get(reverse('lista_productos')).content.decode()
         self.assertIn('id="supportModal"', html)
-        self.assertIn('Cerrar Sesión', html)
+        # Cerrar sesión es un formulario POST (Django 5 no acepta GET en logout).
+        self.assertIn(f'<form method="post" action="{reverse("logout")}"', html)
+        self.assertIn('Cerrar sesión', html)
 
 
 class MenuDeSuperadminTests(TestCase):
