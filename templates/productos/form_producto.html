@@ -396,7 +396,7 @@
                 },
                 body: JSON.stringify({ nombre: nombre })
             })
-            .then(response => response.json())
+            .then(leerRespuestaJSON)
             .then(data => {
                 if (data.success) {
                     // Crear el nuevo Option para el Select

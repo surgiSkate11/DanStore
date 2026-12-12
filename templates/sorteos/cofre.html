@@ -746,7 +746,7 @@
                 'Content-Type': 'application/json'
             }
         })
-        .then(res => res.json())
+        .then(leerRespuestaJSON)
         .then(data => {
             if (data.error) throw new Error(data.error);
             
@@ -869,7 +869,7 @@
             headers: {'X-CSRFToken': getCookie('csrftoken')},
             body: formData
         })
-        .then(r => r.json())
+        .then(leerRespuestaJSON)
         .then(data => {
             if(data.success) {
                 intentosPremioActual = 0;

@@ -222,6 +222,7 @@ MIDDLEWARE = [
     'csp.middleware.CSPMiddleware',
 
     # Permissions-Policy y frame-ancestors de las vistas SAMEORIGIN.
+    'tiendita_project.middleware.ReferenciaPeticionMiddleware',
     'tiendita_project.middleware.CabecerasSeguridadMiddleware',
 
     'whitenoise.middleware.WhiteNoiseMiddleware',

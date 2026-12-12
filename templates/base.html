@@ -395,6 +395,8 @@
         
         // Sistema de notificaciones Toast global
         function showDjangoToast(message, tags) {
+            // Si recién se mostró el error que mandó el servidor, no lo tapa un aviso genérico.
+            if (window.__avisoServidorHasta && Date.now() < window.__avisoServidorHasta) return;
             // Mapeo de tags de Django a tipos de toast
             const typeMap = {
                 'error': 'error',
@@ -457,6 +459,29 @@
             }, duracion);
         }
         
+        // Lee la respuesta de un fetch. Si el servidor devolvió un error (403, 404, 429, 500),
+        // muestra un toast claro con el código de referencia y corta la cadena de .then().
+        async function leerRespuestaJSON(response) {
+            let datos = null;
+            try { datos = await response.clone().json(); } catch (e) { datos = null; }
+            if (response.ok && datos !== null) return datos;
+            const porEstado = {
+                403: 'No tienes permiso para hacer esto.',
+                404: 'No encontramos lo que buscas.',
+                429: 'Demasiados intentos. Espera un momento y vuelve a intentar.',
+            };
+            let mensaje = (datos && datos.error) || porEstado[response.status]
+                || 'Algo falló de nuestro lado. Intenta de nuevo en unos minutos.';
+            const referencia = (datos && datos.referencia) || response.headers.get('X-Referencia');
+            if (referencia && response.status >= 500) mensaje += ` (código ${referencia})`;
+            window.__avisoServidorHasta = 0;
+            showDjangoToast(mensaje, 'error');
+            window.__avisoServidorHasta = Date.now() + 1500;
+            const error = new Error(mensaje);
+            error.yaAvisado = true;
+            throw error;
+        }
+
         // Escapa texto para insertarlo dentro de HTML (nombres que escribe un usuario).
         function escaparHtml(valor) {
             return String(valor ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -493,6 +518,8 @@
         
         // Función showToast para compatibilidad con páginas de sorteos
         function showToast(message, type = 'warning', title = '') {
+            // Si recién se mostró el error que mandó el servidor, no lo tapa un aviso genérico.
+            if (window.__avisoServidorHasta && Date.now() < window.__avisoServidorHasta) return;
             const existingToast = document.querySelector('.toast-notification');
             if (existingToast) {
                 existingToast.remove();
