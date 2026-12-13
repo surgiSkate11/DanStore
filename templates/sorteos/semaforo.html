@@ -593,6 +593,8 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ participantes_data|json_script:"participantes-data" }}
+{{ premios_data|json_script:"premios-data" }}
 <script>
     // --- Utilidad de Sonido (Web Audio API) ---
     const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -641,8 +643,8 @@
     // ------------------------------------------
 
     const sorteoId = {{ sorteo.id }};
-    const participantes = {{ participantes_json|safe }};
-    const premiosData = {{ premios_json|safe }};
+    const participantes = JSON.parse(document.getElementById('participantes-data').textContent);
+    const premiosData = JSON.parse(document.getElementById('premios-data').textContent);
 
     // Filtrar premios no asignados dinámicamente
     let premios = premiosData.filter(p => !p.asignado);

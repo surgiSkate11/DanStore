@@ -52,7 +52,7 @@
                                     <li><a class="dropdown-item fw-semibold text-danger py-2 rounded" href="#" onclick="eliminarRol('{{ rol.id }}', '{{ rol.nombre|escapejs }}')"><i class="bi bi-trash-fill me-2"></i> Eliminar</a></li>
                                 </ul>
                             </div>
-                            <script type="application/json" id="perms_{{ rol.id }}">{{ rol.permisos_json|safe }}</script>
+                            {% with rol_id=rol.id|stringformat:"s" %}{% with perms_id="perms_"|add:rol_id %}{{ rol.permisos_detallados|json_script:perms_id }}{% endwith %}{% endwith %}
                         </div>
                         <div class="pt-2">
                             {% for mod in rol.modulos_permitidos.all %}

@@ -112,7 +112,6 @@ def detalle_sorteo(request, sorteo_id):
 @requiere_modulo('sorteos', accion='editar')
 def ejecutar_sorteo(request, sorteo_id):
     """Vista para ejecutar el sorteo en vivo"""
-    import json
     from django.db.models import Sum, Count
     from datetime import date
     
@@ -201,14 +200,16 @@ def ejecutar_sorteo(request, sorteo_id):
         
         # Ordenar por puntos descendente
         participantes_ranking.sort(key=lambda x: x['puntos'], reverse=True)
-        participantes_json = json.dumps(participantes_ranking)
+        participantes_data = participantes_ranking
     else:
-        participantes_json = json.dumps(list(participantes.values('id', 'nombre', 'telefono')))
+        participantes_data = list(participantes.values('id', 'nombre', 'telefono'))
     
     context = {
         'sorteo': sorteo,
-        'participantes_json': participantes_json,
-        'premios_json': json.dumps(premios_data),
+        # Se pasan como objetos y la plantilla los serializa con json_script,
+        # que escapa < > & para que un nombre no pueda cerrar el <script>.
+        'participantes_data': participantes_data,
+        'premios_data': premios_data,
         'premios_restantes': premios_restantes,
         'ganadores_count': resultados_count,
         'tipo': sorteo.tipo,
