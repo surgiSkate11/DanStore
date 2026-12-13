@@ -193,6 +193,9 @@ def crear_pedido_tienda(empresa, datos, cantidades):
         venta.calcular_total()
     except ValidationError as error:
         raise PedidoRechazado(_errores_de_validacion(error))
+    # Lote 3c (S4): constancia del pedido, en la misma transacción que lo crea (lo hace el cliente: sin usuario).
+    auditar(empresa, None, 'pedido_creado', venta, f'Pedido {venta.numero_factura} recibido en la tienda',
+            {'total': str(venta.total), 'unidades': sum(cantidades.values())})
     return venta
 
 

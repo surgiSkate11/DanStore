@@ -724,6 +724,9 @@ def saas_crear_registro(request, app_label, model_name):
         # S11: un comprobante solo nace del archivo que sube el dueño; uno creado a mano ensucia el historial.
         messages.error(request, "Los comprobantes de pago no se crean a mano: los registra el dueño al subirlos.")
         return redirect('saas_pagos')
+    if Modelo in MODELOS_FACTURACION:
+        messages.error(request, MENSAJE_FACTURACION_SOLO_LECTURA)
+        return redirect('saas_listar_registros', app_label=app_label, model_name=model_name)
 
     es_modelo_user = Modelo is User
 

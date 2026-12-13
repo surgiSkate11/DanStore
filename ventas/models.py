@@ -42,8 +42,26 @@ def redondear_dinero(valor):
 EXTENSIONES_COMPROBANTE = {'.jpg', '.png', '.webp'}
 
 
+class VentaQuerySet(models.QuerySet):
+    """Lote 3c (S5): el borrado masivo tampoco borra facturas (salvo las de la sincronización de Sheets)."""
+
+    def delete(self):
+        if self.exclude(origen='sheets').exists():
+            raise ValidationError("Las facturas no se borran: para deshacer una venta, anúlala.")
+        return super().delete()
+
+
+class DetalleVentaQuerySet(models.QuerySet):
+    def delete(self):
+        if self.exclude(venta__origen='sheets').exists():
+            raise ValidationError("Las facturas no se borran: para deshacer una venta, anúlala.")
+        return super().delete()
+
+
 class Venta(models.Model):
     """Modelo de ventas/facturas - Solo se crean cuando hay pago"""
+    objects = VentaQuerySet.as_manager()
+
     empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name='ventas')
     
     # CAMBIO 3.1: Numeración oficial
@@ -309,6 +327,8 @@ class Venta(models.Model):
 
 class DetalleVenta(models.Model):
     """Detalle de productos en cada venta"""
+    objects = DetalleVentaQuerySet.as_manager()
+
     venta = models.ForeignKey(Venta, on_delete=models.CASCADE, related_name='detalles', verbose_name="Venta")
     producto = models.ForeignKey(Producto, on_delete=models.PROTECT, verbose_name="Producto")
     precio_unitario = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="Precio")

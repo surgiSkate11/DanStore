@@ -215,3 +215,58 @@ class InmutabilidadTests(Base):
         self.assertIn('numero_factura', modelo_admin.get_readonly_fields(request, venta))
         inline = modelo_admin.get_inline_instances(request, venta)[0]
         self.assertFalse(inline.has_change_permission(request, venta))
+
+
+# ── Avisos de la verificación independiente (868176d) ────────────────────────────────────────────
+
+from .tests_pedido_publico import PedidoBase  # noqa: E402
+
+
+class AuditoriaPedidoTiendaTests(PedidoBase):
+    def test_crear_un_pedido_en_la_tienda_deja_auditoria_de_esa_empresa(self):
+        self.enviar(self.datos())
+        venta = Venta.objects.get()
+        registro = RegistroAuditoria.objects.get(accion='pedido_creado')
+        self.assertEqual((registro.empresa, registro.objeto_id, registro.usuario), (self.empresa, venta.pk, None))
+
+
+class BorradoMasivoTests(Base):
+    def test_borrar_por_queryset_no_borra_ventas_de_mostrador(self):
+        venta = self.vender()
+        with self.assertRaises(ValidationError):
+            Venta.objects.filter(pk=venta.pk).delete()
+        with self.assertRaises(ValidationError):
+            DetalleVenta.objects.filter(venta=venta).delete()
+        self.assertTrue(Venta.objects.filter(pk=venta.pk).exists())
+        self.assertEqual(DetalleVenta.objects.filter(venta=venta).count(), 2)
+
+    def test_borrar_por_queryset_si_borra_ventas_de_sheets(self):
+        venta = self.vender()
+        Venta.objects.filter(pk=venta.pk).update(origen='sheets')
+        Venta.objects.filter(pk=venta.pk).delete()
+        self.assertFalse(Venta.objects.filter(pk=venta.pk).exists())
+
+
+class AdminVentaAnuladaTests(Base):
+    def test_una_venta_anulada_es_toda_de_solo_lectura_en_el_admin(self):
+        venta = self.vender()
+        Venta.objects.filter(pk=venta.pk).update(estado='anulada')
+        modelo_admin = admin.site._registry[Venta]
+        pedido = RequestFactory().get('/')
+        pedido.user = User.objects.create_superuser('root', 'r@example.com', 'Clave-prueba-123')
+        solo_lectura = set(modelo_admin.get_readonly_fields(pedido, Venta.objects.get(pk=venta.pk)))
+        self.assertTrue({'notas', 'descuento', 'metodo_pago'} <= solo_lectura)
+        self.assertFalse(modelo_admin.has_change_permission(pedido, Venta.objects.get(pk=venta.pk)))
+
+
+class CrudGenericoCrearTests(Base):
+    def test_el_crud_generico_no_crea_ventas(self):
+        root = User.objects.create_superuser('root', 'r@example.com', 'Clave-prueba-123')
+        self.client.force_login(root)
+        for modelo in ('venta', 'detalleventa', 'comprobantepago'):
+            with self.subTest(modelo=modelo):
+                antes = Venta.objects.count(), DetalleVenta.objects.count()
+                respuesta = self.client.post(reverse('saas_crear_registro', args=['ventas', modelo]), {})
+                self.assertEqual(respuesta.status_code, 302)
+                self.assertIn('Las facturas no se editan ni se borran desde aquí', self.mensajes(respuesta))
+                self.assertEqual((Venta.objects.count(), DetalleVenta.objects.count()), antes)

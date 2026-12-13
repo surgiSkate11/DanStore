@@ -37,8 +37,15 @@ class VentaAdmin(admin.ModelAdmin):
 
     def get_readonly_fields(self, request, obj=None):
         # Lote 3c (S5): datos fijos de una factura emitida.
+        if obj is not None and obj.estado == 'anulada':
+            return [f.name for f in self.model._meta.fields]  # una venta anulada no cambia en nada
         fijos = ['numero_factura', 'empresa', 'cliente', 'porcentaje_iva'] if obj else []
         return list(self.readonly_fields) + fijos
+
+    def has_change_permission(self, request, obj=None):
+        if obj is not None and obj.estado == 'anulada':
+            return False  # se puede ver, no guardar (evita el 500 de Venta.save)
+        return super().has_change_permission(request, obj)
 
     def has_delete_permission(self, request, obj=None):
         return False  # las facturas se anulan, no se borran
