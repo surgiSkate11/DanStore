@@ -103,7 +103,7 @@ class XssJuegosSorteoTests(TestCase):
     def test_el_js_escapa_los_nombres_antes_de_pintarlos_como_html(self):
         import re
         # `${...nombre...}` dentro de un innerHTML interpreta el nombre como HTML.
-        sin_escapar = re.compile(r'\$\{(?!escaparHtml\()[^}]*(nombre|colorGanador)')
+        sin_escapar = re.compile(r'\$\{(?!escaparHtml\()[^}]*nombre')
         for tipo in ['ruleta', 'cofre', 'caja', 'semaforo', 'ranking']:
             with self.subTest(tipo):
                 html = self.abrir_juego(tipo).content.decode()

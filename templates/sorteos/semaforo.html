@@ -811,7 +811,7 @@
                 // Selección verdaderamente aleatoria entre los 3 colores
                 const colorGanador = ordenLuces[Math.floor(Math.random() * ordenLuces.length)];
                 
-                document.getElementById(`luz-${escaparHtml(colorGanador)}`).classList.add('active');
+                document.getElementById(`luz-${colorGanador}`).classList.add('active');
                 
                 premioActual = premios.find(p => p.color === colorGanador);
                 
