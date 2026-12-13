@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Sorteos - Tiendita{% endblock %}
+{% block title %}Sorteos - {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -323,7 +323,7 @@
             </div>
             <div class="col-md-4 text-end" style="position: relative; z-index: 1;">
                 <a href="{% url 'crear_sorteo' %}" class="btn btn-primary-soft btn-lg">
-                    <i class="bi bi-plus-circle-fill"></i> Crear Sorteo
+                    <i class="bi bi-plus-circle-fill"></i> Nuevo sorteo
                 </a>
             </div>
         </div>
@@ -382,7 +382,7 @@
                         
                         <div class="d-grid gap-2 mt-auto pt-4">
                             <a href="{% url 'ejecutar_sorteo' sorteo.id %}" class="btn btn-iniciar-sorteo fs-6 d-flex align-items-center justify-content-center gap-2">
-                                <i class="bi bi-play-fill fs-5"></i> Iniciar Sorteo
+                                <i class="bi bi-play-fill fs-5"></i> Jugar sorteo
                             </a>
                             <a href="{% url 'detalle_sorteo' sorteo.id %}" class="btn btn-light fw-semibold" style="border: 2px solid #e5e7eb; border-radius: 12px; padding: 0.75rem; color: #4b5563;">
                                 <i class="bi bi-eye"></i> Ver Detalles
@@ -399,7 +399,7 @@
             <h4 class="mb-2">No hay sorteos activos</h4>
             <p class="text-muted mb-4">Crea tu primer sorteo para comenzar a interactuar con tus clientes</p>
             <a href="{% url 'crear_sorteo' %}" class="btn btn-primary btn-lg shadow-sm" style="border-radius: 12px; font-weight: 600;">
-                <i class="bi bi-plus-circle"></i> Crear Primer Sorteo
+                <i class="bi bi-plus-circle"></i> Nuevo sorteo
             </a>
         </div>
         {% endif %}

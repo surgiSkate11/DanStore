@@ -189,7 +189,7 @@
                     <!-- Paletas Rápidas -->
                     <div class="mb-4 mt-2">
                         <label class="form-label d-block text-muted small text-uppercase fw-bold mb-1">Sugerencias de Combinación</label>
-                        <p class="text-muted mb-2" style="font-size: 0.72rem;">Cada tarjeta muestra cómo se verá: barra de header, fondo y acento de marca.</p>
+                        <p class="text-muted mb-2" style="font-size: 0.72rem;">Cada tarjeta muestra cómo se verá: barra superior, fondo y acento de marca.</p>
                         <div class="row g-2" id="paletaGrid">
                             <div class="col-6 col-md-4">
                                 <button type="button" class="palette-card" id="paleta-luxury" onclick="aplicarPaleta('luxury', '#1e3a8a', '#f8fafc', '#0b1220', '#0f172a')">
@@ -201,7 +201,7 @@
                                         <div class="palette-mock-line" style="background:#0f172a;"></div>
                                         <div class="palette-mock-pill" style="background:#1e3a8a;"></div>
                                     </div>
-                                    <div class="palette-name">Luxury Tech</div>
+                                    <div class="palette-name">Tecnológico</div>
                                 </button>
                             </div>
                             <div class="col-6 col-md-4">
@@ -214,7 +214,7 @@
                                         <div class="palette-mock-line" style="background:#1e293b;"></div>
                                         <div class="palette-mock-pill" style="background:#4f46e5;"></div>
                                     </div>
-                                    <div class="palette-name">Soft Premium</div>
+                                    <div class="palette-name">Claro</div>
                                 </button>
                             </div>
                             <div class="col-6 col-md-4">
@@ -227,7 +227,7 @@
                                         <div class="palette-mock-line" style="background:#f8fafc;"></div>
                                         <div class="palette-mock-pill" style="background:#3b82f6;"></div>
                                     </div>
-                                    <div class="palette-name">Dark Premium</div>
+                                    <div class="palette-name">Oscuro</div>
                                 </button>
                             </div>
                             <div class="col-6 col-md-4">
@@ -240,7 +240,7 @@
                                         <div class="palette-mock-line" style="background:#431407;"></div>
                                         <div class="palette-mock-pill" style="background:#ea580c;"></div>
                                     </div>
-                                    <div class="palette-name">Warm Premium</div>
+                                    <div class="palette-name">Cálido</div>
                                 </button>
                             </div>
                             <div class="col-6 col-md-4">
@@ -253,7 +253,7 @@
                                         <div class="palette-mock-line" style="background:#500724;"></div>
                                         <div class="palette-mock-pill" style="background:#be185d;"></div>
                                     </div>
-                                    <div class="palette-name">Rose Elegance</div>
+                                    <div class="palette-name">Rosa</div>
                                 </button>
                             </div>
                             <div class="col-6 col-md-4">
@@ -266,7 +266,7 @@
                                         <div class="palette-mock-line" style="background:#052e16;"></div>
                                         <div class="palette-mock-pill" style="background:#059669;"></div>
                                     </div>
-                                    <div class="palette-name">Emerald Fresh</div>
+                                    <div class="palette-name">Esmeralda</div>
                                 </button>
                             </div>
                             <div class="col-6 col-md-4">
@@ -279,7 +279,7 @@
                                         <div class="palette-mock-line" style="background:#171717;"></div>
                                         <div class="palette-mock-pill" style="background:#171717;"></div>
                                     </div>
-                                    <div class="palette-name">Minimal Mono</div>
+                                    <div class="palette-name">Minimalista</div>
                                 </button>
                             </div>
                             <div class="col-6 col-md-4">
@@ -292,7 +292,7 @@
                                         <div class="palette-mock-line" style="background:#4c0519;"></div>
                                         <div class="palette-mock-pill" style="background:#f43f5e;"></div>
                                     </div>
-                                    <div class="palette-name">Sunset Coral</div>
+                                    <div class="palette-name">Coral</div>
                                 </button>
                             </div>
                         </div>
@@ -305,7 +305,7 @@
                     </div>
                     
                     <div class="mb-3">
-                        <label class="form-label">Título de la Tienda (Hero)</label>
+                        <label class="form-label">Título de la Tienda (portada)</label>
                         <input type="text" name="landing_titulo" id="landingTitulo" class="form-control" value="{{ empresa.landing_titulo|default:empresa.nombre }}" placeholder="Ej: {{ empresa.nombre }}">
                     </div>
                     <div class="mb-0">
@@ -373,7 +373,7 @@
                         <label class="form-label" for="umbralStockBajo">Poco stock (unidades)</label>
                         <input type="number" name="umbral_stock_bajo" id="umbralStockBajo" class="form-control{% if error_umbral_stock %} is-invalid{% endif %}" min="1" max="1000" step="1" value="{{ umbral_stock_bajo_valor|default:empresa.umbral_stock_bajo|default_if_none:2 }}">
                         {% if error_umbral_stock %}<div class="invalid-feedback d-block">{{ error_umbral_stock }}</div>{% endif %}
-                        <small class="text-muted d-block mt-1">Un producto con estas unidades o menos aparece en «Stock por agotarse» del Dashboard. Entre 1 y 1000; por defecto 2.</small>
+                        <small class="text-muted d-block mt-1">Un producto con estas unidades o menos aparece en «Stock por agotarse» del Inicio. Entre 1 y 1000; por defecto 2.</small>
                     </div>
                 </div>
 

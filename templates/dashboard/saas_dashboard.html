@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Panel de Control | {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
+{% block title %}Panel | {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
 
 {% block extra_css %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -362,7 +362,7 @@
             <div class="ds-card ds-kpi">
                 <div class="ds-kpi-top"><span class="ds-kpi-label">Empresas totales</span><span class="ds-kpi-icon ic-brand"><i class="bi bi-buildings-fill"></i></span></div>
                 <div class="ds-kpi-value">{{ total_empresas }}</div>
-                <div class="ds-kpi-foot"><span>Inquilinos registrados en la plataforma</span></div>
+                <div class="ds-kpi-foot"><span>Empresas registradas en la plataforma</span></div>
             </div>
         </div>
         <div class="col-md-4">
@@ -404,7 +404,7 @@
     <div class="saas-card overflow-hidden">
         <div class="table-header">
             <h4 class="section-title">
-                <i class="bi bi-journal-check text-primary"></i> Directorio de Inquilinos
+                <i class="bi bi-journal-check text-primary"></i> Directorio de empresas
             </h4>
             <a href="{% url 'exportar_empresas_csv' %}" class="btn-export">
                 <i class="bi bi-cloud-download"></i> Exportar CSV
@@ -414,7 +414,7 @@
             <table class="fintech-table">
                 <thead>
                     <tr>
-                        <th>Empresa / Inquilino</th>
+                        <th>Empresa</th>
                         <th>Plan</th>
                         <th>Facturación</th>
                         <th>Vencimiento</th>
