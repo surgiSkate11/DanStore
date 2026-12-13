@@ -46,7 +46,8 @@ class AlmacenamientoTests(SimpleTestCase):
     def test_backends_configurados(self):
         self.assertEqual(
             settings.STORAGES['default']['BACKEND'],
-            'cloudinary_storage.storage.MediaCloudinaryStorage',
+            # Subclase de cloudinary_storage con tiempo límite (diagnóstico 10.6).
+            'tiendita_project.storage.MediaCloudinaryStorage',
         )
         self.assertEqual(
             settings.STORAGES['staticfiles']['BACKEND'],
