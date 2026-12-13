@@ -600,19 +600,18 @@ class EstadoSoloPorElPanelTests(PanelBase):
     def test_el_admin_de_venta_muestra_el_estado_solo_de_lectura(self):
         self.assertIn('estado', admin.site._registry[Venta].readonly_fields)
 
-    def test_el_editor_generico_de_venta_no_tiene_el_campo_estado_y_no_lo_acepta(self):
+    def test_el_editor_generico_no_edita_ventas_ni_su_estado(self):
+        # Lote 3c (S5): las facturas son de solo lectura en el CRUD genérico (antes se editaban sin el estado).
         cliente = self._superadmin()
         url = reverse('saas_editar_registro', args=['ventas', 'venta', self.venta.pk])
+        lista = reverse('saas_listar_registros', args=['ventas', 'venta'])
         respuesta = cliente.get(url)
-        self.assertEqual(respuesta.status_code, 200)
-        formulario = respuesta.context['form']
-        self.assertNotIn('estado', formulario.fields)
-        self.assertIn('notas', formulario.fields)
-        datos = {campo: formulario.initial.get(campo) for campo in formulario.fields}
-        datos = {campo: ('' if valor is None else valor) for campo, valor in datos.items()}
-        datos.update({'estado': 'listo', 'notas': 'cambio de prueba'})
-        cliente.post(url, datos)
-        self.assertEqual(Venta.objects.get(pk=self.venta.pk).notas, 'cambio de prueba')  # la edición sí se guardó
+        self.assertRedirects(respuesta, lista, fetch_redirect_response=False)
+        notas_antes = Venta.objects.get(pk=self.venta.pk).notas
+        respuesta = cliente.post(url, {'estado': 'listo', 'notas': 'cambio de prueba'}, follow=True)
+        self.assertIn('Las facturas no se editan ni se borran desde aquí',
+                      ' '.join(str(m) for m in respuesta.context['messages']))
+        self.assertEqual(Venta.objects.get(pk=self.venta.pk).notas, notas_antes)
         self.assertEqual(self.estado(), 'pendiente_pago')
 
     def test_otro_modelo_sigue_editandose_con_todos_sus_campos(self):

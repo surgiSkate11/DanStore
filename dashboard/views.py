@@ -41,7 +41,7 @@ from productos.models import Producto
 from tiendita_project.utils import form_errors_to_messages
 from usuarios.models import ModuloSaaS, RolEmpresa
 from usuarios.utils import es_superadmin
-from ventas.models import ESTADOS_COBRADOS, Venta, DetalleVenta
+from ventas.models import ESTADOS_COBRADOS, ComprobantePago, Venta, DetalleVenta
 from ventas.pedidos import porcentaje_iva_tienda
 
 from dashboard import estadisticas as est
@@ -1006,6 +1006,12 @@ def saas_rechazar_pago(request, pago_id):
     return redirect('saas_pagos')
 
 
+# Lote 3c (S5): las facturas y sus pagos no se editan ni se borran desde el CRUD genérico.
+MODELOS_FACTURACION = (Venta, DetalleVenta, ComprobantePago)
+MENSAJE_FACTURACION_SOLO_LECTURA = ("Las facturas no se editan ni se borran desde aquí: "
+                                    "se corrigen o anulan desde Ventas, y los pedidos desde el panel de pedidos.")
+
+
 @login_required
 def saas_editar_registro(request, app_label, model_name, object_id):
     """Fábrica de Edición: Edita cualquier registro existente de manera automática"""
@@ -1023,6 +1029,9 @@ def saas_editar_registro(request, app_label, model_name, object_id):
         # S11: aprobar o rechazar renueva o informa al dueño; editar el estado a mano no haría nada de eso.
         messages.error(request, "Los comprobantes de pago no se editan: apruébalos o recházalos desde Pagos.")
         return redirect('saas_pagos')
+    if Modelo in MODELOS_FACTURACION:
+        messages.error(request, MENSAJE_FACTURACION_SOLO_LECTURA)
+        return redirect('saas_listar_registros', app_label=app_label, model_name=model_name)
     es_modelo_user = Modelo is User
 
     if es_modelo_user:
@@ -1104,6 +1113,9 @@ def saas_eliminar_registro(request, app_label, model_name, object_id):
         return redirect('saas_control_panel')
 
     instancia = get_object_or_404(Modelo, id=object_id)
+    if request.method == 'POST' and Modelo in MODELOS_FACTURACION:
+        messages.error(request, MENSAJE_FACTURACION_SOLO_LECTURA)
+        return redirect('saas_listar_registros', app_label=app_label, model_name=model_name)
     if request.method == 'POST':
         if Modelo in MODELOS_SIN_BORRADO:
             messages.error(

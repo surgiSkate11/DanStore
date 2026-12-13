@@ -18,6 +18,8 @@ from django.http import Http404
 from django.utils import timezone
 
 from asistente.avisos import programar_aviso_pedido_pagado
+
+from .auditoria import auditar
 from clientes.models import Cliente
 from productos.models import Producto
 from ventas.models import CANALES_PEDIDO, ComprobantePago, ConfiguracionFactura, DetalleVenta, Venta
@@ -444,6 +446,7 @@ def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None
         if transicion.comprobante_a and str(comprobante.pk) != str(comprobante_id or '').strip():
             raise AccionRechazada(MENSAJE_COMPROBANTE_CAMBIO)
 
+        estado_previo = venta.estado
         retenia = venta.estado in ESTADOS_CON_STOCK_RETENIDO
         retiene = transicion.hasta in ESTADOS_CON_STOCK_RETENIDO
         if retiene and not retenia:
@@ -465,4 +468,8 @@ def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None
             venta.save(update_fields=['estado', 'actualizado_en'])
             if transicion.hasta == 'pagado':
                 programar_aviso_pedido_pagado(venta)  # 4.3.0: después del commit, sin poder revertirlo
+        # Lote 3c (S4): cada acción del panel deja constancia, en la misma transacción.
+        auditar(empresa, usuario, f'pedido_{accion}', venta, f'Pedido {venta.numero_factura}: {transicion.mensaje}',
+                {'de': estado_previo, 'a': venta.estado, 'stock': 'descontado' if retiene and not retenia else
+                 'devuelto' if retenia and not retiene else 'sin cambios'})
     return transicion.mensaje

@@ -206,9 +206,16 @@
             </a>
             
             {% if venta.origen != 'sheets' %}
+            {% if venta.estado != 'anulada' %}
             <a href="{% url 'editar_venta' venta.id %}" class="btn btn-action-edit fw-semibold rounded-pill px-3">
                 <i class="bi bi-pencil-square"></i> Editar Venta
             </a>
+            {% endif %}
+            {% if venta.estado == 'completada' and venta.canal == 'mostrador' %}
+            <a href="{% url 'anular_venta' venta.id %}" class="btn btn-light text-danger border fw-semibold rounded-pill px-3">
+                <i class="bi bi-x-octagon"></i> Anular venta
+            </a>
+            {% endif %}
             {% else %}
             <button type="button" class="btn fw-semibold rounded-pill px-3" style="background-color: #f3f4f6; color: #9ca3af; border: 1px solid #e5e7eb; cursor: not-allowed;" onclick="showDjangoToast('Esta factura proviene de una fuente externa ({{ venta.get_origen_display|default:'Sheets/Excel/CSV' }}) y no puede ser editada desde el sistema.', 'warning')">
                 <i class="bi bi-pencil-square"></i> No Editable
