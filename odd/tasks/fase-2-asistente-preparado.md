@@ -17,10 +17,10 @@ Base de diseño: `odd/diagnostico/agente-1-asistente-ia.md` (costos verificados 
 
 ## Tasks
 
-- T1 · S2, S4, S6, S9 · modelos (ConfigAsistente, LimiteAsistentePlan, RespuestaGuardada, MensajeRecibido, ConsumoIA), migración, cuota y guía · commit: pendiente
-- T2 · S3, S7 · adaptador de IA (interfaz, falso, Gemini sin activar) y botones/listas en el adaptador de WhatsApp · commit: pendiente
-- T3 · S1, S5, S7 · motor de conversación y webhook con firma (apagado por defecto) · commit: pendiente
-- T4 · S8 · documento de arquitectura, costos y activación · commit: pendiente
+- T1 · S2, S4, S6, S9 · modelos (ConfigAsistente, LimiteAsistentePlan, RespuestaGuardada, MensajeRecibido, ConsumoIA), migración, cuota y guía · commit: 1150905 + ff68f6e (admin solo superadmin)
+- T2 · S3, S7 · adaptador de IA (interfaz, falso, Gemini sin activar) y botones/listas en el adaptador de WhatsApp · commit: 08e6b70
+- T3 · S1, S5, S7 · motor de conversación y webhook con firma (apagado por defecto) · commit: 931d13c
+- T4 · S8 · documento de arquitectura, costos y activación · commit: este commit (docs/Asistente IA por WhatsApp — arquitectura y activación.md)
 
 ## Log
 
@@ -36,3 +36,4 @@ Base de diseño: `odd/diagnostico/agente-1-asistente-ia.md` (costos verificados 
  - Entregable: documento corto con arquitectura, costos estimados (IA + mensajes de WhatsApp) y lo que falta para activarlo."
 - L2 (decisión del dueño, 2026-12-12): "Fase 2 ya; Fase 1 al cerrar el Lote 3" y Fase 3 "Cuenta por empresa".
 - L3: Engram no disponible en esta sesión (HTTP 404 del contrato); no hay espejo en memoria.
+- L4: T3 RED no observado antes del código; compensado con mutación (firma_valida -> True hace fallar 2 pruebas). Slice > 400 líneas: 4 commits de unidades separadas para revisar por commit.
