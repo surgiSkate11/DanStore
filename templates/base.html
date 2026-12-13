@@ -18,6 +18,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     
     {% load static %}
+    <script>
+        /* Estado del menú lateral (abierto, iconos u oculto): se aplica antes de pintar para evitar el parpadeo. */
+        (function () {
+            var modo = 'abierto';
+            try {
+                var guardado = localStorage.getItem('ds.menu');
+                if (guardado === 'iconos' || guardado === 'oculto') { modo = guardado; }
+            } catch (e) { /* sin localStorage: se queda abierto */ }
+            document.documentElement.setAttribute('data-menu', modo);
+        })();
+    </script>
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
     <script src="{% static 'js/interfaz.js' %}" defer></script>
     
@@ -292,16 +303,6 @@
         {% block content %}{% endblock %}
     </main>
 
-    <!-- Footer -->
-    {% if user.is_authenticated and request.resolver_match.url_name != 'gestionar_premios' %}
-    <footer class="ds-pie">
-        <div class="container text-center">
-            <p class="mb-0" style="font-size: 0.875rem; color: var(--ds-text-muted);">
-                &copy; {% now "Y" %} <strong style="color: var(--ds-accent);">{{ app_name|default:"Tiendita SaaS" }}</strong> - Sistema de Gestión de Inventario
-            </p>
-        </div>
-    </footer>
-    {% endif %}
     {% if user.is_authenticated %}
     </div><!-- /.ds-col -->
     </div><!-- /.ds-shell -->

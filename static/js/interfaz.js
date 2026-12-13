@@ -1,4 +1,5 @@
-/* Interfaz (5.1.0): color de marca del negocio y filtro del menú lateral.
+/* Interfaz (5.1.0): color de marca del negocio, filtro del menú lateral y menú lateral de tres estados
+   (abierto, iconos y oculto; localStorage['ds.menu']) con grupos en acordeón (localStorage['ds.menu.grupos']).
    El color llega solo como texto en <body data-brand-color="...">. Aquí se valida
    (#RRGGBB) y recién entonces se convierte en variables CSS; nunca se imprime en un <style>. */
 (function () {
@@ -59,13 +60,193 @@
         return (texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     }
 
+    // ---- Menú lateral: estado, grupos y tooltip -------------------------------------------------
+    var CLAVE_MODO = 'ds.menu';
+    var CLAVE_GRUPOS = 'ds.menu.grupos';
+    var MODOS = ['abierto', 'iconos', 'oculto'];
+    // La etiqueta dice lo que hará el botón al pulsarlo (abierto → iconos → oculto → abierto).
+    var ETIQUETAS = { abierto: 'Contraer menú', iconos: 'Ocultar menú', oculto: 'Mostrar menú' };
+
+    function normalizarModo(modo) {
+        return MODOS.indexOf(modo) !== -1 ? modo : 'abierto';
+    }
+
+    function siguienteModo(modo) {
+        return MODOS[(MODOS.indexOf(normalizarModo(modo)) + 1) % MODOS.length];
+    }
+
+    function etiquetaModo(modo) {
+        return ETIQUETAS[normalizarModo(modo)];
+    }
+
+    function leerAlmacen(clave, almacen) {
+        try { return (almacen || window.localStorage).getItem(clave); } catch (e) { return null; }
+    }
+
+    function guardarAlmacen(clave, valor, almacen) {
+        try { (almacen || window.localStorage).setItem(clave, valor); } catch (e) { /* sin localStorage: no se recuerda */ }
+    }
+
+    function leerModo(almacen) {
+        return normalizarModo(leerAlmacen(CLAVE_MODO, almacen));
+    }
+
+    function leerGrupos(almacen) {
+        try {
+            var datos = JSON.parse(leerAlmacen(CLAVE_GRUPOS, almacen) || '{}');
+            return datos && typeof datos === 'object' && !Array.isArray(datos) ? datos : {};
+        } catch (e) { return {}; }
+    }
+
+    // Un grupo se ve abierto si es el de la página actual, si el usuario lo dejó abierto o mientras se filtra.
+    function grupoAbierto(activo, guardado, filtrando) {
+        return !!(filtrando || activo || guardado === true);
+    }
+
+    function sinMovimiento() {
+        return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function iniciarModoDelMenu() {
+        var boton = document.querySelector('[data-ds-menu-modo]');
+        var html = document.documentElement;
+        var modo = leerModo();
+
+        function aplicar() {
+            html.setAttribute('data-menu', modo);
+            if (!boton) return;
+            var etiqueta = etiquetaModo(modo);
+            boton.setAttribute('aria-expanded', modo === 'abierto' ? 'true' : 'false');
+            boton.setAttribute('aria-label', etiqueta);
+            boton.setAttribute('title', etiqueta);
+        }
+
+        aplicar();
+        if (boton) {
+            boton.addEventListener('click', function () {
+                modo = siguienteModo(modo);
+                guardarAlmacen(CLAVE_MODO, modo);
+                aplicar();
+            });
+        }
+    }
+
+    function ponerGrupo(grupo, abierto, animar) {
+        var boton = grupo.querySelector('.ds-grupo__boton');
+        var cuerpo = grupo.querySelector('.ds-grupo__cuerpo');
+        var lista = cuerpo ? cuerpo.querySelector('.ds-lista') : null;
+        if (!boton || !cuerpo || !lista) return;
+        boton.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+        var turno = (cuerpo._dsTurno = (cuerpo._dsTurno || 0) + 1);
+        if (!animar || sinMovimiento()) {
+            cuerpo.removeAttribute('data-anima');
+            cuerpo.setAttribute('data-abierto', abierto ? 'true' : 'false');
+            lista.hidden = !abierto;
+            return;
+        }
+        var terminado = false;
+        function terminar() {
+            if (terminado || cuerpo._dsTurno !== turno) return;
+            terminado = true;
+            cuerpo.removeEventListener('transitionend', terminar);
+            cuerpo.removeAttribute('data-anima');
+            if (!abierto) lista.hidden = true;
+        }
+        cuerpo.setAttribute('data-anima', '');
+        cuerpo.addEventListener('transitionend', terminar);
+        window.setTimeout(terminar, 350);
+        if (abierto) {
+            lista.hidden = false;
+            void cuerpo.offsetHeight; // fija la altura 0fr antes de pasar a 1fr
+        }
+        cuerpo.setAttribute('data-abierto', abierto ? 'true' : 'false');
+    }
+
+    // Acordeón del menú. Devuelve la función que reaplica el estado (con o sin filtro activo).
+    function iniciarGrupos(menu) {
+        var grupos = Array.prototype.slice.call(menu.querySelectorAll('[data-ds-grupo]'))
+            .filter(function (g) { return g.querySelector('.ds-grupo__boton'); });
+        var guardados = leerGrupos();
+        var filtrando = false;
+
+        function reaplicar(animar) {
+            grupos.forEach(function (g) {
+                var id = g.getAttribute('data-grupo');
+                ponerGrupo(g, grupoAbierto(g.getAttribute('data-activo') === 'true', guardados[id], filtrando), animar);
+            });
+        }
+
+        grupos.forEach(function (g) {
+            var boton = g.querySelector('.ds-grupo__boton');
+            boton.addEventListener('click', function () {
+                var abrir = boton.getAttribute('aria-expanded') !== 'true';
+                ponerGrupo(g, abrir, true);
+                // Mientras se filtra todo se ve abierto: esa apertura no se guarda como preferencia.
+                if (!filtrando) {
+                    guardados[g.getAttribute('data-grupo')] = abrir;
+                    guardarAlmacen(CLAVE_GRUPOS, JSON.stringify(guardados));
+                }
+            });
+        });
+
+        reaplicar(false);
+        return function (estaFiltrando) {
+            filtrando = !!estaFiltrando;
+            reaplicar(false);
+        };
+    }
+
+    // Tooltip del modo iconos: aparece con el mouse y con el foco del teclado (Escape lo cierra).
+    function iniciarTooltipDelMenu(menu) {
+        var tip = document.createElement('div');
+        tip.id = 'ds-tip';
+        tip.className = 'ds-tip';
+        tip.setAttribute('aria-hidden', 'true'); // el nombre accesible ya está en el texto visually-hidden
+        tip.hidden = true;
+        document.body.appendChild(tip);
+
+        function enModoIconos() {
+            return document.documentElement.getAttribute('data-menu') === 'iconos' &&
+                !!window.matchMedia && window.matchMedia('(min-width: 1200px)').matches;
+        }
+        function etiquetaDe(enlace) {
+            var rotulo = enlace.querySelector('span');
+            var nodo = rotulo ? rotulo.firstChild : null;
+            var texto = nodo && nodo.nodeType === 3 ? nodo.nodeValue : (rotulo || enlace).textContent;
+            return (texto || '').trim();
+        }
+        function mostrar(enlace) {
+            if (!enModoIconos()) return;
+            var texto = etiquetaDe(enlace);
+            if (!texto) return;
+            var caja = enlace.getBoundingClientRect();
+            tip.textContent = texto;
+            tip.style.left = Math.round(caja.right + 8) + 'px';
+            tip.style.top = Math.round(caja.top + caja.height / 2) + 'px';
+            tip.hidden = false;
+        }
+        function ocultar() { tip.hidden = true; }
+        function enlaceDe(e) { return e.target && e.target.closest ? e.target.closest('.ds-link') : null; }
+
+        menu.addEventListener('mouseover', function (e) { var a = enlaceDe(e); if (a) mostrar(a); });
+        menu.addEventListener('mouseout', ocultar);
+        menu.addEventListener('focusin', function (e) { var a = enlaceDe(e); if (a) mostrar(a); else ocultar(); });
+        menu.addEventListener('focusout', ocultar);
+        menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') ocultar(); });
+        var cuerpo = menu.querySelector('.ds-sidebar__body');
+        if (cuerpo) cuerpo.addEventListener('scroll', ocultar);
+    }
+
     function iniciarFiltroDeMenu() {
         var campos = Array.prototype.slice.call(document.querySelectorAll('[data-ds-filtro]'));
         var menu = document.getElementById('ds-menu');
-        if (!campos.length || !menu) return;
+        if (!menu) return;
         var items = Array.prototype.slice.call(menu.querySelectorAll('[data-ds-item]'));
         var grupos = Array.prototype.slice.call(menu.querySelectorAll('[data-ds-grupo]'));
         var vacio = document.getElementById('ds-menu-vacio');
+        var reaplicarGrupos = iniciarGrupos(menu);
+        iniciarTooltipDelMenu(menu);
+        if (!campos.length) return;
 
         function filtrar(texto) {
             var q = normalizar(texto);
@@ -78,6 +259,8 @@
             grupos.forEach(function (g) {
                 g.hidden = !g.querySelector('[data-ds-item]:not([hidden])');
             });
+            // Mientras se filtra se abren todos los grupos; al borrar el texto vuelve el estado guardado.
+            reaplicarGrupos(!!q);
             if (vacio) vacio.hidden = visibles > 0 || !q;
         }
 
@@ -100,6 +283,7 @@
 
     function iniciar() {
         aplicarColor();
+        iniciarModoDelMenu();
         iniciarFiltroDeMenu();
     }
 
@@ -111,4 +295,13 @@
 
     // Para pruebas en el navegador.
     window.interfazMarca = { paleta: paleta };
+    window.interfazMenu = {
+        MODOS: MODOS,
+        normalizarModo: normalizarModo,
+        siguienteModo: siguienteModo,
+        etiquetaModo: etiquetaModo,
+        leerModo: leerModo,
+        leerGrupos: leerGrupos,
+        grupoAbierto: grupoAbierto
+    };
 })();
