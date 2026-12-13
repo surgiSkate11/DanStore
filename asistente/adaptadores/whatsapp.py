@@ -37,6 +37,26 @@ class AdaptadorWhatsApp:
     def enviar_plantilla(self, canal, numero, nombre, idioma, parametros):
         raise NotImplementedError
 
+    def enviar_botones(self, canal, numero, texto, botones):
+        """Hasta 3 botones de respuesta: `botones` = [(id, título de hasta 20 caracteres)]."""
+        raise NotImplementedError
+
+    def enviar_lista(self, canal, numero, texto, boton, filas):
+        """Lista de hasta 10 filas: `filas` = [(id, título de hasta 24, descripción de hasta 72)]."""
+        raise NotImplementedError
+
+
+def _validar_botones(botones):
+    if not 1 <= len(botones) <= 3 or any(not 1 <= len(titulo) <= 20 for _, titulo in botones):
+        raise ErrorPermanente('WhatsApp admite de 1 a 3 botones con títulos de hasta 20 caracteres.')
+
+
+def _validar_lista(boton, filas):
+    if not 1 <= len(boton) <= 20:
+        raise ErrorPermanente('El botón de la lista admite hasta 20 caracteres.')
+    if not 1 <= len(filas) <= 10 or any(not 1 <= len(t) <= 24 or len(d or '') > 72 for _, t, d in filas):
+        raise ErrorPermanente('WhatsApp admite de 1 a 10 filas con títulos de hasta 24 caracteres.')
+
 
 def _validar_canal(canal):
     if canal is None:
@@ -62,6 +82,27 @@ class WhatsAppCloud(AdaptadorWhatsApp):
                     'type': 'body',
                     'parameters': [{'type': 'text', 'text': str(p)} for p in parametros],
                 }],
+            },
+        })
+
+    def enviar_botones(self, canal, numero, texto, botones):
+        _validar_botones(botones)
+        return self._enviar(canal, {
+            'messaging_product': 'whatsapp', 'to': numero, 'type': 'interactive',
+            'interactive': {
+                'type': 'button', 'body': {'text': texto},
+                'action': {'buttons': [{'type': 'reply', 'reply': {'id': i, 'title': t}} for i, t in botones]},
+            },
+        })
+
+    def enviar_lista(self, canal, numero, texto, boton, filas):
+        _validar_lista(boton, filas)
+        return self._enviar(canal, {
+            'messaging_product': 'whatsapp', 'to': numero, 'type': 'interactive',
+            'interactive': {
+                'type': 'list', 'body': {'text': texto},
+                'action': {'button': boton, 'sections': [{'title': 'Opciones', 'rows': [
+                    {'id': i, 'title': t, 'description': d or ''} for i, t, d in filas]}]},
             },
         })
 
@@ -148,7 +189,16 @@ class WhatsAppFalso(AdaptadorWhatsApp):
             canal, numero, 'template', plantilla=nombre, idioma=idioma, parametros=list(parametros),
         )
 
-    def _registrar(self, canal, numero, tipo, texto=None, plantilla=None, idioma=None, parametros=None):
+    def enviar_botones(self, canal, numero, texto, botones):
+        _validar_botones(botones)
+        return self._registrar(canal, numero, 'button', texto=texto, opciones=list(botones))
+
+    def enviar_lista(self, canal, numero, texto, boton, filas):
+        _validar_lista(boton, filas)
+        return self._registrar(canal, numero, 'list', texto=texto, opciones=list(filas))
+
+    def _registrar(self, canal, numero, tipo, texto=None, plantilla=None, idioma=None, parametros=None,
+                   opciones=None):
         cls = WhatsAppFalso
         _validar_canal(canal)
         cls.intentos += 1
@@ -159,10 +209,13 @@ class WhatsAppFalso(AdaptadorWhatsApp):
                 cls._fallos_restantes -= 1
                 raise cls._fallo
         id_mensaje = f'wamid.falso-{len(cls.enviados) + 1}'
-        cls.enviados.append({
+        envio = {
             'empresa_id': canal.empresa_id, 'numero': numero, 'tipo': tipo, 'texto': texto,
             'plantilla': plantilla, 'idioma': idioma, 'parametros': parametros, 'id': id_mensaje,
-        })
+        }
+        if opciones is not None:
+            envio['opciones'] = opciones
+        cls.enviados.append(envio)
         return id_mensaje
 
 
