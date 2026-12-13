@@ -3,7 +3,9 @@ from django.contrib import admin
 from django.utils.decorators import method_decorator
 from django.views.decorators.debug import sensitive_post_parameters
 
-from .models import AvisoPedido, CanalWhatsApp
+from .models import (
+    AvisoPedido, CanalWhatsApp, ConfigAsistente, ConsumoIA, LimiteAsistentePlan, MensajeRecibido, RespuestaGuardada,
+)
 
 
 class CanalWhatsAppForm(forms.ModelForm):
@@ -80,4 +82,51 @@ class AvisoPedidoAdmin(admin.ModelAdmin):
         return False
 
     def has_delete_permission(self, request, obj=None):
+        return False
+
+
+# Fase 2: asistente de IA (preparado, apagado por defecto).
+
+@admin.register(LimiteAsistentePlan)
+class LimiteAsistentePlanAdmin(admin.ModelAdmin):
+    list_display = ('plan', 'incluye_asistente', 'conversaciones_mes', 'tokens_dia', 'tokens_mes', 'costo_mes_usd')
+
+
+@admin.register(ConfigAsistente)
+class ConfigAsistenteAdmin(admin.ModelAdmin):
+    list_display = ('empresa', 'habilitado', 'origen', 'modo', 'usar_ia')
+    list_filter = ('habilitado', 'origen', 'modo')
+    search_fields = ('empresa__nombre',)
+
+
+@admin.register(RespuestaGuardada)
+class RespuestaGuardadaAdmin(admin.ModelAdmin):
+    list_display = ('titulo', 'empresa', 'en_menu', 'orden', 'activa')
+    list_filter = ('activa', 'en_menu')
+    search_fields = ('titulo', 'empresa__nombre')
+
+
+@admin.register(ConsumoIA)
+class ConsumoIAAdmin(admin.ModelAdmin):
+    list_display = ('creado_en', 'empresa', 'proveedor', 'modelo', 'tokens_entrada', 'tokens_salida',
+                    'costo_usd', 'resultado')
+    list_filter = ('resultado', 'proveedor')
+    date_hierarchy = 'creado_en'
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MensajeRecibido)
+class MensajeRecibidoAdmin(admin.ModelAdmin):
+    list_display = ('creado_en', 'empresa', 'numero', 'tipo', 'respondido_con')
+    list_filter = ('respondido_con', 'tipo')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False
