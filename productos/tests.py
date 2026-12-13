@@ -677,3 +677,70 @@ class ListaProductosDisenoTests(TestCase):
         self.assertIn('Tu inventario está vacío', html)
         self.assertIn(f'href="{reverse("crear_producto")}" class="btn btn-primary prod-cta"', html)
         self.assertNotIn('<table', html)
+
+
+def imagen_png(relleno=0):
+    """PNG real de 2x2 px; `relleno` agrega bytes al final para inflar el tamaño."""
+    import io
+    from PIL import Image
+    salida = io.BytesIO()
+    Image.new('RGB', (2, 2), 'red').save(salida, format='PNG')
+    return salida.getvalue() + b'\0' * relleno
+
+
+ALMACEN_EN_MEMORIA = {
+    'default': {'BACKEND': 'django.core.files.storage.InMemoryStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
+
+
+@override_settings(STORAGES=ALMACEN_EN_MEMORIA)
+class SubidaFotoProductoTests(TestCase):
+    """Diagnóstico 9.3: la foto de un producto se valida por su contenido."""
+
+    def setUp(self):
+        self.empresa, dueno = crear_empresa_con_dueno('panaderia')
+        self.producto = Producto.objects.create(
+            empresa=self.empresa, nombre='Pan de yuca', categoria='Panes',
+            precio=Decimal('0.50'), stock=5, estado='disponible',
+        )
+        self.client.force_login(dueno)
+
+    def subir(self, nombre, contenido):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        archivo = SimpleUploadedFile(nombre, contenido, content_type='image/jpeg')
+        return self.client.post(reverse('subir_foto_producto', args=[self.producto.pk]), {'imagen': archivo})
+
+    def test_rechaza_un_archivo_que_no_es_imagen(self):
+        respuesta = self.subir('foto.jpg', b'<?php echo "hola"; ?>')
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertEqual(respuesta.json(), {'success': False, 'message': 'El archivo no es una imagen válida.'})
+        self.producto.refresh_from_db()
+        self.assertFalse(self.producto.imagen)
+
+    def test_rechaza_una_imagen_de_mas_de_5_mb(self):
+        respuesta = self.subir('foto.png', imagen_png(relleno=5 * 1024 * 1024))
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertEqual(respuesta.json(), {'success': False, 'message': 'El archivo pesa más de 5 MB.'})
+        self.producto.refresh_from_db()
+        self.assertFalse(self.producto.imagen)
+
+    def test_acepta_una_imagen_y_usa_la_extension_real(self):
+        respuesta = self.subir('foto.txt', imagen_png())
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.json()['success'])
+        self.producto.refresh_from_db()
+        self.assertTrue(self.producto.imagen.name.endswith('.png'))
+
+
+class ProductoFormImagenTests(TestCase):
+    """El formulario de producto también limita el peso de la imagen."""
+
+    def test_rechaza_imagen_de_mas_de_5_mb(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from productos.forms import ProductoForm
+        empresa, _ = crear_empresa_con_dueno('panaderia')
+        archivo = SimpleUploadedFile('foto.png', imagen_png(relleno=5 * 1024 * 1024), content_type='image/png')
+        form = ProductoForm(data={'nombre': 'Pan'}, files={'imagen': archivo}, empresa=empresa)
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors['imagen'], ['El archivo pesa más de 5 MB.'])

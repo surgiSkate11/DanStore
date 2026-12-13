@@ -1,4 +1,7 @@
 from django import forms
+from django.core.files.uploadedfile import UploadedFile
+
+from tiendita_project.subidas import renombrar_con_extension, validar_imagen
 from .models import Producto, TipoProducto
 
 
@@ -96,6 +99,13 @@ class ProductoForm(forms.ModelForm):
         self.fields['precio'].error_messages = {'required': 'El precio de venta es obligatorio.'}
         self.fields['stock'].required = True
         self.fields['stock'].error_messages = {'required': 'Debes indicar el stock.'}
+
+    def clean_imagen(self):
+        imagen = self.cleaned_data.get('imagen')
+        # Solo se valida un archivo nuevo; la imagen ya guardada no se toca.
+        if isinstance(imagen, UploadedFile):
+            renombrar_con_extension(imagen, validar_imagen(imagen))
+        return imagen
 
     def clean(self):
         cleaned_data = super().clean()

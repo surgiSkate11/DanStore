@@ -160,3 +160,61 @@ class PortadaYBordesPdfTests(TestCase):
         self.assertEqual(len(paginas), 3)
         self.assertIn('PAN DE YUCA', paginas[1])
         self.assertIn('TORTAS', paginas[2])
+
+
+class SubidaAssetsCatalogoTests(TestCase):
+    """Diagnóstico 9.3: logos, portadas y fuentes se validan por su contenido."""
+
+    def setUp(self):
+        import io
+        from PIL import Image
+        self.media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media, ignore_errors=True)
+        ajustes = override_settings(MEDIA_ROOT=self.media)
+        ajustes.enable()
+        self.addCleanup(ajustes.disable)
+        self.empresa, dueno = crear_empresa_con_dueno('panaderia')
+        self.carpeta = utils.catalogo_dir(self.empresa.id)
+        self.client.force_login(dueno)
+        salida = io.BytesIO()
+        Image.new('RGB', (2, 2), 'red').save(salida, format='PNG')
+        self.png = salida.getvalue()
+
+    def subir(self, campo, nombre, contenido):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        archivo = SimpleUploadedFile(nombre, contenido)
+        return self.client.post(reverse('personalizar_catalogo'), {campo: archivo}, follow=True)
+
+    def archivos(self):
+        import os
+        if not os.path.isdir(self.carpeta):
+            return []
+        return sorted(f for f in os.listdir(self.carpeta) if not f.endswith('.json'))
+
+    def mensajes(self, respuesta):
+        return [str(m) for m in respuesta.context['messages']]
+
+    def test_rechaza_un_logo_que_no_es_imagen(self):
+        respuesta = self.subir('logo_principal', 'logo.png', b'esto no es una imagen')
+        self.assertIn('Solo se permiten archivos JPG, PNG.', self.mensajes(respuesta))
+        self.assertEqual(self.archivos(), [])
+
+    def test_rechaza_un_logo_de_mas_de_5_mb(self):
+        respuesta = self.subir('logo_principal', 'logo.png', self.png + b'\0' * (5 * 1024 * 1024))
+        self.assertIn('El archivo pesa más de 5 MB.', self.mensajes(respuesta))
+        self.assertEqual(self.archivos(), [])
+
+    def test_guarda_el_logo_con_la_extension_real(self):
+        respuesta = self.subir('logo_principal', 'logo.jpg', self.png)
+        self.assertIn('Logo Principal actualizado correctamente', self.mensajes(respuesta))
+        self.assertEqual(self.archivos(), ['logo_principal.png'])
+
+    def test_acepta_una_portada_pdf(self):
+        respuesta = self.subir('portada', 'portada.pdf', b'%PDF-1.4\n%%EOF\n')
+        self.assertIn('Portada actualizado correctamente', self.mensajes(respuesta))
+        self.assertEqual(self.archivos(), ['portada.pdf'])
+
+    def test_rechaza_una_fuente_falsa(self):
+        respuesta = self.subir('fuente_titulo_archivo', 'letra.ttf', b'MZ\x90\x00 ejecutable')
+        self.assertIn('Solo se permiten archivos OTF, TTF.', self.mensajes(respuesta))
+        self.assertEqual(self.archivos(), [])
