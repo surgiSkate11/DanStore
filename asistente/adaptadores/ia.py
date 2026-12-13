@@ -8,7 +8,7 @@ Regla: la clave nunca sale en errores ni registros (va en cabecera y se limpia d
 """
 import json
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import requests
 from django.utils.module_loading import import_string
@@ -31,7 +31,7 @@ class RespuestaIA:
     tokens_entrada: int
     tokens_salida: int
     modelo: str
-    datos: dict = field(default=None)
+    datos: dict | None = None
 
 
 class ProveedorIA:
@@ -101,8 +101,8 @@ class GeminiAPI(ProveedorIA):
             except (ValueError, AttributeError, TypeError):
                 detalle = ''
             detalle = detalle.replace(clave, '***')
-            logger.warning('IA: HTTP %s.', resp.status_code)
-            raise ErrorIA(f'El proveedor de IA rechazó la solicitud (HTTP {resp.status_code}): {detalle}'.strip())
+            logger.warning('IA: HTTP %s: %s', resp.status_code, detalle)  # detalle sin la clave
+            raise ErrorIA(f'El proveedor de IA rechazó la solicitud (HTTP {resp.status_code}).')
 
         try:
             datos = resp.json()
