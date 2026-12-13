@@ -37,3 +37,4 @@ Base de diseño: `odd/diagnostico/agente-1-asistente-ia.md` (costos verificados 
 - L2 (decisión del dueño, 2026-12-12): "Fase 2 ya; Fase 1 al cerrar el Lote 3" y Fase 3 "Cuenta por empresa".
 - L3: Engram no disponible en esta sesión (HTTP 404 del contrato); no hay espejo en memoria.
 - L4: T3 RED no observado antes del código; compensado con mutación (firma_valida -> True hace fallar 2 pruebas). Slice > 400 líneas: 4 commits de unidades separadas para revisar por commit.
+- L5: verificación independiente (gentle-ai-verify): sin bloqueadores de seguridad; defectos 1-5 (500 y mensaje perdido, firma no ASCII, payloads raros, tokens no numéricos, phone_number_id duplicado) corregidos con pruebas RED->GREEN en 8c07120. Suite completa: 1164 pruebas, 1 falla de MigracionesAlDia por correr durante la edición previa a 0004; re-corrida sobre el estado final: OK (137) y makemigrations --check sin cambios.
