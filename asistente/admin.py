@@ -87,27 +87,45 @@ class AvisoPedidoAdmin(admin.ModelAdmin):
 
 # Fase 2: asistente de IA (preparado, apagado por defecto).
 
+class SoloSuperusuario:
+    """Datos de todas las empresas: solo el superadmin los ve (igual que el canal y los avisos)."""
+
+    def has_module_permission(self, request):
+        return bool(request.user.is_active and request.user.is_superuser)
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        return self.has_module_permission(request)
+
+    def has_change_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
 @admin.register(LimiteAsistentePlan)
-class LimiteAsistentePlanAdmin(admin.ModelAdmin):
+class LimiteAsistentePlanAdmin(SoloSuperusuario, admin.ModelAdmin):
     list_display = ('plan', 'incluye_asistente', 'conversaciones_mes', 'tokens_dia', 'tokens_mes', 'costo_mes_usd')
 
 
 @admin.register(ConfigAsistente)
-class ConfigAsistenteAdmin(admin.ModelAdmin):
+class ConfigAsistenteAdmin(SoloSuperusuario, admin.ModelAdmin):
     list_display = ('empresa', 'habilitado', 'origen', 'modo', 'usar_ia')
     list_filter = ('habilitado', 'origen', 'modo')
     search_fields = ('empresa__nombre',)
 
 
 @admin.register(RespuestaGuardada)
-class RespuestaGuardadaAdmin(admin.ModelAdmin):
+class RespuestaGuardadaAdmin(SoloSuperusuario, admin.ModelAdmin):
     list_display = ('titulo', 'empresa', 'en_menu', 'orden', 'activa')
     list_filter = ('activa', 'en_menu')
     search_fields = ('titulo', 'empresa__nombre')
 
 
 @admin.register(ConsumoIA)
-class ConsumoIAAdmin(admin.ModelAdmin):
+class ConsumoIAAdmin(SoloSuperusuario, admin.ModelAdmin):
     list_display = ('creado_en', 'empresa', 'proveedor', 'modelo', 'tokens_entrada', 'tokens_salida',
                     'costo_usd', 'resultado')
     list_filter = ('resultado', 'proveedor')
@@ -121,7 +139,7 @@ class ConsumoIAAdmin(admin.ModelAdmin):
 
 
 @admin.register(MensajeRecibido)
-class MensajeRecibidoAdmin(admin.ModelAdmin):
+class MensajeRecibidoAdmin(SoloSuperusuario, admin.ModelAdmin):
     list_display = ('creado_en', 'empresa', 'numero', 'tipo', 'respondido_con')
     list_filter = ('respondido_con', 'tipo')
 

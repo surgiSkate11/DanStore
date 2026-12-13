@@ -211,3 +211,21 @@ class GuiaTests(TestCase):
         with self.assertRaises(ValidationError):
             guia.aplicar_guia(self.empresa, self.respuestas(derivar_a='abc'))
         self.assertFalse(RespuestaGuardada.objects.filter(empresa=self.empresa).exists())
+
+
+class AdminSoloSuperusuarioTests(TestCase):
+    def test_un_staff_sin_superusuario_no_ve_los_modelos_del_asistente(self):
+        from django.contrib import admin as django_admin
+        from django.contrib.auth.models import User
+        from django.test import RequestFactory
+
+        staff = User.objects.create_user('staff', None, 'Clave-prueba-123', is_staff=True)
+        root = User.objects.create_superuser('root', 'r@example.com', 'Clave-prueba-123')
+        for modelo in (ConfigAsistente, RespuestaGuardada, ConsumoIA, LimiteAsistentePlan):
+            modelo_admin = django_admin.site._registry[modelo]
+            pedido = RequestFactory().get('/')
+            pedido.user = staff
+            self.assertFalse(modelo_admin.has_module_permission(pedido))
+            self.assertFalse(modelo_admin.has_view_permission(pedido))
+            pedido.user = root
+            self.assertTrue(modelo_admin.has_view_permission(pedido))
