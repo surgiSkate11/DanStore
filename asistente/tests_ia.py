@@ -124,3 +124,13 @@ class BotonesYListasTests(TestCase):
         falso.enviar_lista(self.canal, '5939', 'Menú', 'Ver', [('r', 'Pagos', '')])
         self.assertEqual([e['tipo'] for e in WhatsAppFalso.enviados], ['button', 'list'])
         self.assertEqual(WhatsAppFalso.enviados[0]['opciones'], [('a', 'Horario')])
+
+
+@override_settings(GEMINI_API_KEY=CLAVE)
+class GeminiTokensRaros(SimpleTestCase):
+    def test_gemini_tokens_no_numericos_es_error_ia(self):
+        malo = {'candidates': [{'content': {'parts': [{'text': 'hola'}]}}],
+                'usageMetadata': {'promptTokenCount': 'abc'}}
+        with mock.patch('requests.post', return_value=respuesta(200, malo)):
+            with self.assertRaises(ia.ErrorIA):
+                ia.GeminiAPI().generar('s', 'm')

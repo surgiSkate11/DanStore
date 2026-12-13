@@ -38,7 +38,7 @@ class CanalWhatsApp(models.Model):
         verbose_name='Empresa',
     )
     phone_number_id = models.CharField(
-        'ID del número de teléfono (Meta)', max_length=40,
+        'ID del número de teléfono (Meta)', max_length=40, unique=True,
         validators=[RegexValidator(r'^\d+$', 'El ID del número de teléfono solo lleva dígitos.')],
     )
     token = EncryptedTextField('Token de acceso')

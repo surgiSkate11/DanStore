@@ -108,10 +108,10 @@ class GeminiAPI(ProveedorIA):
             datos = resp.json()
             texto = datos['candidates'][0]['content']['parts'][0]['text']
             uso = datos.get('usageMetadata') or {}
-        except (ValueError, KeyError, IndexError, TypeError):
+            respuesta = RespuestaIA(texto=str(texto), tokens_entrada=int(uso.get('promptTokenCount') or 0),
+                                    tokens_salida=int(uso.get('candidatesTokenCount') or 0), modelo=modelo)
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
             raise ErrorIA('El proveedor de IA devolvió una respuesta inesperada.') from None
-        respuesta = RespuestaIA(texto=texto, tokens_entrada=int(uso.get('promptTokenCount') or 0),
-                                tokens_salida=int(uso.get('candidatesTokenCount') or 0), modelo=modelo)
         if esquema is not None:
             try:
                 respuesta.datos = json.loads(texto)

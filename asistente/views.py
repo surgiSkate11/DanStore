@@ -19,7 +19,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from . import conf, motor
-from .adaptadores.whatsapp import ErrorWhatsApp, obtener_adaptador
+from .adaptadores.whatsapp import obtener_adaptador
 from .models import CanalWhatsApp, ConfigAsistente, MensajeRecibido
 
 logger = logging.getLogger(__name__)
@@ -30,7 +30,10 @@ def firma_valida(cuerpo, firma):
     if not secreto or not firma or not firma.startswith('sha256='):
         return False
     esperada = 'sha256=' + hmac.new(secreto.encode(), cuerpo, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(esperada, firma)
+    try:
+        return hmac.compare_digest(esperada.encode(), firma.encode('ascii'))
+    except (UnicodeEncodeError, TypeError):
+        return False  # firma no ASCII: inválida, nunca 500
 
 
 def _suscripcion(request):
@@ -42,14 +45,23 @@ def _suscripcion(request):
     return HttpResponseForbidden()
 
 
+def _dict(valor):
+    return valor if isinstance(valor, dict) else {}
+
+
+def _texto(valor):
+    return valor if isinstance(valor, str) else ''
+
+
 def _contenido(mensaje):
-    """(texto, id_opcion) de un mensaje de texto o de una respuesta a botón/lista."""
+    """(texto, id_opcion) de un mensaje de texto o de una respuesta a botón/lista. Tolera tipos raros."""
     if mensaje.get('type') == 'text':
-        return (mensaje.get('text') or {}).get('body', ''), None
+        return _texto(_dict(mensaje.get('text')).get('body')), None
     if mensaje.get('type') == 'interactive':
-        interactivo = mensaje.get('interactive') or {}
-        respuesta = interactivo.get('button_reply') or interactivo.get('list_reply') or {}
-        return respuesta.get('title', ''), str(respuesta.get('id', '')) or None
+        interactivo = _dict(mensaje.get('interactive'))
+        respuesta = _dict(interactivo.get('button_reply')) or _dict(interactivo.get('list_reply'))
+        id_opcion = respuesta.get('id')
+        return _texto(respuesta.get('title')), (str(id_opcion) if id_opcion not in (None, '') else None)
     return '', None
 
 
@@ -68,12 +80,16 @@ def _atender(canal, config, mensaje):
     if config is None or not config.esta_activo():
         registro.respondido_con = 'ignorado'
     else:
-        respuesta = motor.procesar(config, texto=texto, id_opcion=id_opcion)
+        try:
+            respuesta = motor.procesar(config, texto=texto, id_opcion=id_opcion)
+        except Exception:  # el mensaje ya está guardado: Meta no reintentará, así que siempre se responde
+            logger.exception('Asistente: fallo inesperado del motor (empresa %s).', canal.empresa_id)
+            respuesta = motor.derivar(config, 'Ahora no puedo responder eso.')
         try:
             motor.enviar(obtener_adaptador(), canal, numero, respuesta)
             registro.respondido_con = {'menu': 'menu', 'guardada': 'guardada', 'ia': 'ia'}.get(
                 respuesta.tipo, 'derivado')
-        except ErrorWhatsApp:
+        except Exception:
             logger.warning('Asistente: no se pudo responder (empresa %s).', canal.empresa_id)
             registro.respondido_con = 'derivado'
     registro.save(update_fields=['respondido_con'])
@@ -92,20 +108,21 @@ def webhook_whatsapp(request):
         return HttpResponseForbidden()
     try:
         datos = json.loads(cuerpo)
-        cambios = [c.get('value') or {} for e in datos.get('entry') or [] for c in e.get('changes') or []]
+        cambios = [_dict(c).get('value') for e in _dict(datos).get('entry') or [] for c in _dict(e).get('changes') or []]
     except (ValueError, AttributeError, TypeError):
         return HttpResponseBadRequest()
 
     for valor in cambios:
         if not isinstance(valor, dict):
             continue
-        phone_number_id = str((valor.get('metadata') or {}).get('phone_number_id') or '')
+        phone_number_id = str(_dict(valor.get('metadata')).get('phone_number_id') or '')
         canal = CanalWhatsApp.objects.filter(phone_number_id=phone_number_id, activo=True) \
             .select_related('empresa').first() if phone_number_id else None
         if canal is None:
             continue
         config = ConfigAsistente.objects.filter(empresa=canal.empresa).select_related('empresa').first()
-        for mensaje in valor.get('messages') or []:
+        mensajes = valor.get('messages')
+        for mensaje in mensajes if isinstance(mensajes, list) else []:
             if isinstance(mensaje, dict):
                 _atender(canal, config, mensaje)
     return HttpResponse('ok')

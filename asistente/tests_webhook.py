@@ -200,3 +200,66 @@ class WebhookTests(TestCase):
                                               'button_reply': {'id': f'r{horario.pk}', 'title': 'Horario'}}))
         self.assertEqual(WhatsAppFalso.enviados[0]['texto'], 'De 9 a 18.')
         self.assertEqual(MensajeRecibido.objects.get().respondido_con, 'guardada')
+
+
+@override_settings(**FALSOS)
+class WebhookRobustezTests(TestCase):
+    """Regresiones de la verificación independiente: nada de 500 ni mensajes perdidos."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.empresa = crear_empresa_con_asistente('tienda-a', '111')
+
+    def setUp(self):
+        WhatsAppFalso.reiniciar()
+        IAFalsa.reiniciar()
+        self.url = reverse('webhook_whatsapp')
+
+    def post_crudo(self, datos):
+        cuerpo = json.dumps(datos).encode()
+        return self.client.post(self.url, data=cuerpo, content_type='application/json',
+                                HTTP_X_HUB_SIGNATURE_256=firmar(cuerpo))
+
+    def test_firma_no_ascii_da_403(self):
+        cuerpo = json.dumps(evento('111')).encode()
+        r = self.client.post(self.url, data=cuerpo, content_type='application/json',
+                             HTTP_X_HUB_SIGNATURE_256='sha256=é')
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(MensajeRecibido.objects.exists())
+
+    def test_fallo_inesperado_de_ia_responde_y_no_pierde_el_mensaje(self):
+        IAFalsa.fallo = RuntimeError('inesperado')
+        r = self.post_crudo(evento('111', texto='¿tienen camisas azules?'))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(MensajeRecibido.objects.get().respondido_con, 'derivado')
+        self.assertEqual(len(WhatsAppFalso.enviados), 1)
+
+    def test_payloads_mal_formados_no_dan_500(self):
+        base = evento('111')
+        valor = base['entry'][0]['changes'][0]['value']
+        casos = [
+            {**valor, 'messages': 5},
+            {**valor, 'metadata': 'texto'},
+            {**valor, 'messages': [{'from': '5939', 'id': 'w1', 'type': 'text', 'text': 'cadena'}]},
+            {**valor, 'messages': [{'from': '5939', 'id': 'w2', 'type': 'text', 'text': {'body': None}}]},
+            {**valor, 'messages': [{'from': '5939', 'id': 'w3', 'type': 'text', 'text': {'body': 7}}]},
+            {**valor, 'messages': [{'from': '5939', 'id': 'w4', 'type': 'interactive', 'interactive': 'x'}]},
+            {**valor, 'messages': [{'from': '5939', 'id': 'w5', 'type': 'interactive',
+                                    'interactive': {'button_reply': 'x'}}]},
+            {**valor, 'messages': [{'from': '5939', 'id': 'w6', 'type': 'interactive',
+                                    'interactive': {'button_reply': {'id': 1, 'title': 2}}}]},
+        ]
+        for v in casos:
+            datos = {'object': 'whatsapp_business_account', 'entry': [{'changes': [{'value': v}]}]}
+            with self.subTest(valor=v):
+                self.assertIn(self.post_crudo(datos).status_code, (200, 400))
+        for datos in ({'entry': 'x'}, {'entry': [{'changes': 'x'}]}, [1, 2]):
+            with self.subTest(datos=datos):
+                self.assertIn(self.post_crudo(datos).status_code, (200, 400))
+
+    def test_phone_number_id_unico(self):
+        otra = Empresa.objects.create(nombre='Otra', slug='otra')
+        canal = CanalWhatsApp(empresa=otra, phone_number_id='111', token='EAAG-x', numero_dueno='593991234567')
+        from django.core.exceptions import ValidationError
+        with self.assertRaises(ValidationError):
+            canal.full_clean()

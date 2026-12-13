@@ -105,6 +105,7 @@ class SoloSuperusuario:
     def has_delete_permission(self, request, obj=None):
         return self.has_module_permission(request)
 
+
 @admin.register(LimiteAsistentePlan)
 class LimiteAsistentePlanAdmin(SoloSuperusuario, admin.ModelAdmin):
     list_display = ('plan', 'incluye_asistente', 'conversaciones_mes', 'tokens_dia', 'tokens_mes', 'costo_mes_usd')
