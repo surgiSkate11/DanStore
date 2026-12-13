@@ -100,6 +100,16 @@ class XssJuegosSorteoTests(TestCase):
                 self.assertIn('id="participantes-data"', html)
                 self.assertIn('id="premios-data"', html)
 
+    def test_el_js_escapa_los_nombres_antes_de_pintarlos_como_html(self):
+        import re
+        # `${...nombre...}` dentro de un innerHTML interpreta el nombre como HTML.
+        sin_escapar = re.compile(r'\$\{(?!escaparHtml\()[^}]*(nombre|colorGanador)')
+        for tipo in ['ruleta', 'cofre', 'caja', 'semaforo', 'ranking']:
+            with self.subTest(tipo):
+                html = self.abrir_juego(tipo).content.decode()
+                self.assertIn('function escaparHtml(', html)
+                self.assertEqual(sin_escapar.findall(html), [])
+
     def test_los_datos_llegan_intactos_al_juego(self):
         respuesta = self.abrir_juego('ruleta')
         participantes = respuesta.context['participantes_data']

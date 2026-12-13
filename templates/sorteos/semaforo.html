@@ -646,6 +646,14 @@
     const participantes = JSON.parse(document.getElementById('participantes-data').textContent);
     const premiosData = JSON.parse(document.getElementById('premios-data').textContent);
 
+    // Los nombres vienen de los clientes y premios: se escapan antes de
+    // insertarlos con innerHTML para que no se interpreten como HTML.
+    function escaparHtml(texto) {
+        const div = document.createElement('div');
+        div.textContent = texto == null ? '' : String(texto);
+        return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
     // Filtrar premios no asignados dinámicamente
     let premios = premiosData.filter(p => !p.asignado);
     let ganadorActual = null;
@@ -734,7 +742,7 @@
         // Iniciar animación rápida de nombres de clientes
         let cycleInterval = setInterval(() => {
             const randomPart = participantes[Math.floor(Math.random() * participantes.length)];
-            instructionBanner.innerHTML = `<i class="bi bi-person"></i> ${randomPart.nombre.toUpperCase()}`;
+            instructionBanner.innerHTML = `<i class="bi bi-person"></i> ${escaparHtml(randomPart.nombre.toUpperCase())}`;
             instructionBanner.classList.add('active');
         }, 100);
 
@@ -756,7 +764,7 @@
                 clearInterval(cycleInterval);
                 const winnerBanner = document.getElementById('winnerBanner');
                 if (winnerBanner) {
-                    winnerBanner.innerHTML = `<i class="bi bi-trophy-fill"></i> GANADOR: ${ganadorActual.nombre.toUpperCase()}`;
+                    winnerBanner.innerHTML = `<i class="bi bi-trophy-fill"></i> GANADOR: ${escaparHtml(ganadorActual.nombre.toUpperCase())}`;
                     winnerBanner.style.display = 'inline-flex';
                 }
                 instructionBanner.style.display = 'none';
@@ -803,17 +811,17 @@
                 // Selección verdaderamente aleatoria entre los 3 colores
                 const colorGanador = ordenLuces[Math.floor(Math.random() * ordenLuces.length)];
                 
-                document.getElementById(`luz-${colorGanador}`).classList.add('active');
+                document.getElementById(`luz-${escaparHtml(colorGanador)}`).classList.add('active');
                 
                 premioActual = premios.find(p => p.color === colorGanador);
                 
                 if (premioActual) {
-                    instructionBanner.innerHTML = `<i class="bi bi-stars"></i> ¡COLOR ${colorGanador.toUpperCase()} GANADOR!`;
+                    instructionBanner.innerHTML = `<i class="bi bi-stars"></i> ¡COLOR ${escaparHtml(colorGanador.toUpperCase())} GANADOR!`;
                     setTimeout(() => {
                         registrarResultado();
                     }, 1500);
                 } else {
-                    instructionBanner.innerHTML = `<i class="bi bi-wind"></i> ¡COLOR ${colorGanador.toUpperCase()} YA SIN PREMIO!`;
+                    instructionBanner.innerHTML = `<i class="bi bi-wind"></i> ¡COLOR ${escaparHtml(colorGanador.toUpperCase())} YA SIN PREMIO!`;
                     if (typeof playSound === 'function') playSound('lose');
                     setTimeout(() => {
                         resetUI();
@@ -906,7 +914,7 @@
         list.innerHTML = pageItems.map((p, i) => 
             `<div class="p-item" style="animation-delay: ${i * 0.05}s">
                 <i class="bi bi-person-fill" style="color: #f59e0b; flex-shrink: 0; font-size: 1.2rem;"></i>
-                <span class="p-name">${p.nombre}</span>
+                <span class="p-name">${escaparHtml(p.nombre)}</span>
             </div>`
         ).join('');
         
