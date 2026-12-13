@@ -351,11 +351,11 @@
                 <div class="sorteo-card">
                     <div class="sorteo-header text-center">
                         <div class="sorteo-icon">
-                            {% if sorteo.tipo == 'ruleta' %}🎡
-                            {% elif sorteo.tipo == 'cofre' %}🎁
-                            {% elif sorteo.tipo == 'caja' %}😱
-                            {% elif sorteo.tipo == 'semaforo' %}🚦
-                            {% elif sorteo.tipo == 'ranking' %}🏆
+                            {% if sorteo.tipo == 'ruleta' %}<i class="bi bi-bullseye" aria-hidden="true"></i>
+                            {% elif sorteo.tipo == 'cofre' %}<i class="bi bi-gift" aria-hidden="true"></i>
+                            {% elif sorteo.tipo == 'caja' %}<i class="bi bi-box2" aria-hidden="true"></i>
+                            {% elif sorteo.tipo == 'semaforo' %}<i class="bi bi-stoplights" aria-hidden="true"></i>
+                            {% elif sorteo.tipo == 'ranking' %}<i class="bi bi-trophy" aria-hidden="true"></i>
                             {% endif %}
                         </div>
                         <h5 class="mb-2 fw-bold">{{ sorteo.nombre }}</h5>
@@ -395,7 +395,7 @@
         </div>
         {% else %}
         <div class="empty-state">
-            <div class="empty-state-icon">🎯</div>
+            <div class="empty-state-icon"><i class="bi bi-bullseye" aria-hidden="true"></i></div>
             <h4 class="mb-2">No hay sorteos activos</h4>
             <p class="text-muted mb-4">Crea tu primer sorteo para comenzar a interactuar con tus clientes</p>
             <a href="{% url 'crear_sorteo' %}" class="btn btn-primary btn-lg shadow-sm" style="border-radius: 12px; font-weight: 600;">
@@ -490,7 +490,7 @@
         </div>
         {% else %}
         <div class="empty-state">
-            <div class="empty-state-icon">🏆</div>
+            <div class="empty-state-icon"><i class="bi bi-trophy" aria-hidden="true"></i></div>
             <h4 class="mb-2">No hay sorteos finalizados</h4>
             <p class="text-muted mb-0">Aquí aparecerá el historial de los sorteos que hayas concluido</p>
         </div>
