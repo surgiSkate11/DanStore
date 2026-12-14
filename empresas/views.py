@@ -538,6 +538,9 @@ def reportar_pago_transferencia(request):
     if empresa is None:
         messages.error(request, "Tu usuario no pertenece a ninguna empresa, así que no puede reportar pagos.")
         return redirect('dashboard_router')
+    if _suscripcion_cancelada(empresa):
+        messages.error(request, SuscripcionEmpresa.MENSAJE_CANCELADA)
+        return redirect('cuenta_suspendida')
 
     metodo = request.POST.get('metodo', 'transferencia')
     if metodo not in METODOS_COMPROBANTE:
@@ -605,10 +608,19 @@ def reportar_pago_transferencia(request):
 PASARELAS_CON_INTERRUPTOR = ('stripe', 'paypal', 'payphone', 'mercadopago', 'coinbase', 'razorpay')
 
 
+def _suscripcion_cancelada(empresa):
+    """Lote 3b (S2): una suscripción cancelada no se vuelve a pagar desde la pantalla del dueño."""
+    return bool(empresa) and SuscripcionEmpresa.objects.filter(empresa=empresa, cancelada_en__isnull=False).exists()
+
+
 @login_required
 @requiere_rol_dueño
 def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
     """Genera los links de pago (Checkout Sessions) para renovar planes"""
+
+    if _suscripcion_cancelada(request.empresa):
+        messages.error(request, SuscripcionEmpresa.MENSAJE_CANCELADA)
+        return redirect('cuenta_suspendida')
 
     # 1. Validar el plan
     plan = get_object_or_404(Plan, id=plan_id)
@@ -879,6 +891,10 @@ def _confirmar_pago_con_pasarela(request, empresa, plan, tipo_plan):
     with transaction.atomic():
         # Bloqueo del pago: dos retornos simultáneos no renuevan dos veces.
         pago = PagoSuscripcion.objects.select_for_update().get(pk=pago.pk)
+        if SuscripcionEmpresa.objects.filter(empresa=empresa, cancelada_en__isnull=False).exists():
+            # Lote 3b (S2): cancelada = no se renueva; el pago queda pendiente para que soporte lo resuelva.
+            messages.error(request, SuscripcionEmpresa.MENSAJE_CANCELADA)
+            return _destino_tras_pago(empresa)
         if pago.estado == 'confirmado':
             messages.info(request, "Este pago ya se aplicó a tu suscripción.")
             return _destino_tras_pago(empresa)

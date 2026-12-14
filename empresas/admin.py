@@ -63,19 +63,21 @@ class ComprobantePagoSuscripcionAdmin(SinBorradoAdmin):
 
 @admin.register(SuscripcionEmpresa)
 class SuscripcionEmpresaAdmin(SinBorradoAdmin):
-    list_display = ('empresa', 'plan', 'tipo_plan', 'fecha_inicio', 'fecha_vencimiento')
+    list_display = ('empresa', 'plan', 'tipo_plan', 'fecha_inicio', 'fecha_vencimiento', 'cancelada_en')
     search_fields = ('empresa__nombre', 'plan__nombre')
     list_filter = ('tipo_plan', 'plan')
-    readonly_fields = ('fecha_inicio', 'fecha_vencimiento')
+    readonly_fields = ('fecha_inicio', 'fecha_vencimiento', 'cancelada_en', 'cancelada_por')
     fieldsets = (
         (None, {
             'fields': ('empresa', 'plan', 'tipo_plan'),
             'description': (
                 'Las fechas se calculan automáticamente al crear la suscripción según el tipo de plan. '
-                'Si cambias el plan o el tipo, el cambio se aplica en la próxima renovación.'
+                'Si cambias el plan o el tipo, el cambio se aplica en la próxima renovación. '
+                'Un plan anual vigente no puede pasar a mensual. Para dar de baja una suscripción, cancélala '
+                'desde el panel SaaS: no se renueva y sigue activa hasta su vencimiento.'
             ),
         }),
-        ('Periodo', {'fields': ('fecha_inicio', 'fecha_vencimiento')}),
+        ('Periodo', {'fields': ('fecha_inicio', 'fecha_vencimiento', 'cancelada_en', 'cancelada_por')}),
     )
     actions = ('renovar_suscripciones',)
 
