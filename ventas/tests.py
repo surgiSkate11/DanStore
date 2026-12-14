@@ -1163,6 +1163,7 @@ class IntegridadVentaTests(GastosVentaBase):
         casos = {'sin token': {}, 'vacío': {'token_envio': ''}, 'texto': {'token_envio': 'no-es-uuid'}}
         for nombre, extra in casos.items():
             with self.subTest(caso=nombre):
+                Venta.objects.update(origen='sheets')  # limpieza entre casos: solo se borran las de Sheets
                 Venta.objects.all().delete()
                 Producto.objects.filter(pk=self.producto.pk).update(stock=3, estado='disponible')
                 with self.assertLogs('ventas.views', level='WARNING') as registro:

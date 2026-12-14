@@ -20,7 +20,9 @@ from django.views.decorators.http import require_GET
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from productos.models import Producto, normalizar_busqueda
 from .forms import PorcentajeIvaForm, leer_gastos
+from .auditoria import auditar
 from .models import ESTADOS_COBRADOS, Venta, DetalleVenta, ConfiguracionFactura
+from .pedidos import _bloquear_productos, _devolver_stock, _unidades_del_pedido
 from clientes.models import Cliente
 from empresas.mixins import requiere_modulo
 
@@ -264,7 +266,23 @@ def _registrar_venta(request, empresa, config, token):
         producto.save(update_fields=['estado', 'stock', 'vendido_a', 'actualizado_en'])
 
     venta.calcular_total()
+    # Lote 3c (S4): constancia de la venta, en la misma transacción que la crea.
+    auditar(empresa, request.user, 'venta_creada', venta, f'Venta {venta.numero_factura} creada',
+            {'total': str(venta.total), 'unidades': len(productos_a_vender), 'metodo_pago': venta.metodo_pago})
     return venta
+
+
+# Lote 3c (S2): qué ventas se pueden editar.
+MENSAJE_NO_EDITABLE = 'Esta venta ya no se puede editar: está anulada o es un pedido ya cobrado.'
+MENSAJE_METODO_PAGO = 'Elige un método de pago válido.'
+CAMPOS_AUDITADOS_EDICION = ('descuento', 'envio', 'otros_gastos', 'metodo_pago', 'total')
+
+
+def _venta_editable(venta):
+    if venta.estado == 'anulada':
+        return False
+    es_pedido = getattr(venta, 'canal', 'mostrador') != 'mostrador'
+    return not (es_pedido and venta.estado in ESTADOS_COBRADOS)
 
 
 @login_required
@@ -475,6 +493,9 @@ def api_buscar_productos(request):
 def editar_venta(request, venta_id):
     """Edita una venta existente"""
     venta = get_object_or_404(Venta, pk=venta_id, empresa=request.empresa)
+    if not _venta_editable(venta):
+        messages.error(request, MENSAJE_NO_EDITABLE)
+        return redirect('detalle_venta', venta_id=venta.id)
     
     # Filosofía SaaS: Permitimos la edición para máxima flexibilidad, 
     # solo informamos al usuario si la factura es externa para que sea consciente.
@@ -486,6 +507,12 @@ def editar_venta(request, venta_id):
             with transaction.atomic():
                 # La venta queda bloqueada mientras se recalcula: dos ediciones a la vez no se pisan.
                 venta = get_object_or_404(Venta.objects.select_for_update(), pk=venta_id, empresa=request.empresa)
+                if not _venta_editable(venta):
+                    raise ValidationError(MENSAJE_NO_EDITABLE)
+                antes = {c: str(getattr(venta, c)) for c in CAMPOS_AUDITADOS_EDICION}
+                metodo_pago = request.POST.get('metodo_pago', venta.metodo_pago)
+                if metodo_pago not in dict(Venta.METODO_PAGO):
+                    raise ValidationError(MENSAJE_METODO_PAGO)
                 gastos = leer_gastos(request.POST, venta.detalles.aggregate(s=Sum('precio_unitario'))['s'])
 
                 venta.descuento = gastos['descuento']
@@ -493,15 +520,19 @@ def editar_venta(request, venta_id):
                 venta.otros_gastos = gastos['otros_gastos']
                 venta.descripcion_otros = request.POST.get('descripcion_otros', '')
                 venta.notas = request.POST.get('notas', '')
-                venta.metodo_pago = request.POST.get('metodo_pago', venta.metodo_pago)
+                venta.metodo_pago = metodo_pago
 
                 # La edición de facturas ahora solo permite ajustar gastos adicionales y descuentos.
                 # El listado de productos de la factura se mantiene intacto.
 
+                venta.full_clean(validate_unique=False)
                 venta.calcular_total()
                 venta.save()
+                despues = {c: str(getattr(venta, c)) for c in CAMPOS_AUDITADOS_EDICION}
+                auditar(request.empresa, request.user, 'venta_editada', venta,
+                        f'Venta {venta.numero_factura} editada', {'antes': antes, 'despues': despues})
         except ValidationError as error:
-            messages.error(request, error.message)
+            messages.error(request, ' '.join(error.messages))
             return redirect('editar_venta', venta_id=venta_id)
 
         # CORRECTO: numero_factura es campo, sin paréntesis
@@ -520,6 +551,43 @@ def editar_venta(request, venta_id):
     }
 
     return render(request, 'ventas/crear_venta.html', context)
+
+
+MENSAJE_SOLO_MOSTRADOR = 'Solo se anulan ventas de mostrador completadas. Los pedidos se cancelan desde el panel de pedidos.'
+
+
+@login_required
+@requiere_modulo('ventas', accion='editar')
+def anular_venta(request, venta_id):
+    """Lote 3c (S3): anula una venta de mostrador y devuelve su stock una sola vez.
+
+    GET muestra la confirmación; POST anula. Bloquea primero los productos y después la venta
+    (el mismo orden que el mostrador y el panel de pedidos), todo en una transacción.
+    """
+    venta = get_object_or_404(Venta, pk=venta_id, empresa=request.empresa)
+    if request.method != 'POST':
+        return render(request, 'ventas/confirmar_anular_venta.html', {'venta': venta})
+    try:
+        with transaction.atomic():
+            unidades = _unidades_del_pedido(venta)
+            productos = _bloquear_productos(venta, unidades)
+            venta = Venta.objects.select_for_update().get(pk=venta.pk, empresa=request.empresa)
+            if venta.estado == 'anulada':
+                raise ValidationError('Esta venta ya estaba anulada.')
+            if (getattr(venta, 'canal', 'mostrador') != 'mostrador' or venta.estado != 'completada'
+                    or venta.origen == 'sheets'):  # las de Sheets nunca descontaron stock aquí
+                raise ValidationError(MENSAJE_SOLO_MOSTRADOR)
+            _devolver_stock(productos, unidades)
+            venta.estado = 'anulada'
+            venta.save(update_fields=['estado', 'actualizado_en'])
+            auditar(request.empresa, request.user, 'venta_anulada', venta,
+                    f'Venta {venta.numero_factura} anulada',
+                    {'total': str(venta.total), 'unidades_devueltas': sum(unidades.values())})
+    except ValidationError as error:
+        messages.error(request, ' '.join(error.messages))
+        return redirect('detalle_venta', venta_id=venta.id)
+    messages.success(request, f'Venta {venta.numero_factura} anulada. El stock de sus productos volvió al inventario.')
+    return redirect('detalle_venta', venta_id=venta.id)
 
 
 @login_required
