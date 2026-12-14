@@ -638,6 +638,8 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ participantes_data|json_script:"participantes-data" }}
+{{ premios_data|json_script:"premios-data" }}
 <script>
     // --- Utilidad de Sonido (Web Audio API) ---
     const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -686,8 +688,16 @@
     // ------------------------------------------
 
     const sorteoId = {{ sorteo.id }};
-    const participantes = {{ participantes_json|safe }};
-    const premios = {{ premios_json|safe }};
+    const participantes = JSON.parse(document.getElementById('participantes-data').textContent);
+    const premios = JSON.parse(document.getElementById('premios-data').textContent);
+
+    // Los nombres vienen de los clientes y premios: se escapan antes de
+    // insertarlos con innerHTML para que no se interpreten como HTML.
+    function escaparHtml(texto) {
+        const div = document.createElement('div');
+        div.textContent = texto == null ? '' : String(texto);
+        return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
 
     let premiosDisponibles = premios.filter(p => !p.asignado);
     let ganadorActual = null;
@@ -742,7 +752,7 @@
             if (!premioActual || intentosPremioActual === 0) {
                 premioActual = premiosDisponibles[Math.floor(Math.random() * premiosDisponibles.length)];
             }
-            instructionBanner.innerHTML = `<i class="bi bi-gift"></i> JUGANDO POR: ${premioActual.nombre.toUpperCase()}`;
+            instructionBanner.innerHTML = `<i class="bi bi-gift"></i> JUGANDO POR: ${escaparHtml(premioActual.nombre.toUpperCase())}`;
             instructionBanner.className = 'instruction-banner active';
         }
     }
@@ -782,7 +792,7 @@
         
         let cycleInterval = setInterval(() => {
             const randomPart = participantes[Math.floor(Math.random() * participantes.length)];
-            instructionBanner.innerHTML = `<i class="bi bi-person"></i> ${randomPart.nombre.toUpperCase()}`;
+            instructionBanner.innerHTML = `<i class="bi bi-person"></i> ${escaparHtml(randomPart.nombre.toUpperCase())}`;
             instructionBanner.classList.add('active');
         }, 100);
 
@@ -803,7 +813,7 @@
                 clearInterval(cycleInterval);
                 const winnerBanner = document.getElementById('winnerBanner');
                 if (winnerBanner) {
-                    winnerBanner.innerHTML = `<i class="bi bi-person-fill"></i> TURNO DE: ${ganadorActual.nombre.toUpperCase()}`;
+                    winnerBanner.innerHTML = `<i class="bi bi-person-fill"></i> TURNO DE: ${escaparHtml(ganadorActual.nombre.toUpperCase())}`;
                     winnerBanner.style.display = 'inline-flex';
                 }
                 instructionBanner.style.display = 'none';
@@ -1001,7 +1011,7 @@
         list.innerHTML = pageItems.map((p, i) => 
             `<div class="p-item" style="animation-delay: ${i * 0.05}s">
                 <i class="bi bi-person-fill" style="color: #f59e0b; flex-shrink: 0; font-size: 0.85rem;"></i>
-                <span class="p-name">${p.nombre}</span>
+                <span class="p-name">${escaparHtml(p.nombre)}</span>
             </div>`
         ).join('');
         

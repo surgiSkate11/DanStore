@@ -906,6 +906,8 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ participantes_data|json_script:"participantes-data" }}
+{{ premios_data|json_script:"premios-data" }}
 <script>
     // --- Utilidad de Sonido (Web Audio API) ---
     const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -949,8 +951,16 @@
     // ------------------------------------------
 
     const sorteoId = {{ sorteo.id }};
-    const participantes = {{ participantes_json|safe }};
-    const premiosData = {{ premios_json|safe }};
+    const participantes = JSON.parse(document.getElementById('participantes-data').textContent);
+    const premiosData = JSON.parse(document.getElementById('premios-data').textContent);
+
+    // Los nombres vienen de los clientes y premios: se escapan antes de
+    // insertarlos con innerHTML para que no se interpreten como HTML.
+    function escaparHtml(texto) {
+        const div = document.createElement('div');
+        div.textContent = texto == null ? '' : String(texto);
+        return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
     
     const premios = [...premiosData].filter(p => !p.asignado).sort((a, b) => a.orden - b.orden);
     
@@ -1066,7 +1076,7 @@
         list.innerHTML = pageItems.map((p, index) => 
             `<div class="p-item" style="animation-delay: ${index * 0.05}s">
                 <i class="bi bi-person-fill" style="color: #f59e0b; flex-shrink: 0; font-size: 1.2rem;"></i>
-                <span class="p-name">${p.nombre}</span>
+                <span class="p-name">${escaparHtml(p.nombre)}</span>
             </div>`
         ).join('');
         

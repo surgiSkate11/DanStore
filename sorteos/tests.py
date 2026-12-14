@@ -1,4 +1,3 @@
-import json
 from decimal import Decimal
 
 from django.test import TestCase
@@ -41,7 +40,7 @@ class AislamientoSorteosTests(TestCase):
     def participantes_del_ranking(self):
         respuesta = self.client.get(reverse('ejecutar_sorteo', args=[self.sorteo.pk]))
         self.assertEqual(respuesta.status_code, 200)
-        return json.loads(respuesta.context['participantes_json'])
+        return respuesta.context['participantes_data']
 
     def test_ranking_no_suma_compras_de_otra_empresa(self):
         participantes = {p['id']: p for p in self.participantes_del_ranking()}
@@ -67,3 +66,53 @@ class AislamientoSorteosTests(TestCase):
         respuesta = self.client.get(reverse('lista_sorteos'))
         self.assertEqual(respuesta.status_code, 200)
         self.assertNotContains(respuesta, 'Sorteo secreto de B')
+
+
+class XssJuegosSorteoTests(TestCase):
+    """Los nombres de participantes y premios no pueden cortar el <script> del juego."""
+
+    ATAQUE = '</script><script>alert(1)</script>'
+
+    def setUp(self):
+        self.empresa, self.dueno = crear_empresa_con_dueno('panaderia')
+        self.cliente = Cliente.objects.create(nombre=self.ATAQUE, ruc_cedula='1111111111')
+        self.cliente.empresas.add(self.empresa)
+        self.premio = Premio.objects.create(
+            empresa=self.empresa, nombre=self.ATAQUE, tipo='producto_gratis',
+        )
+        self.client.force_login(self.dueno)
+
+    def abrir_juego(self, tipo):
+        sorteo = Sorteo.objects.create(
+            empresa=self.empresa, nombre=f'Sorteo {tipo}', tipo=tipo, criterio='todos',
+            cantidad_cofres=1,
+        )
+        SorteoPremio.objects.create(sorteo=sorteo, premio=self.premio)
+        respuesta = self.client.get(reverse('ejecutar_sorteo', args=[sorteo.pk]))
+        self.assertEqual(respuesta.status_code, 200)
+        return respuesta
+
+    def test_ningun_juego_inyecta_el_nombre_sin_escapar(self):
+        for tipo in ['ruleta', 'cofre', 'caja', 'semaforo', 'ranking']:
+            with self.subTest(tipo):
+                html = self.abrir_juego(tipo).content.decode()
+                self.assertNotIn('<script>alert(1)', html)
+                self.assertIn('id="participantes-data"', html)
+                self.assertIn('id="premios-data"', html)
+
+    def test_el_js_escapa_los_nombres_antes_de_pintarlos_como_html(self):
+        import re
+        # `${...nombre...}` dentro de un innerHTML interpreta el nombre como HTML.
+        sin_escapar = re.compile(r'\$\{(?!escaparHtml\()[^}]*nombre')
+        for tipo in ['ruleta', 'cofre', 'caja', 'semaforo', 'ranking']:
+            with self.subTest(tipo):
+                html = self.abrir_juego(tipo).content.decode()
+                self.assertIn('function escaparHtml(', html)
+                self.assertEqual(sin_escapar.findall(html), [])
+
+    def test_los_datos_llegan_intactos_al_juego(self):
+        respuesta = self.abrir_juego('ruleta')
+        participantes = respuesta.context['participantes_data']
+        premios = respuesta.context['premios_data']
+        self.assertEqual(participantes[0]['nombre'], self.ATAQUE)
+        self.assertEqual(premios[0]['nombre'], self.ATAQUE)
