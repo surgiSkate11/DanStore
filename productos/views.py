@@ -15,6 +15,7 @@ from openpyxl.styles import Font, PatternFill, Alignment
 
 from .models import Producto, TipoProducto, normalizar_busqueda
 from .forms import ProductoForm
+from empresas.forms import MENSAJE_UMBRAL_STOCK, UmbralStockBajoForm
 from empresas.mixins import requiere_modulo
 from tiendita_project.utils import form_errors_to_messages
 
@@ -635,3 +636,17 @@ def clean_precio_oferta(self):
         precio_oferta = None
     return precio_oferta
     
+
+@login_required
+@requiere_modulo('productos', accion='editar')
+def ajustes_inventario(request):
+    """Umbral de "poco stock" (Sprint 2, S4). Tienda T1: vive en Productos, no en la tienda online."""
+    empresa = request.empresa
+    form = UmbralStockBajoForm(request.POST or None, instance=empresa)
+    if request.method == 'POST':
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Ajustes de inventario guardados.')
+            return redirect('ajustes_inventario')
+        messages.error(request, MENSAJE_UMBRAL_STOCK)
+    return render(request, 'productos/ajustes_inventario.html', {'empresa': empresa, 'form': form})

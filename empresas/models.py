@@ -3,10 +3,12 @@ import math
 import os
 import uuid
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.functions import Lower
 from django.utils import timezone
 from django.contrib.auth.models import User
 
@@ -887,4 +889,60 @@ class CuentaBancaria(models.Model):
     @classmethod
     def activas_de(cls, empresa):
         """Queryset de las cuentas activas de `empresa` (y solo de ella), para la página del pedido."""
+        return cls.objects.filter(empresa=empresa, activa=True)
+
+
+class AjustesTienda(models.Model):
+    """Ajustes de la tienda online que no son de diseño (tienda T3, S6). Uno por empresa.
+
+    Solo se editan dentro del módulo Tienda online. `StorefrontConfig` queda sin uso (pendiente de quitar).
+    """
+    empresa = models.OneToOneField('empresas.Empresa', on_delete=models.CASCADE, related_name='ajustes_tienda')
+    retiro_activo = models.BooleanField('Retiro en el local', default=True)
+    domicilio_activo = models.BooleanField('Envío a domicilio', default=True)
+    exige_cuenta = models.BooleanField('Pedir cuenta para comprar', default=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    MENSAJE_SIN_ENTREGA = 'Deja activo al menos el retiro en el local o el envío a domicilio.'
+
+    class Meta:
+        verbose_name = 'ajustes de la tienda'
+        verbose_name_plural = 'ajustes de las tiendas'
+
+    def __str__(self):
+        return f'Ajustes de la tienda de {self.empresa}'
+
+    def clean(self):
+        super().clean()
+        if not (self.retiro_activo or self.domicilio_activo):
+            raise ValidationError(self.MENSAJE_SIN_ENTREGA)
+
+    @classmethod
+    def de(cls, empresa):
+        ajustes, _ = cls.objects.get_or_create(empresa=empresa)
+        return ajustes
+
+
+class ZonaEnvio(models.Model):
+    """Zona o barrio de entrega con una tarifa fija (tienda T3, S6): rápido, sin mapas de pago."""
+    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='zonas_envio')
+    nombre = models.CharField('Zona o barrio', max_length=80)
+    costo = models.DecimalField('Tarifa de envío', max_digits=8, decimal_places=2,
+                                validators=[MinValueValidator(Decimal('0'))])
+    activa = models.BooleanField('Activa', default=True)
+    orden = models.PositiveSmallIntegerField('Orden', default=0)
+
+    class Meta:
+        verbose_name = 'zona de envío'
+        verbose_name_plural = 'zonas de envío'
+        ordering = ['orden', 'nombre']
+        constraints = [
+            models.UniqueConstraint(Lower('nombre'), 'empresa', name='empresas_zona_nombre_unico_por_empresa'),
+        ]
+
+    def __str__(self):
+        return f'{self.nombre} (${self.costo})'
+
+    @classmethod
+    def activas_de(cls, empresa):
         return cls.objects.filter(empresa=empresa, activa=True)

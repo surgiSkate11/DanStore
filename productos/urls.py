@@ -4,6 +4,7 @@ from .sheets_sync import sincronizar_sheets
 
 urlpatterns = [
     path('', views.lista_productos, name='lista_productos'),
+    path('ajustes/', views.ajustes_inventario, name='ajustes_inventario'),
     path('crear_productos/', views.crear_producto, name='crear_producto'),
     path('editar_productos/<int:pk>/', views.editar_producto, name='editar_producto'),
     path('eliminar_productos/<int:pk>/', views.eliminar_producto, name='eliminar_producto'),

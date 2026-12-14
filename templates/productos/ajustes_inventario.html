@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+
+{% block title %}Ajustes de inventario | {{ empresa.nombre }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3" style="max-width: 640px;">
+    <form method="POST" novalidate class="section-card">
+        {% csrf_token %}
+        <h1 class="h4 fw-bold mb-1"><i class="bi bi-box-seam text-primary me-2" aria-hidden="true"></i>Ajustes de inventario</h1>
+        <p class="text-muted small mb-4">Define desde cuántas unidades un producto aparece en «Stock por agotarse» del inicio.</p>
+        <label class="form-label" for="umbralStockBajo">Poco stock (unidades)</label>
+        <input type="number" name="umbral_stock_bajo" id="umbralStockBajo"
+               class="form-control{% if form.errors %} is-invalid{% endif %}" min="1" max="1000" step="1"
+               value="{{ form.umbral_stock_bajo.value|default_if_none:2 }}">
+        <small class="text-muted d-block mt-1">Entre 1 y 1000; por defecto 2.</small>
+        <div class="text-end mt-4">
+            <button type="submit" class="btn btn-primary px-4 fw-bold">Guardar ajustes</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

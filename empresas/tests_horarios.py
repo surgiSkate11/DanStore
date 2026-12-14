@@ -284,11 +284,30 @@ def _crear_empleado(empresa, nombre='empleado_a'):
     return user
 
 
-class PerfilHorariosTests(TestCase):
+class HorariosTiendaTests(TestCase):
+    """Los horarios de atención se editan en el módulo Tienda online, no en el perfil (tienda T1, S1)."""
+
     def setUp(self):
         self.empresa_a, self.dueno_a = crear_empresa_con_dueno('empresa-a')
         self.empresa_b, self.dueno_b = crear_empresa_con_dueno('empresa-b')
-        self.url = reverse('perfil')
+        self.url = reverse('horarios_tienda')
+
+    def test_el_perfil_ya_no_tiene_los_horarios(self):
+        self.client.force_login(self.dueno_a)
+        respuesta = self.client.get(reverse('perfil'))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotContains(respuesta, 'guardar_horarios')
+        self.assertNotContains(respuesta, 'h0-abierto')
+
+    def test_sin_el_modulo_tienda_en_el_plan_el_dueno_no_entra(self):
+        from empresas.testing import plan_con_modulos
+        empresa, dueno = crear_empresa_con_dueno('sin-tienda', plan=plan_con_modulos('ventas', 'productos'))
+        HorarioAtencion.semana(empresa)
+        antes = _horas(empresa)
+        self.client.force_login(dueno)
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+        self.client.post(self.url, _post_horarios(d0_apertura='11:00'))
+        self.assertEqual(_horas(empresa), antes)
 
     # --- el dueño ---
 
@@ -365,14 +384,12 @@ class PerfilHorariosTests(TestCase):
 
     # --- empleados ---
 
-    def test_el_empleado_no_ve_la_seccion(self):
+    def test_el_empleado_sin_permiso_de_tienda_no_ve_la_pantalla(self):
         empleado = _crear_empleado(self.empresa_a)
         self.client.force_login(empleado)
         respuesta = self.client.get(self.url)
-        self.assertEqual(respuesta.status_code, 200)
-        self.assertNotContains(respuesta, 'Horarios de atención')
-        self.assertNotContains(respuesta, 'guardar_horarios')
-        self.assertNotContains(respuesta, 'h0-abierto')
+        self.assertIn(respuesta.status_code, (302, 403))
+        self.assertNotContains(respuesta, 'h0-abierto', status_code=respuesta.status_code)
 
     def test_el_empleado_no_puede_cambiar_los_horarios(self):
         empleado = _crear_empleado(self.empresa_a)
@@ -440,7 +457,7 @@ class PerfilHorariosTests(TestCase):
     def test_el_superadmin_sin_empresa_carga_el_perfil_sin_la_seccion(self):
         admin = User.objects.create_superuser('super_h', 'h@example.com', CLAVE)
         self.client.force_login(admin)
-        respuesta = self.client.get(self.url)
+        respuesta = self.client.get(reverse('perfil'))
         self.assertEqual(respuesta.status_code, 200)
         self.assertNotContains(respuesta, 'Horarios de atención')
 
@@ -453,7 +470,7 @@ class PerfilHorariosTests(TestCase):
 
     def test_el_perfil_sigue_actualizandose_igual_que_antes(self):
         self.client.force_login(self.dueno_a)
-        respuesta = self.client.post(self.url, {
+        respuesta = self.client.post(reverse('perfil'), {
             'first_name': 'Laura', 'last_name': 'Pérez', 'username': self.dueno_a.username,
             'email': '', 'nombre_empresa': 'Panadería Laura',
             'nombre_negocio': 'La Espiga', 'negocio_tipo': 'otro', 'descripcion_negocio': 'Pan'})
@@ -471,7 +488,7 @@ class PerfilHorariosTests(TestCase):
             apertura=time(10, 0), cierre=time(12, 0))
         antes = _horas(self.empresa_a)
         self.client.force_login(self.dueno_a)
-        self.client.post(self.url, {
+        self.client.post(reverse('perfil'), {
             'first_name': 'Laura', 'username': self.dueno_a.username, 'email': '',
             'nombre_empresa': 'Panadería Laura', 'nombre_negocio': '', 'negocio_tipo': 'otro',
             'descripcion_negocio': ''})
@@ -480,7 +497,7 @@ class PerfilHorariosTests(TestCase):
     def test_el_empleado_sigue_actualizando_su_perfil(self):
         empleado = _crear_empleado(self.empresa_a)
         self.client.force_login(empleado)
-        self.client.post(self.url, {
+        self.client.post(reverse('perfil'), {
             'first_name': 'Beatriz', 'last_name': 'Mora', 'username': empleado.username, 'email': ''})
         empleado.refresh_from_db()
         self.assertEqual(empleado.first_name, 'Beatriz')

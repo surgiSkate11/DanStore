@@ -16,6 +16,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from decimal import Decimal
 from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -29,13 +30,13 @@ from tiendita_project.utils import cerrar_sesiones_de_usuario
 from usuarios.utils import es_superadmin
 from usuarios.models import ModuloSaaS, RolEmpresa, UserProfile
 from .configuracion_inicial import estado_configuracion
-from .forms import CuentaBancariaForm, MENSAJE_UMBRAL_STOCK, UmbralStockBajoForm
+from .forms import HorariosSemanaForm, CuentaBancariaForm
 from .mail_utils import enviar_correo_saas
 from .mixins import requiere_modulo, requiere_rol_dueño
 from .validators import MENSAJE_COLOR_INVALIDO, es_color_hex, mensaje_color_invalido
 from . import pagos
 from .models import (
-    COLOR_MARCA_POR_DEFECTO,
+    COLOR_MARCA_POR_DEFECTO, AjustesTienda, ZonaEnvio,
     MAX_TAMANO_COMPROBANTE, TIPO_POR_EXTENSION_COMPROBANTE, ComprobantePagoSuscripcion, ConfiguracionSaaS,
     CuentaBancaria, Empresa, MensajeTicket, PagoSuscripcion, Plan, SuscripcionEmpresa, Ticket,
     tipo_real_de_comprobante,
@@ -287,18 +288,6 @@ def configuracion_tienda(request):
                 messages.error(request, mensaje_color_invalido(de_que))
                 return redirect('configuracion_tienda')
             otros_colores[campo] = valor
-        # Si viene el umbral de poco stock y no es válido, no se guarda nada y se explica el motivo.
-        # Sin el campo en el POST el umbral actual se conserva.
-        if 'umbral_stock_bajo' in request.POST:
-            form_umbral = UmbralStockBajoForm(request.POST, instance=empresa)
-            if not form_umbral.is_valid():
-                messages.error(request, MENSAJE_UMBRAL_STOCK)
-                return render(request, 'empresas/configuracion_tienda.html', {
-                    'empresa': Empresa.objects.get(pk=empresa.pk),
-                    'umbral_stock_bajo_valor': request.POST.get('umbral_stock_bajo', ''),
-                    'error_umbral_stock': MENSAJE_UMBRAL_STOCK,
-                })
-
         nuevo_nombre = request.POST.get('nombre_empresa', '').strip()
         if nuevo_nombre:
             empresa.nombre = nuevo_nombre
@@ -352,6 +341,89 @@ def _empresa_de_la_sesion(request):
 def _cuenta_de_mi_empresa(request, pk):
     """Cuenta por id, solo si es de mi empresa: la de otra responde 404 como si no existiera (S9)."""
     return get_object_or_404(CuentaBancaria, pk=pk, empresa=_empresa_de_la_sesion(request))
+
+
+@login_required
+@requiere_modulo('tienda', accion='editar')
+def horarios_tienda(request):
+    """Horarios de atención de la tienda (tienda T1, S1): solo dentro del módulo Tienda online.
+
+    La empresa sale de la petición, nunca del POST. Lo pueden editar el dueño y los empleados
+    cuyo cargo tenga permiso de editar la tienda; sin el módulo en el plan, nadie entra.
+    """
+    empresa = request.empresa
+    if request.method == 'POST':
+        form = HorariosSemanaForm(empresa, request.POST)
+        if form.is_valid():
+            with transaction.atomic():
+                form.save()
+            messages.success(request, 'Horarios de atención guardados.')
+            return redirect('horarios_tienda')
+        messages.error(request, 'Revisa los horarios: hay días con datos incorrectos.')
+    else:
+        form = HorariosSemanaForm(empresa)
+    return render(request, 'empresas/horarios_tienda.html', {'empresa': empresa, 'horarios_form': form})
+
+
+def _decimal_o_none(texto):
+    from decimal import Decimal, InvalidOperation
+    try:
+        return Decimal((texto or '').strip().replace(',', '.'))
+    except InvalidOperation:
+        return None
+
+
+@login_required
+@requiere_modulo('tienda', accion='editar')
+def entrega_tienda(request):
+    """Entrega de la tienda online (tienda T3, S6): retiro/domicilio, cuenta obligatoria y zonas con tarifa.
+
+    Todo dentro del módulo Tienda online; la empresa sale de la petición y cada zona se busca en ella.
+    """
+    empresa = request.empresa
+    ajustes = AjustesTienda.de(empresa)
+    if request.method == 'POST':
+        accion = request.POST.get('accion')
+        if accion == 'ajustes':
+            ajustes.retiro_activo = 'retiro_activo' in request.POST
+            ajustes.domicilio_activo = 'domicilio_activo' in request.POST
+            ajustes.exige_cuenta = 'exige_cuenta' in request.POST
+            try:
+                ajustes.full_clean()
+            except ValidationError as error:
+                messages.error(request, ' '.join(error.messages))
+            else:
+                ajustes.save()
+                messages.success(request, 'Opciones de entrega guardadas.')
+        elif accion == 'zona':
+            nombre = request.POST.get('nombre', '').strip()[:80]
+            costo = _decimal_o_none(request.POST.get('costo'))
+            if not nombre:
+                messages.error(request, 'Escribe el nombre de la zona.')
+            elif costo is None:
+                messages.error(request, 'Escribe la tarifa con números, por ejemplo 2.50.')
+            elif costo < 0:
+                messages.error(request, 'La tarifa no puede ser negativa.')
+            elif ZonaEnvio.objects.filter(empresa=empresa, nombre__iexact=nombre).exists():
+                messages.error(request, 'Ya tienes una zona con ese nombre.')
+            else:
+                ZonaEnvio.objects.create(empresa=empresa, nombre=nombre, costo=costo.quantize(Decimal('0.01')),
+                                         orden=ZonaEnvio.objects.filter(empresa=empresa).count())
+                messages.success(request, f'Zona «{nombre}» agregada.')
+        elif accion in ('alternar_zona', 'quitar_zona'):
+            zona = ZonaEnvio.objects.filter(empresa=empresa, pk=request.POST.get('zona') or 0).first()
+            if zona is None:
+                messages.error(request, 'Esa zona no existe.')
+            elif accion == 'alternar_zona':
+                zona.activa = not zona.activa
+                zona.save(update_fields=['activa'])
+                messages.success(request, f'Zona «{zona.nombre}» {"activada" if zona.activa else "pausada"}.')
+            else:
+                zona.delete()
+                messages.success(request, f'Zona «{zona.nombre}» eliminada.')
+        return redirect('entrega_tienda')
+    zonas = ZonaEnvio.objects.filter(empresa=empresa)
+    return render(request, 'empresas/entrega_tienda.html', {'empresa': empresa, 'ajustes': ajustes, 'zonas': zonas})
 
 
 @login_required
