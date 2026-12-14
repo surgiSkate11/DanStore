@@ -12,6 +12,7 @@ from django.urls import reverse
 from django_ratelimit.decorators import ratelimit
 
 from empresas.models import CuentaBancaria, Empresa
+from empresas.modulos import tienda_abierta
 
 from .forms_pedidos import (
     MAX_BYTES_COMPROBANTE, MENSAJE_IMAGEN_PESADA, ComprobanteForm, PedidoPublicoForm,
@@ -41,7 +42,7 @@ def _rechazo(errores, status=400):
 def pedido_crear(request, slug):
     """Crea un pedido de la tienda pública (canal `tienda`, estado `pendiente_pago`) y responde JSON."""
     empresa = get_object_or_404(Empresa, slug=slug)
-    if not empresa.acceso_activo:  # desactivada, vencida o sin suscripción: igual que tienda_publica
+    if not tienda_abierta(empresa):  # desactivada, vencida, sin suscripción o sin el módulo tienda (Lote 3a)
         return _rechazo({'__all__': [MENSAJE_TIENDA_SUSPENDIDA]}, status=403)
 
     formulario = PedidoPublicoForm(request.POST)
@@ -81,7 +82,7 @@ def _pagina_del_pedido(request, venta, errores_subida=(), monto_previo='', statu
         .annotate(cantidad=Count('id'), importe=Sum('precio_unitario'))
         .order_by('producto__nombre')
     )
-    recibe_pagos = empresa.acceso_activo
+    recibe_pagos = tienda_abierta(empresa)
     paga_al_retirar = venta.metodo_pago == 'efectivo'
     context = {
         'empresa': empresa,
@@ -118,7 +119,7 @@ def comprobante_subir(request, slug, token):
     guardar nada.
     """
     venta = _pedido_de_la_tienda(slug, token)
-    if not venta.empresa.acceso_activo:
+    if not tienda_abierta(venta.empresa):
         return _pagina_del_pedido(request, venta, [MENSAJE_TIENDA_SUSPENDIDA_COMPROBANTE], status=403)
     motivo = motivo_sin_comprobante(venta)
     if motivo:

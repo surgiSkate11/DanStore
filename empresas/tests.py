@@ -26,7 +26,7 @@ from .models import (
 	MAX_TAMANO_COMPROBANTE, ComprobantePagoSuscripcion, ConfiguracionSaaS, Empresa, MensajeTicket, Plan,
 	SuscripcionEmpresa, Ticket,
 )
-from .testing import crear_empresa_con_dueno
+from .testing import crear_empresa_con_dueno, plan_con_modulos
 
 
 class SessionTimeoutTests(TestCase):
@@ -242,7 +242,8 @@ class BloqueoPorVencimientoTests(TestCase):
 
 	def _usuario_con_vencimiento(self, delta):
 		empresa = Empresa.objects.create(nombre='Bloqueo', slug='bloqueo')
-		SuscripcionEmpresa.objects.create(empresa=empresa, fecha_vencimiento=timezone.now() + delta)
+		SuscripcionEmpresa.objects.create(
+			empresa=empresa, plan=plan_con_modulos('productos'), fecha_vencimiento=timezone.now() + delta)
 		usuario = User.objects.create_user(username='owner_bloqueo', password='Correcta-123!')
 		UserProfile.objects.create(user=usuario, empresa=empresa, rol='owner')
 		self.client.force_login(usuario)

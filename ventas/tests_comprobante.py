@@ -385,6 +385,14 @@ class SuspensionLimiteYCsrfTests(ComprobanteBase):
         self.assertEqual(respuesta.status_code, 403)
         self.assertEqual(ComprobantePago.objects.count(), 0)
 
+    def test_un_plan_sin_el_modulo_tienda_no_recibe_comprobantes(self):
+        self.empresa.suscripcion.plan.modulos.remove(*self.empresa.suscripcion.plan.modulos.filter(codigo='tienda'))
+        respuesta = self.subir()
+        self.assertEqual(respuesta.status_code, 403)
+        self.assertEqual(ComprobantePago.objects.count(), 0)
+        self.assertEqual(self.archivos_guardados(), [])
+        self.assertNotContains(self.client.get(self.url_pagina()), 'name="imagen"')
+
     def test_la_pagina_de_una_empresa_suspendida_no_ofrece_el_formulario(self):
         self.empresa.activa = False
         self.empresa.save()

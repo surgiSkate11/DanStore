@@ -28,6 +28,9 @@ from ventas.views import crear_venta
 class VentaFlowTests(TestCase):
     def setUp(self):
         self.empresa = Empresa.objects.create(nombre='Mi Tienda', slug='mi-tienda')
+        # Lote 3a: el plan manda; esta empresa necesita el módulo de ventas en su plan.
+        from empresas.testing import dar_plan_completo
+        dar_plan_completo(self.empresa)
         # Dueño real de la empresa: un superadmin ya no opera ventas (va a dashboard_saas).
         self.user = get_user_model().objects.create_user(
             username='admin',

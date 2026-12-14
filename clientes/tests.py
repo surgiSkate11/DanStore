@@ -20,6 +20,8 @@ from ventas.models import DetalleVenta, Venta
 class ClientesListViewRenderTest(TestCase):
     def test_lista_clientes_renders_existing_template(self):
         empresa = Empresa.objects.create(nombre='Tienda Test', slug='tienda-test')
+        from empresas.testing import dar_plan_completo
+        dar_plan_completo(empresa)  # Lote 3a: el plan manda
         cliente = Cliente.objects.create(nombre='Ana', ruc_cedula='1712345678')
         cliente.empresas.add(empresa)
 

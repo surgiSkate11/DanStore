@@ -33,6 +33,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from clientes.models import Cliente
 from empresas.mail_utils import enviar_correo_saas, obtener_config_smtp
 from empresas.mixins import requiere_modulo
+from empresas.modulos import empresa_tiene_modulo, tienda_abierta
 from empresas.configuracion_inicial import estado_configuracion
 from empresas.models import (
     Empresa, SuscripcionEmpresa, Plan, Ticket, MensajeTicket, ConfiguracionSaaS, ComprobantePagoSuscripcion,
@@ -64,12 +65,14 @@ DECIMAL_OUTPUT = DecimalField(max_digits=12, decimal_places=2)
 def _puede_ver_pedidos(user):
     """Quién ve el tablero de pedidos de hoy: la misma regla de `@requiere_modulo('ventas')` para ver.
 
-    El dueño siempre; un empleado solo si su cargo tiene el módulo 'ventas' y, si el cargo detalla
+    El dueño y el empleado solo si el plan de la empresa incluye 'ventas'. El dueño entonces siempre; un empleado solo si su cargo tiene el módulo 'ventas' y, si el cargo detalla
     permisos de ese módulo, incluye 'ver'. Un cargo antiguo sin detalle pasa (retrocompatibilidad).
     """
     perfil = getattr(user, 'profile', None)
     if perfil is None:
         return False
+    if perfil.rol in (ROLE_OWNER, ROLE_EMPLOYEE) and not empresa_tiene_modulo(perfil.empresa, 'ventas'):
+        return False  # Lote 3a: el plan de la empresa manda sobre todos los roles
     if perfil.rol == ROLE_OWNER:
         return True
     cargo = perfil.cargo if perfil.rol == ROLE_EMPLOYEE else None
@@ -1397,6 +1400,8 @@ def tienda_publica(request, slug):
     if not empresa.activa:
         suspendida = True
     elif not empresa.acceso_activo:  # vencida o sin suscripción (S7)
+        suspendida = True
+    elif not tienda_abierta(empresa):  # Lote 3a (S4): su plan no incluye la tienda
         suspendida = True
         
     if suspendida:

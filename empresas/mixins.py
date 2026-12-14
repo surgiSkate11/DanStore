@@ -4,6 +4,8 @@ from functools import wraps
 
 from usuarios.utils import es_superadmin
 
+from .modulos import empresa_tiene_modulo, respuesta_modulo_no_incluido
+
 
 class TenantMixin:
     """
@@ -81,6 +83,12 @@ def requiere_modulo(modulo_codigo, accion='ver'):
                 return redirect('dashboard_saas')
 
             perfil = getattr(request.user, 'profile', None)
+
+            # Lote 3a (S2, S3): el plan de la empresa manda sobre todos los roles. Sin el módulo
+            # en el plan, ni el dueño ni el empleado entran, aunque escriban la URL.
+            if perfil and perfil.rol in ('owner', 'employee') and not empresa_tiene_modulo(
+                    getattr(request, 'empresa', None) or perfil.empresa, modulo_codigo):
+                return respuesta_modulo_no_incluido(request, modulo_codigo)
 
             if perfil and perfil.rol == 'owner':
                 return view_func(request, *args, **kwargs)

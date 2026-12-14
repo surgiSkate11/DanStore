@@ -55,10 +55,13 @@ def vocabulario(request):
         contexto['permisos'] = {mod: ['ver', 'crear', 'editar', 'eliminar'] for mod in modulos}
 
     elif profile.rol == 'employee' and profile.cargo:
-        modulos_permitidos = set(profile.cargo.modulos_permitidos.values_list('codigo', flat=True))
+        modulos_permitidos = {c.lower() for c in profile.cargo.modulos_permitidos.values_list('codigo', flat=True)}
+        # Lote 3a (S3): el menú del empleado solo muestra los módulos del cargo que el plan incluye.
+        from empresas.modulos import modulos_del_plan
+        modulos_permitidos &= modulos_del_plan(getattr(profile, 'empresa', None))
         contexto['modulos_permitidos'] = modulos_permitidos
 
-        permisos_dict = profile.cargo.permisos_detallados or {}
+        permisos_dict = {m: p for m, p in (profile.cargo.permisos_detallados or {}).items() if m in modulos_permitidos}
         # Retrocompatibilidad: si tiene el módulo pero no hay JSON de permisos, asume full access por ahora
         for mod_code in modulos_permitidos:
             if mod_code not in permisos_dict:
