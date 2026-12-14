@@ -1,4 +1,4 @@
-﻿﻿{% extends 'base.html' %}
+{% extends 'base.html' %}
 
 {% block title %}Ranking del Día - {{ sorteo.nombre }}{% endblock %}
 
@@ -912,7 +912,6 @@
             const emoji = num === 1 ? '🥇' : num === 2 ? '🥈' : num === 3 ? '🥉' : '👤';
             return `<div class="p-item" style="animation-delay: ${i * 0.05}s">
                 <span style="flex-shrink: 0;">${emoji}</span> 
-                <span style="flex-shrink: 0; font-size: 1rem;">${emoji}</span> 
                 <span class="p-name">${p.nombre}</span> 
                 <span style="margin-left:auto; color:#10b981; flex-shrink: 0; font-size: 0.8rem; font-weight: 800;">${p.puntos}</span>
             </div>`;
@@ -926,15 +925,16 @@
     function prevPage() { if (currentPage > 0) { currentPage--; renderList(); } }
     function nextPage() { if (currentPage < Math.ceil(participantes.length / itemsPerPage) - 1) { currentPage++; renderList(); } }
 
+    const cols = ['#facc15', '#ef4444', '#22c55e', '#3b82f6', '#a855f7', '#ec4899', '#ffffff'];
+
     function generarConfetti() {
-        const colores = ['#facc15', '#ef4444', '#22c55e', '#3b82f6', '#a855f7', '#ec4899', '#ffffff'];
         for (let i = 0; i < 100; i++) {
             setTimeout(() => {
                 const c = document.createElement('div');
                 c.className = 'confetti';
                 c.style.left = Math.random() * 100 + '%';
                 c.style.top = '-10px';
-                c.style.background = colores[Math.floor(Math.random() * cols.length)];
+                c.style.background = cols[Math.floor(Math.random() * cols.length)];
                 c.style.width = (5 + Math.random() * 8) + 'px';
                 c.style.height = (5 + Math.random() * 8) + 'px';
                 c.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
@@ -945,7 +945,6 @@
         }
     }
     
-    const cols = ['#facc15', '#ef4444', '#22c55e', '#3b82f6', '#a855f7', '#ec4899', '#ffffff'];
     function generarConfettiMasivo() {
         for (let i = 0; i < 3; i++) {
             setTimeout(() => generarConfetti(), i * 500);

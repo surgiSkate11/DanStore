@@ -898,8 +898,9 @@
             }
         })
         .catch(() => {
-            if (typeof showToast === 'function') showToast('Error de red al registrar premio', 'error');
-            resetUI();
+            if (typeof showToast === 'function') showToast('No se pudo registrar el premio. Revisa tu conexión e inténtalo de nuevo.', 'error');
+            // Mismo reinicio que usa el resto del archivo: vuelve a armar los cofres y reactiva el botón.
+            resetRound();
         });
     }
 
