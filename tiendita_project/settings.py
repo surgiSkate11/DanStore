@@ -477,7 +477,8 @@ STATICFILES_DIRS = [
 # ============================================================
 STORAGES = {
     'default': {
-        'BACKEND': 'cloudinary_storage.storage.MediaCloudinaryStorage',
+        # Subclase con tiempo límite en subidas y consultas (diagnóstico 10.6).
+        'BACKEND': 'tiendita_project.storage.MediaCloudinaryStorage',
     },
     'staticfiles': {
         'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',

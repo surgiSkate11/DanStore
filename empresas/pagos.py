@@ -6,15 +6,60 @@ Un pago está aprobado solo si la pasarela lo da por cobrado, por el monto y la 
 guardados en el `PagoSuscripcion`, y si corresponde a ese pago (nuestro `codigo` o el id
 del checkout).
 """
+import copy
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
 import requests
 import stripe
-from paypalcheckoutsdk.core import PayPalHttpClient, SandboxEnvironment
+from paypalcheckoutsdk.core import PayPalHttpClient as _PayPalHttpClientSDK, SandboxEnvironment
 from paypalcheckoutsdk.orders import OrdersCaptureRequest, OrdersGetRequest
 
 TIMEOUT_SEGUNDOS = 15
+
+
+def configurar_stripe():
+    """Tiempo límite para toda llamada a Stripe (diagnóstico 10.6).
+
+    El SDK espera 80 s por defecto, más que el límite de gunicorn. Se fija el
+    cliente HTTP global, así que vale también para el checkout de empresas/views.py.
+    Se llama una vez al iniciar la app (EmpresasConfig.ready).
+    """
+    stripe.default_http_client = stripe.RequestsClient(timeout=TIMEOUT_SEGUNDOS)
+
+
+class PayPalHttpClient(_PayPalHttpClientSDK):
+    """El PayPalHttpClient del SDK, con tiempo límite (diagnóstico 10.6).
+
+    paypalhttp 1.0 define get_timeout() pero no lo usa: llama a requests.request
+    sin `timeout`. execute() repite el de paypalhttp.HttpClient y agrega el límite.
+    """
+
+    def get_timeout(self):
+        return TIMEOUT_SEGUNDOS
+
+    def execute(self, request):
+        copia = copy.deepcopy(request)
+        if not hasattr(copia, 'headers'):
+            copia.headers = {}
+        for injector in self._injectors:
+            injector(copia)
+
+        data = None
+        formatted_headers = self.format_headers(copia.headers)
+        if 'user-agent' not in formatted_headers:
+            copia.headers['user-agent'] = self.get_user_agent()
+        if getattr(copia, 'body', None) is not None:
+            raw_headers = copia.headers
+            copia.headers = formatted_headers
+            data = self.encoder.serialize_request(copia)
+            copia.headers = self.map_headers(raw_headers, formatted_headers)
+
+        respuesta = requests.request(
+            method=copia.verb, url=self.environment.base_url + copia.path,
+            headers=copia.headers, data=data, timeout=self.get_timeout(),
+        )
+        return self.parse_response(respuesta)
 
 # Parámetro del retorno que trae el id del checkout guardado en `PagoSuscripcion.referencia`.
 PARAMETRO_REFERENCIA = {

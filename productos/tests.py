@@ -744,3 +744,18 @@ class ProductoFormImagenTests(TestCase):
         form = ProductoForm(data={'nombre': 'Pan'}, files={'imagen': archivo}, empresa=empresa)
         self.assertFalse(form.is_valid())
         self.assertEqual(form.errors['imagen'], ['El archivo pesa más de 5 MB.'])
+class SheetsTimeoutTests(TestCase):
+    """Diagnóstico 10.6: el cliente de Google Sheets tiene tiempo límite."""
+
+    def test_el_cliente_de_sheets_tiene_timeout(self):
+        import json
+        empresa, _ = crear_empresa_con_dueno('panaderia')
+        empresa.google_oauth_credentials = json.dumps({
+            'token': 't', 'refresh_token': 'r', 'token_uri': 'https://oauth2.googleapis.com/token',
+            'client_id': 'id', 'client_secret': 'secreto',
+            'scopes': ['https://www.googleapis.com/auth/spreadsheets'],
+        })
+        empresa.save()
+        cliente, error = sheets_sync.conectar_google_sheets(empresa)
+        self.assertIsNone(error)
+        self.assertEqual(cliente.http_client.timeout, 15)

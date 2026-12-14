@@ -25,6 +25,9 @@ from empresas.mixins import requiere_modulo
 from productos.models import Producto, TipoProducto
 from ventas.models import Venta, DetalleVenta
 
+# Tiempo límite de cada llamada a la API de Sheets (diagnóstico 10.6).
+TIMEOUT_SHEETS = 15
+
 logger = logging.getLogger(__name__)
 
 # Permitir OAuth sobre HTTP solo en desarrollo local: en producción el token
@@ -120,6 +123,7 @@ def conectar_google_sheets(empresa=None):
             empresa.save(update_fields=['google_oauth_credentials'])
 
         client = gspread.authorize(creds)
+        client.http_client.set_timeout(TIMEOUT_SHEETS)
         return client, None
     except Exception as e:
         logger.exception('Error de conexión OAuth con Google Sheets (empresa %s)', getattr(empresa, 'id', None))
