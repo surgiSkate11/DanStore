@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models.functions import Lower
 from empresas.models import Empresa
 
 class Cliente(models.Model):
@@ -41,3 +42,37 @@ class Cliente(models.Model):
         return Venta.objects.filter(
             cliente=self, empresa=empresa, estado__in=ESTADOS_COBRADOS,
         ).aggregate(total=Sum('total'))['total'] or 0
+
+class CuentaCliente(models.Model):
+    """Cuenta de un comprador en la tienda online de UNA empresa (tienda T2, S3).
+
+    No es un usuario del sistema (`auth.User`): nunca entra al panel. El correo es único por
+    empresa, así que la misma persona tiene cuentas separadas en cada tienda donde compra.
+    La sesión se guarda por tienda (ver `clientes.cuentas`).
+    """
+    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='cuentas_clientes',
+                                verbose_name='Empresa')
+    nombre = models.CharField('Nombre', max_length=120)
+    telefono = models.CharField('Teléfono', max_length=25)
+    email = models.EmailField('Correo')
+    password = models.CharField('Contraseña (cifrada)', max_length=128)
+    activa = models.BooleanField('Activa', default=True)
+    cliente = models.ForeignKey('clientes.Cliente', on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='cuentas_tienda', verbose_name='Cliente para facturar')
+    creado_en = models.DateTimeField('Creada', auto_now_add=True)
+    ultimo_ingreso = models.DateTimeField('Último ingreso', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'cuenta de cliente de la tienda'
+        verbose_name_plural = 'cuentas de clientes de la tienda'
+        constraints = [
+            models.UniqueConstraint(Lower('email'), 'empresa',
+                                    name='clientes_cuenta_email_unico_por_empresa'),
+        ]
+
+    def __str__(self):
+        return f'{self.nombre} ({self.email})'
+
+    def save(self, *args, **kwargs):
+        self.email = (self.email or '').strip().lower()
+        super().save(*args, **kwargs)

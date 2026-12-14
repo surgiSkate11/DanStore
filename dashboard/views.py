@@ -33,6 +33,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from clientes.models import Cliente
 from empresas.mail_utils import enviar_correo_saas, obtener_config_smtp
 from empresas.mixins import requiere_modulo
+from clientes.cuentas import cuenta_de_la_sesion
 from empresas.modulos import empresa_tiene_modulo, tienda_abierta, modulos_del_plan
 from empresas.configuracion_inicial import estado_configuracion
 from empresas.models import (
@@ -1437,6 +1438,8 @@ def tienda_publica(request, slug):
         'empresa': empresa, 'productos': productos, 'categorias': categorias, 'suspendida': False,
         # Solo para el desglose estimado del carrito; el servidor recalcula IVA y total al crear el pedido (S2).
         'porcentaje_iva': porcentaje_iva_tienda(empresa),
+        # Tienda T2: cuenta del cliente de ESTA tienda (None si no ingresó).
+        'cuenta_cliente': cuenta_de_la_sesion(request, empresa),
     }
     return render(request, 'dashboard/tienda_publica.html', context)
 
