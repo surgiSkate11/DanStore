@@ -15,7 +15,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.cache import cache
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Case, Count, DecimalField, ExpressionWrapper, F, Q, Sum, Value, When
 from django.db.models.deletion import ProtectedError, RestrictedError
@@ -38,6 +38,7 @@ from empresas.modulos import empresa_tiene_modulo, tienda_abierta, modulos_del_p
 from empresas.configuracion_inicial import estado_configuracion
 from empresas.models import (
     Empresa, SuscripcionEmpresa, Plan, Ticket, MensajeTicket, ConfiguracionSaaS, ComprobantePagoSuscripcion,
+    PagoSuscripcion,
 )
 from productos.models import Producto
 from tiendita_project.utils import form_errors_to_messages
@@ -777,6 +778,9 @@ def saas_crear_registro(request, app_label, model_name):
                 # simultáneo — para que nunca se vea una página de error técnica.
                 logger.warning("IntegrityError creando %s.%s", app_label, model_name, exc_info=True)
                 messages.error(request, "No se pudo guardar: ya existe un registro con esos mismos datos, o falta completar una relación obligatoria.")
+            except ValidationError as error:
+                # Reglas del modelo (Lote 3b): anual→mensual, pagos revisados inmutables.
+                messages.error(request, ' '.join(error.messages))
             except Exception:
                 logger.exception("Error inesperado creando %s.%s", app_label, model_name)
                 messages.error(request, "Ocurrió un error inesperado al guardar el registro. Verifica los datos e intenta nuevamente.")
@@ -881,6 +885,32 @@ def _volver_de_renovar(request):
 
 
 @login_required
+def saas_cancelar_suscripcion(request, subscription_id):
+    """Lote 3b (S2): cancela (no renovar) una suscripción, con confirmación. Solo superadmin.
+
+    GET muestra la confirmación; POST cancela. La empresa conserva el acceso hasta el vencimiento.
+    """
+    if not es_superadmin(request.user):
+        raise PermissionDenied("Acción no permitida.")
+    suscripcion = get_object_or_404(SuscripcionEmpresa.objects.select_related('empresa', 'plan'), id=subscription_id)
+    if request.method == 'POST':
+        with transaction.atomic():
+            bloqueada = SuscripcionEmpresa.objects.select_for_update().get(pk=suscripcion.pk)
+            cancelada = bloqueada.cancelar(request.user)
+        nombre = suscripcion.empresa.nombre
+        if cancelada:
+            vence = timezone.localtime(bloqueada.fecha_vencimiento).strftime('%d/%m/%Y')
+            messages.success(request, f"La suscripción de {nombre} quedó cancelada: no se renueva y sigue activa hasta el {vence}.")
+        else:
+            messages.info(request, f"La suscripción de {nombre} ya estaba cancelada.")
+        return _volver_de_renovar(request)
+    return render(request, 'dashboard/confirmar_cancelar_suscripcion.html', {
+        'suscripcion': suscripcion,
+        'next': request.GET.get('next', ''),
+    })
+
+
+@login_required
 def saas_renovar_suscripcion(request, subscription_id):
     """Renueva una suscripción desde el Control Panel SaaS."""
     if not es_superadmin(request.user) or request.method != 'POST':
@@ -961,6 +991,14 @@ def saas_aprobar_pago(request, pago_id):
 
         empresa = pago.empresa
         suscripcion = SuscripcionEmpresa.objects.select_for_update().filter(empresa=empresa).first()
+        if suscripcion is not None and suscripcion.esta_cancelada:
+            # Lote 3b (S2): una suscripción cancelada no se renueva; el comprobante sigue pendiente.
+            messages.error(request, SuscripcionEmpresa.MENSAJE_CANCELADA)
+            return redirect('saas_pagos')
+        if suscripcion is not None and suscripcion.error_tipo_para(pago.tipo_plan):
+            # Lote 3b (S1): el comprobante sigue pendiente; el superadmin lo rechaza o espera al vencimiento.
+            messages.error(request, SuscripcionEmpresa.MENSAJE_ANUAL_A_MENSUAL)
+            return redirect('saas_pagos')
         if suscripcion is None:
             suscripcion = SuscripcionEmpresa(empresa=empresa, plan=pago.plan, tipo_plan=pago.tipo_plan)
             suscripcion.iniciar_periodo()
@@ -1073,6 +1111,9 @@ def saas_editar_registro(request, app_label, model_name, object_id):
             except IntegrityError:
                 logger.warning("IntegrityError editando %s.%s #%s", app_label, model_name, object_id, exc_info=True)
                 messages.error(request, "No se pudo guardar: ese cambio genera un dato duplicado, o falta completar una relación obligatoria.")
+            except ValidationError as error:
+                # Reglas del modelo (Lote 3b): anual→mensual, pagos revisados inmutables.
+                messages.error(request, ' '.join(error.messages))
             except Exception:
                 logger.exception("Error inesperado editando %s.%s #%s", app_label, model_name, object_id)
                 messages.error(request, "Ocurrió un error inesperado al guardar los cambios. Verifica los datos e intenta nuevamente.")
@@ -1102,7 +1143,7 @@ def saas_editar_registro(request, app_label, model_name, object_id):
 
 
 # S7: borrar una empresa arrastra todos sus datos y borrar su suscripción deja acceso gratis.
-MODELOS_SIN_BORRADO = (Empresa, SuscripcionEmpresa, ComprobantePagoSuscripcion)
+MODELOS_SIN_BORRADO = (Empresa, SuscripcionEmpresa, ComprobantePagoSuscripcion, PagoSuscripcion)
 MENSAJE_SIN_BORRADO = "Las empresas y sus suscripciones no se borran: para dar de baja una empresa, desactívala."
 MENSAJE_COMPROBANTE_SIN_BORRADO = "Los comprobantes de pago no se borran: son el historial de cobros."
 
@@ -1127,7 +1168,7 @@ def saas_eliminar_registro(request, app_label, model_name, object_id):
         if Modelo in MODELOS_SIN_BORRADO:
             messages.error(
                 request,
-                MENSAJE_COMPROBANTE_SIN_BORRADO if Modelo is ComprobantePagoSuscripcion else MENSAJE_SIN_BORRADO,
+                MENSAJE_COMPROBANTE_SIN_BORRADO if Modelo in (ComprobantePagoSuscripcion, PagoSuscripcion) else MENSAJE_SIN_BORRADO,
             )
             return redirect('saas_listar_registros', app_label=app_label, model_name=model_name)
         try:
@@ -1142,6 +1183,9 @@ def saas_eliminar_registro(request, app_label, model_name, object_id):
         except IntegrityError:
             logger.warning("IntegrityError eliminando %s.%s #%s", app_label, model_name, object_id, exc_info=True)
             messages.error(request, "No se pudo eliminar el registro por una restricción de la base de datos.")
+        except ValidationError as error:
+            # Reglas del modelo (Lote 3b): anual→mensual, pagos revisados inmutables.
+            messages.error(request, ' '.join(error.messages))
         except Exception:
             logger.exception("Error inesperado eliminando %s.%s #%s", app_label, model_name, object_id)
             messages.error(request, "Ocurrió un error inesperado al eliminar el registro.")
