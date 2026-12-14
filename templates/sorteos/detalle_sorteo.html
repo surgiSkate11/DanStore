@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ sorteo.nombre }} - Tiendita{% endblock %}
+{% block title %}{{ sorteo.nombre }} - {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -463,7 +463,7 @@
     <!-- Acciones -->
     <div class="d-flex justify-content-between align-items-center mb-4" style="gap: 1rem;">
         <a href="{% url 'lista_sorteos' %}" class="btn btn-action-secondary" style="min-width: 150px;">
-            <i class="bi bi-arrow-left"></i> Volver
+            <i class="bi bi-arrow-left"></i> Volver a sorteos
         </a>
         
         {% if not sorteo.completado %}
@@ -643,7 +643,7 @@
                     <h6 class="mb-0"><i class="bi bi-gift"></i> Premios Configurados</h6>
                     {% if not sorteo.completado %}
                     <a href="{% url 'gestionar_premios' sorteo.id %}" class="btn btn-sm btn-primary">
-                        <i class="bi bi-plus-circle"></i> Gestionar
+                        <i class="bi bi-pencil-square"></i> Editar premios
                     </a>
                     {% endif %}
                 </div>

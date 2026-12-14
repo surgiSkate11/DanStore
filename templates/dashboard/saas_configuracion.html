@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Configuración Global | {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
+{% block title %}Configuración | {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -32,7 +32,7 @@
         <div class="d-inline-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-primary rounded-3 me-2" style="width: 45px; height: 45px;">
             <i class="bi bi-sliders"></i>
         </div>
-        Ajustes Globales <span class="text-muted fw-semibold fs-4">(Settings)</span>
+        Configuración
     </h2>
 
     <div class="saas-card">
@@ -221,7 +221,7 @@
                     <!-- TAB: PAGOS -->
                     <div id="tab-pagos" class="tab-content d-none fade-in">
                         <h4 class="fw-bold text-dark border-bottom pb-3 mb-4">Pasarelas de Pago</h4>
-                        <p class="text-muted mb-4">Activa las pasarelas para cobrar planes automáticamente a tus inquilinos.</p>
+                        <p class="text-muted mb-4">Activa las pasarelas para cobrar planes automáticamente a tus empresas.</p>
                         
                         <div class="card bg-light border-0 mb-4" style="border-radius: 16px;">
                             <div class="card-body p-4">

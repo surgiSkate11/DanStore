@@ -87,7 +87,7 @@
                     {% csrf_token %}
                 <input type="hidden" name="action" value="crear">
                     <div class="mb-3">
-                        <label class="form-label fw-bold text-muted small text-uppercase" style="letter-spacing: 0.5px;">Usuario (Login)</label>
+                        <label class="form-label fw-bold text-muted small text-uppercase" style="letter-spacing: 0.5px;">Usuario para iniciar sesión</label>
                         <input type="text" name="username" class="form-control form-control-lg bg-light border-0 shadow-sm" placeholder="Ej: admin_principal" required style="border-radius: 12px;">
                     </div>
                     <div class="mb-3">
@@ -97,7 +97,7 @@
                     <div class="mb-4">
                         <label class="form-label fw-bold text-muted small text-uppercase" style="letter-spacing: 0.5px;">Contraseña de Acceso</label>
                         <input type="password" name="password" class="form-control form-control-lg bg-light border-0 shadow-sm" placeholder="********" required style="border-radius: 12px;">
-                        <small class="text-muted mt-2 d-block fw-medium"><i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Esta cuenta tendrá poder total sobre la facturación e inquilinos.</small>
+                        <small class="text-muted mt-2 d-block fw-medium"><i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Esta cuenta tendrá poder total sobre la facturación e empresas.</small>
                     </div>
                     <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold shadow-sm" style="border-radius: 12px;">Crear Administrador</button>
                 </form>
@@ -123,7 +123,7 @@
 
         showConfirmationModal({
             title: title,
-            message: `¿Confirmás que querés <strong>${accionTxt}</strong> a <strong>${username}</strong> como administrador global del sistema?`,
+            message: `¿Confirmas que quieres <strong>${accionTxt}</strong> a <strong>${username}</strong> como administrador global del sistema?`,
             icon: `<div style="font-size: 3.5rem;">${icon}</div>`,
             confirmText: 'Confirmar',
             onConfirm: function() {

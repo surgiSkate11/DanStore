@@ -1,6 +1,6 @@
 {% extends 'security/auth_base.html' %}
 
-{% block title %}Iniciar Sesión - Tiendita{% endblock %}
+{% block title %}Iniciar Sesión - {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
 
 {% block extra_css %}
 <style>

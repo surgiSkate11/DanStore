@@ -1748,7 +1748,7 @@ class PanelPosteriorVentaTests(GastosVentaBase):
         self.assertIn(f'Venta N° {venta.numero_factura} guardada — ${venta.total:.2f}', html)
         panel = html[html.index('id="panel-nueva-venta"'):]
         self.assertIn(f'data-url-ticket="{reverse("factura_pdf", args=[venta.id])}?html=1"', panel)
-        self.assertIn('Imprimir ticket', panel)
+        self.assertIn('Imprimir <kbd>P</kbd>', panel)
         self.assertIn(f'href="{reverse("factura_pdf", args=[venta.id])}"', panel)
         self.assertIn('Descargar PDF', panel)
         self.assertIn('compartirDocumento(', panel)
@@ -1764,13 +1764,16 @@ class PanelPosteriorVentaTests(GastosVentaBase):
                 html = self.detalle(venta, consulta).content.decode()
                 self.assertNotIn('panel-nueva-venta', html)
                 self.assertNotIn('guardada —', html)
-                for existente in ('Volver a Ventas', 'Ver Cliente', 'Editar Venta', 'Compartir', 'Imprimir Ticket', 'Descargar PDF'):
+                for existente in ('Ir al listado de ventas', 'Ver cliente', 'Editar venta', 'Compartir', 'Imprimir', 'Descargar PDF'):
                     self.assertIn(existente, html)
 
-    def test_el_detalle_con_nueva_1_conserva_los_botones_existentes(self):
+    def test_el_detalle_con_nueva_1_deja_las_acciones_solo_en_el_panel(self):
+        # Lote 2 (T2, S2): después de vender, las acciones no se repiten en la barra de arriba.
         html = self.detalle(self.guardar(), '?nueva=1').content.decode()
-        for existente in ('Volver a Ventas', 'Ver Cliente', 'Editar Venta', 'Imprimir Ticket'):
-            self.assertIn(existente, html)
+        self.assertIn('Ir al listado de ventas', html)
+        self.assertIn('Ver cliente', html)
+        self.assertNotIn('Editar venta', html)
+        self.assertEqual(html.count('compartirDocumento(this.dataset.url'), 1)
 
     def test_venta_de_otra_empresa_con_nueva_1_da_404(self):
         otra, _ = crear_empresa_con_dueno('panel-otra')
