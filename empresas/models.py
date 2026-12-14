@@ -198,11 +198,24 @@ class SuscripcionEmpresa(models.Model):
         super().save(update_fields=['cancelada_en', 'cancelada_por'])
         return True
 
+    def error_tipo_para(self, tipo_plan, ahora=None):
+        """Mensaje si cobrar o renovar con `tipo_plan` pasaría una anual vigente a mensual (S1), o None.
+
+        Lo usan `renovar()` y las pantallas de pago ANTES de cobrar, para no cobrar algo que no se aplica.
+        """
+        ahora = ahora or timezone.now()
+        if tipo_plan == 'mensual' and self.tipo_plan == 'anual' and self.fecha_vencimiento > ahora:
+            return self.MENSAJE_ANUAL_A_MENSUAL
+        return None
+
     def renovar(self, plan=None, tipo_plan=None, ahora=None):
         if self.esta_cancelada:
             raise ValidationError(self.MENSAJE_CANCELADA)
         ahora = ahora or timezone.now()
         tipo_plan = tipo_plan or self.tipo_plan
+        error = self.error_tipo_para(tipo_plan, ahora)
+        if error:
+            raise ValidationError({'tipo_plan': error})
         estaba_vencida = self.fecha_vencimiento <= ahora
         fecha_base = ahora if estaba_vencida else self.fecha_vencimiento
 
@@ -515,7 +528,9 @@ class ComprobantePagoSuscripcion(InmutableAlCerrarse, models.Model):
     revisado_en = models.DateTimeField(null=True, blank=True)
 
     ESTADOS_CERRADOS = ('aprobado', 'rechazado')
-    CAMPOS_INMUTABLES = ('metodo', 'empresa', 'plan', 'tipo_plan', 'monto', 'titular', 'cedula', 'comprobante', 'estado', 'motivo_rechazo', 'revisado_por', 'revisado_en')
+    CAMPOS_INMUTABLES = ('metodo', 'empresa', 'plan', 'tipo_plan', 'monto', 'titular', 'cedula', 'comprobante', 'estado', 'motivo_rechazo', 'revisado_por', 'revisado_en',
+                         # evidencia del archivo (verificación independiente, D2)
+                         'nombre_original', 'tipo_contenido', 'tamano', 'sha256', 'ticket', 'creado_por')
 
     class Meta:
         verbose_name = "Comprobante de pago de suscripción"

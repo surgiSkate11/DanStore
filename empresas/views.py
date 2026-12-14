@@ -561,6 +561,10 @@ def reportar_pago_transferencia(request):
     plan = Plan.objects.filter(id=plan_numero).first() if 0 < plan_numero < 2 ** 31 else None
     if plan is None or tipo_plan not in ('mensual', 'anual'):
         return rechazar(MENSAJE_DATOS_INVALIDOS)
+    # Lote 3b (S1): una anual vigente no se paga como mensual; se avisa antes de subir el archivo.
+    suscripcion_actual = SuscripcionEmpresa.objects.filter(empresa=empresa).first()
+    if suscripcion_actual is not None and suscripcion_actual.error_tipo_para(tipo_plan):
+        return rechazar(SuscripcionEmpresa.MENSAJE_ANUAL_A_MENSUAL)
 
     tipo_contenido, error_archivo = _tipo_de_comprobante_o_error(archivo)
     if error_archivo:
@@ -633,6 +637,12 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
         tipo_plan = 'mensual'  # Fallback seguro
         precio_cobrar = plan.precio_mensual
         nombre_plan_str = f"Suscripción Mensual - {plan.nombre}"
+
+    # Lote 3b (S1): no se cobra un mensual que no se podría aplicar a una anual vigente.
+    suscripcion_actual = SuscripcionEmpresa.objects.filter(empresa=request.empresa).first()
+    if suscripcion_actual is not None and suscripcion_actual.error_tipo_para(tipo_plan):
+        messages.error(request, SuscripcionEmpresa.MENSAJE_ANUAL_A_MENSUAL)
+        return redirect('cuenta_suspendida')
 
     if precio_cobrar <= 0:
         messages.error(request, f"El plan {plan.nombre} no tiene configurado un precio {tipo_plan} válido.")
@@ -891,12 +901,17 @@ def _confirmar_pago_con_pasarela(request, empresa, plan, tipo_plan):
     with transaction.atomic():
         # Bloqueo del pago: dos retornos simultáneos no renuevan dos veces.
         pago = PagoSuscripcion.objects.select_for_update().get(pk=pago.pk)
-        if SuscripcionEmpresa.objects.filter(empresa=empresa, cancelada_en__isnull=False).exists():
-            # Lote 3b (S2): cancelada = no se renueva; el pago queda pendiente para que soporte lo resuelva.
-            messages.error(request, SuscripcionEmpresa.MENSAJE_CANCELADA)
-            return _destino_tras_pago(empresa)
         if pago.estado == 'confirmado':
             messages.info(request, "Este pago ya se aplicó a tu suscripción.")
+            return _destino_tras_pago(empresa)
+        # Lote 3b: la suscripción se bloquea ANTES de revisarla (una cancelación concurrente no se cuela, D3).
+        bloqueada = SuscripcionEmpresa.objects.select_for_update().filter(empresa=empresa).first()
+        if bloqueada is not None and bloqueada.esta_cancelada:
+            # S2: cancelada = no se renueva; el pago queda pendiente para que soporte lo resuelva.
+            messages.error(request, SuscripcionEmpresa.MENSAJE_CANCELADA)
+            return _destino_tras_pago(empresa)
+        if bloqueada is not None and bloqueada.error_tipo_para(pago.tipo_plan):
+            messages.error(request, SuscripcionEmpresa.MENSAJE_ANUAL_A_MENSUAL)
             return _destino_tras_pago(empresa)
         pago.estado = 'confirmado'
         pago.id_pago = resultado.id_pago

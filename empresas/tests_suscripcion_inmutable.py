@@ -64,8 +64,8 @@ class AnualNoPasaAMensualTests(Base):
 
     def test_renovar_sigue_funcionando_y_suma_desde_el_vencimiento(self):
         vence = self.suscripcion.fecha_vencimiento
-        self.suscripcion.renovar(tipo_plan='mensual')
-        self.assertEqual(self.estado()['fecha_vencimiento'], SuscripcionEmpresa.sumar_periodo(vence, 'mensual'))
+        self.suscripcion.renovar(tipo_plan='anual')  # anual vigente → solo se renueva como anual (D1)
+        self.assertEqual(self.estado()['fecha_vencimiento'], SuscripcionEmpresa.sumar_periodo(vence, 'anual'))
 
     def test_crud_generico_muestra_el_aviso_y_no_cambia_nada(self):
         self.client.force_login(self.superadmin)
@@ -226,3 +226,60 @@ class PagosRevisadosInmutablesTests(Base):
         respuesta = self.client.post(reverse('saas_eliminar_registro', args=['empresas', 'pagosuscripcion', pago.pk]))
         self.assertNotEqual(respuesta.status_code, 500)
         self.assertTrue(PagoSuscripcion.objects.filter(pk=pago.pk).exists())
+
+
+class CobroNoCambiaAnualVigenteTests(Base):
+    """Verificación independiente D1: ningún cobro pasa una anual vigente a mensual a mitad de periodo."""
+
+    def test_renovar_a_mensual_una_anual_vigente_se_rechaza(self):
+        antes = self.estado()
+        with self.assertRaises(ValidationError) as ctx:
+            SuscripcionEmpresa.objects.get(pk=self.suscripcion.pk).renovar(tipo_plan='mensual')
+        self.assertIn(SuscripcionEmpresa.MENSAJE_ANUAL_A_MENSUAL, ' '.join(ctx.exception.messages))
+        self.assertEqual(self.estado(), antes)
+
+    def test_renovar_a_mensual_una_anual_vencida_si_se_permite(self):
+        SuscripcionEmpresa.objects.filter(pk=self.suscripcion.pk).update(
+            fecha_vencimiento=timezone.now() - timedelta(days=1))
+        SuscripcionEmpresa.objects.get(pk=self.suscripcion.pk).renovar(tipo_plan='mensual')
+        self.assertEqual(self.estado()['tipo_plan'], 'mensual')
+
+    def test_aprobar_un_comprobante_mensual_no_cambia_la_anual_vigente(self):
+        pago = ComprobantePagoSuscripcion.objects.create(
+            empresa=self.empresa, plan=self.plan, tipo_plan='mensual', monto=Decimal('10'),
+            titular='Ana', cedula='0102030405', comprobante='comprobantes/m.png')
+        antes = self.estado()
+        self.client.force_login(self.superadmin)
+        respuesta = self.client.post(reverse('saas_aprobar_pago', args=[pago.pk]))
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn(SuscripcionEmpresa.MENSAJE_ANUAL_A_MENSUAL, self.mensajes(respuesta))
+        self.assertEqual(self.estado(), antes)
+        pago.refresh_from_db()
+        self.assertEqual(pago.estado, 'pendiente')
+
+    def test_el_dueno_no_puede_reportar_ni_pagar_mensual_con_anual_vigente(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.force_login(self.dueno)
+        png = SimpleUploadedFile('c.png', b'\x89PNG\r\n\x1a\n' + b'0' * 64, content_type='image/png')
+        respuesta = self.client.post(reverse('reportar_transferencia'), {
+            'metodo': 'transferencia', 'plan_id': str(self.plan.pk), 'tipo_plan': 'mensual', 'comprobante': png})
+        self.assertIn(SuscripcionEmpresa.MENSAJE_ANUAL_A_MENSUAL, self.mensajes(respuesta))
+        self.assertFalse(ComprobantePagoSuscripcion.objects.exists())
+        respuesta = self.client.get(reverse('procesar_pago_saas', args=['stripe', self.plan.pk, 'mensual']))
+        self.assertIn(SuscripcionEmpresa.MENSAJE_ANUAL_A_MENSUAL, self.mensajes(respuesta))
+        self.assertFalse(PagoSuscripcion.objects.exists())
+
+
+class EvidenciaDelComprobanteTests(Base):
+    """D2: los datos del archivo de un comprobante revisado tampoco cambian."""
+
+    def test_sha256_y_tamano_de_un_comprobante_revisado_no_cambian(self):
+        pago = ComprobantePagoSuscripcion.objects.create(
+            empresa=self.empresa, plan=self.plan, tipo_plan='anual', monto=Decimal('100'), titular='Ana',
+            cedula='0102030405', comprobante='comprobantes/r.png', estado='rechazado')
+        for campo, valor in (('sha256', 'f' * 64), ('tamano', 123)):
+            with self.subTest(campo=campo):
+                pago.refresh_from_db()
+                setattr(pago, campo, valor)
+                with self.assertRaises(ValidationError):
+                    pago.save()

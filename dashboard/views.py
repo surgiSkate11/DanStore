@@ -988,6 +988,10 @@ def saas_aprobar_pago(request, pago_id):
             # Lote 3b (S2): una suscripción cancelada no se renueva; el comprobante sigue pendiente.
             messages.error(request, SuscripcionEmpresa.MENSAJE_CANCELADA)
             return redirect('saas_pagos')
+        if suscripcion is not None and suscripcion.error_tipo_para(pago.tipo_plan):
+            # Lote 3b (S1): el comprobante sigue pendiente; el superadmin lo rechaza o espera al vencimiento.
+            messages.error(request, SuscripcionEmpresa.MENSAJE_ANUAL_A_MENSUAL)
+            return redirect('saas_pagos')
         if suscripcion is None:
             suscripcion = SuscripcionEmpresa(empresa=empresa, plan=pago.plan, tipo_plan=pago.tipo_plan)
             suscripcion.iniciar_periodo()
