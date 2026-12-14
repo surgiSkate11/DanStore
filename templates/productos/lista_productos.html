@@ -239,9 +239,6 @@
                         </div>
                     </div>
 
-                    <div class="alert alert-info mt-3 mb-0 small" style="border-radius: 8px;" id="tipCamaraContainer">
-                        <i class="bi bi-info-circle"></i> <strong>Tip:</strong> En celulares, "Tomar foto" abrirá la cámara directamente
-                    </div>
                 </form>
             </div>
             <div class="modal-footer" style="border-top: 2px solid #f3f4f6;">
@@ -344,12 +341,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (esCelular) {
         document.getElementById('btnContainerCamara').style.display = 'block';
-        document.getElementById('tipCamaraContainer').style.display = 'block';
         textoBtnSubir.textContent = 'Subir imagen';
         textoDropZone.textContent = 'Toca para elegir una foto';
     } else {
         document.getElementById('btnContainerCamara').style.display = 'none';
-        document.getElementById('tipCamaraContainer').style.display = 'none';
         textoBtnSubir.textContent = 'Subir/Pegar imagen';
         textoDropZone.textContent = 'Arrastra una imagen, pégala con Ctrl+V o haz clic para seleccionarla';
     }

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Dashboard | {{ empresa.nombre|default:app_name }}{% endblock %}
+{% block title %}Inicio | {{ empresa.nombre|default:app_name }}{% endblock %}
 
 {% block extra_css %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -52,91 +52,6 @@
         transform: translateY(-2px);
     }
 
-    /* Welcome Banner */
-    .ui-v2 .welcome-banner {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        border: none;
-        color: #ffffff;
-        padding: 2.5rem 3rem;
-        border-radius: 28px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        position: relative;
-        overflow: hidden;
-        margin-bottom: 2rem;
-        box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
-    }
-
-    .ui-v2 .welcome-banner::after {
-        content: '';
-        position: absolute;
-        right: 0;
-        top: 0;
-        width: 50%;
-        height: 100%;
-        background: radial-gradient(circle at top right, rgba(255, 255, 255, 0.12) 0%, transparent 60%);
-        pointer-events: none;
-    }
-
-    .ui-v2 .welcome-title {
-        font-size: 1.875rem;
-        font-weight: 700;
-        letter-spacing: -0.025em;
-        margin-bottom: 0.5rem;
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        color: #ffffff;
-    }
-
-    .ui-v2 .welcome-avatar {
-        width: 56px;
-        height: 56px;
-        background: #ffffff;
-        color: #667eea;
-        border: none;
-        border-radius: 16px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.8rem;
-        font-weight: 700;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    }
-
-    .ui-v2 .welcome-subtitle {
-        color: rgba(255, 255, 255, 0.85);
-        font-size: 1.1rem;
-        margin: 0;
-        padding-left: 4.5rem;
-    }
-
-    .ui-v2 .btn-premium {
-        background: #ffffff;
-        color: #667eea;
-        padding: 0.75rem 1.5rem;
-        border-radius: var(--radius-btn);
-        font-weight: 600;
-        font-size: 0.875rem;
-        border: 1px solid transparent;
-        transition: all 0.2s ease;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        text-decoration: none;
-        position: relative;
-        z-index: 1;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    }
-
-    .ui-v2 .btn-premium:hover {
-        background: #f8fafc;
-        color: #4f46e5;
-        transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-    }
-
     /* KPIs */
     .ui-v2 .kpi-wrapper {
         padding: 1.5rem 1.75rem;
@@ -182,11 +97,6 @@
         font-size: 1.75rem;
     }
 
-    .ui-v2 .icon-brand { background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; box-shadow: 0 8px 15px rgba(59,130,246,0.3); }
-    .ui-v2 .icon-success { background: linear-gradient(135deg, #10b981, #059669); color: white; box-shadow: 0 8px 15px rgba(16,185,129,0.3); }
-    .ui-v2 .icon-indigo { background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: white; box-shadow: 0 8px 15px rgba(139,92,246,0.3); }
-    .ui-v2 .icon-warning { background: linear-gradient(135deg, #f59e0b, #d97706); color: white; box-shadow: 0 8px 15px rgba(245,158,11,0.3); }
-
     .ui-v2 .kpi-value {
         font-size: 2.35rem;
         font-weight: 800;
@@ -196,64 +106,6 @@
         margin-bottom: 0.5rem;
         position: relative;
         z-index: 2;
-    }
-
-    /* Quick Actions */
-    .ui-v2 .action-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-        gap: 1.5rem;
-        margin-bottom: 2rem;
-    }
-
-    .ui-v2 .action-card {
-        background: var(--color-surface);
-        border: 1px solid rgba(255,255,255,0.8);
-        border-radius: 20px;
-        padding: 1.75rem;
-        text-decoration: none !important;
-        transition: all 0.3s ease;
-        display: flex;
-        align-items: flex-start;
-        gap: 1.25rem;
-    }
-
-    .ui-v2 .action-card:hover {
-        border-color: #cbd5e1;
-        box-shadow: 0 15px 30px -10px rgba(0,0,0,0.08);
-        transform: translateY(-2px);
-    }
-
-    .ui-v2 .action-icon {
-        width: 56px;
-        height: 56px;
-        border-radius: var(--radius-icon);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.75rem;
-        flex-shrink: 0;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
-    .ui-v2 .action-card:hover .action-icon {
-        transform: scale(1.1) translateY(-5px);
-        box-shadow: 0 8px 15px rgba(0,0,0,0.1);
-    }
-
-    .ui-v2 .action-content h4 {
-        color: var(--color-text-primary);
-        font-weight: 600;
-        font-size: 1.125rem;
-        margin-bottom: 0.25rem;
-        letter-spacing: -0.01em;
-    }
-
-    .ui-v2 .action-content p {
-        color: var(--color-text-secondary);
-        font-size: 0.875rem;
-        margin: 0;
-        line-height: 1.5;
     }
 
     /* Section Labels */
@@ -293,36 +145,6 @@
         color: #0f172a;
     }
 
-    /* ===================================================================
-       RESPONSIVE: welcome-banner tiene padding fijo grande y un título
-       (avatar 56px + texto 1.875rem) en una fila sin wrap, más el botón
-       "Exportar Clientes" compitiendo por espacio. En móvil esto desborda.
-       =================================================================== */
-    @media (max-width: 768px) {
-        .ui-v2 .welcome-banner {
-            flex-direction: column;
-            align-items: flex-start;
-            padding: 1.5rem;
-            gap: 1rem;
-        }
-        .ui-v2 .welcome-title {
-            font-size: 1.35rem;
-            flex-wrap: wrap;
-        }
-        .ui-v2 .welcome-avatar {
-            width: 44px;
-            height: 44px;
-            font-size: 1.35rem;
-        }
-        .ui-v2 .welcome-subtitle {
-            padding-left: 0;
-            font-size: 0.95rem;
-        }
-        .ui-v2 .btn-premium {
-            width: 100%;
-            justify-content: center;
-        }
-    }
 </style>
 <link rel="stylesheet" href="{% static 'css/analytics.css' %}">
 {% endblock %}
@@ -337,29 +159,18 @@
             <strong><i class="bi bi-rocket-takeoff"></i> Configura tu tienda ({{ configuracion.completos }} de {{ configuracion.total }})</strong>
             <div class="small">Te faltan pasos obligatorios para empezar a vender. Toma pocos minutos.</div>
         </div>
-        <a href="{% url 'configuracion_inicial' %}" class="ds-btn">Continuar <i class="bi bi-arrow-right"></i></a>
+        <a href="{% url 'configuracion_inicial' %}" class="ds-btn">Completar configuración</a>
     </div>
     {% endif %}
 
-    <!-- Welcome Banner -->
-    <div class="welcome-banner">
-        <div class="z-1">
-            <h1 class="welcome-title">
-                <div class="welcome-avatar">
-                    <i class="bi bi-shop"></i>
-                </div>
-                Bienvenido, {{ user.first_name|default:user.username }}
-            </h1>
-            <p class="welcome-subtitle">
-                Así va <strong>{{ empresa.nombre|default:"tu negocio" }}</strong> hoy
-            </p>
+    <!-- Encabezado: título, negocio y la acción principal (las demás están en el menú) -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Inicio</h1>
+            <p class="text-muted mb-0">Así va <strong>{{ empresa.nombre|default:"tu negocio" }}</strong> hoy</p>
         </div>
-        {% if rol_usuario == 'owner' %}
-        <div class="z-1">
-            <a href="{% url 'exportar_clientes_csv' %}" class="btn-premium">
-                <i class="bi bi-cloud-download"></i> Exportar Clientes
-            </a>
-        </div>
+        {% if 'ventas' in modulos_permitidos and 'crear' in permisos.ventas %}
+        <a href="{% url 'crear_venta' %}" class="btn btn-primary fw-semibold"><i class="bi bi-plus-circle" aria-hidden="true"></i> Nueva venta</a>
         {% endif %}
     </div>
 
@@ -454,12 +265,10 @@
 
     {% if es_dueno %}
     <div class="ds-insight mb-4">
-        <i class="bi bi-lightbulb-fill"></i>
         <div>
             Utilidad estimada del mes: <strong>${{ utilidad_mes|default:0|floatformat:"2g" }}</strong>.
             Tienes <strong>{{ productos_activos }}</strong> producto{{ productos_activos|pluralize }} disponible{{ productos_activos|pluralize }}
             y <strong>{{ nuevos_clientes }}</strong> cliente{{ nuevos_clientes|pluralize }} nuevo{{ nuevos_clientes|pluralize }} este mes.
-            {% if 'reportes' in modulos_permitidos %}<a href="{% url 'tenant_reportes' %}" class="fw-semibold">Ver análisis completo →</a>{% endif %}
         </div>
     </div>
     {% endif %}
@@ -490,7 +299,7 @@
     </div>
 
     <div class="row g-3 g-xl-4 mb-5">
-        <div class="col-lg-5">
+        <div class="col-12">
             <div class="ds-card">
                 <div class="ds-card-head">
                     <div>
@@ -510,40 +319,6 @@
                 </ul>
                 {% else %}
                 <div class="ds-empty" style="min-height:140px"><i class="bi bi-check2-circle"></i><span>Todo el inventario tiene stock suficiente</span></div>
-                {% endif %}
-            </div>
-        </div>
-        <div class="col-lg-7">
-            <h3 class="ds-section mb-3"><i class="bi bi-lightning-charge-fill text-warning"></i> Accesos rápidos</h3>
-            <div class="action-grid">
-                {% if 'ventas' in modulos_permitidos and 'crear' in permisos.ventas %}
-                <a href="{% url 'crear_venta' %}" class="action-card">
-                    <div class="action-icon icon-brand"><i class="bi bi-receipt"></i></div>
-                    <div class="action-content">
-                        <h4>Nueva Factura</h4>
-                        <p>Registra una venta y genera un comprobante al instante.</p>
-                    </div>
-                </a>
-                {% endif %}
-
-                {% if 'productos' in modulos_permitidos and 'crear' in permisos.productos %}
-                <a href="{% url 'crear_producto' %}" class="action-card">
-                    <div class="action-icon icon-success"><i class="bi bi-bag-plus"></i></div>
-                    <div class="action-content">
-                        <h4>Añadir Producto</h4>
-                        <p>Ingresa nueva mercancía a tu inventario fácilmente.</p>
-                    </div>
-                </a>
-                {% endif %}
-
-                {% if 'reportes' in modulos_permitidos %}
-                <a href="{% url 'tenant_reportes' %}" class="action-card">
-                    <div class="action-icon icon-warning"><i class="bi bi-pie-chart"></i></div>
-                    <div class="action-content">
-                        <h4>Ver Reportes</h4>
-                        <p>Tendencias, rentabilidad, horarios pico y mejores clientes.</p>
-                    </div>
-                </a>
                 {% endif %}
             </div>
         </div>
