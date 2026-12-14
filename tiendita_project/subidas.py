@@ -112,3 +112,13 @@ def validar_archivo(archivo, permitidas, max_bytes_imagen=MAX_BYTES_IMAGEN,
         if error.code == 'invalid_image':
             raise ValidationError(mensaje, code='invalid_type')
         raise
+
+
+EXTENSIONES_ADJUNTO_TICKET = ('jpg', 'png', 'webp', 'pdf')
+
+
+def validar_adjunto_ticket(archivo):
+    """Valida el adjunto de un mensaje de soporte (imagen JPG/PNG/WEBP o PDF),
+    le deja la extensión real y devuelve el archivo listo para guardar."""
+    extension = validar_archivo(archivo, EXTENSIONES_ADJUNTO_TICKET)
+    return renombrar_con_extension(archivo, extension)

@@ -15,7 +15,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.cache import cache
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Case, Count, DecimalField, ExpressionWrapper, F, Q, Sum, Value, When
 from django.db.models.deletion import ProtectedError, RestrictedError
@@ -38,6 +38,7 @@ from empresas.models import (
     Empresa, SuscripcionEmpresa, Plan, Ticket, MensajeTicket, ConfiguracionSaaS, ComprobantePagoSuscripcion,
 )
 from productos.models import Producto
+from tiendita_project.subidas import validar_adjunto_ticket
 from tiendita_project.utils import form_errors_to_messages
 from usuarios.models import ModuloSaaS, RolEmpresa
 from usuarios.utils import es_superadmin
@@ -633,7 +634,15 @@ def saas_tickets(request):
         mensaje_texto = request.POST.get('mensaje', '').strip()
         nuevo_estado = request.POST.get('estado')
         adjunto = request.FILES.get('adjunto')
-        
+
+        # Un adjunto inválido rechaza todo el envío: ni mensaje ni cambio de estado.
+        if adjunto:
+            try:
+                validar_adjunto_ticket(adjunto)
+            except ValidationError as error:
+                messages.error(request, error.messages[0])
+                return redirect(f"{reverse('saas_tickets')}?id={ticket.id}&filtro={filtro_actual}")
+
         enviar_correo = False
         
         if mensaje_texto or adjunto:

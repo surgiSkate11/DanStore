@@ -25,6 +25,7 @@ from django.utils import timezone
 from django.utils.html import strip_tags
 from django.views.decorators.http import require_POST, require_safe
 
+from tiendita_project.subidas import renombrar_con_extension, validar_adjunto_ticket, validar_imagen
 from tiendita_project.utils import cerrar_sesiones_de_usuario
 from usuarios.utils import es_superadmin
 from usuarios.models import ModuloSaaS, RolEmpresa, UserProfile
@@ -318,7 +319,13 @@ def configuracion_tienda(request):
             setattr(empresa, campo, valor)
 
         if 'logo' in request.FILES:
-            empresa.logo = request.FILES['logo']
+            logo = request.FILES['logo']
+            try:
+                extension = validar_imagen(logo)
+            except ValidationError as error:
+                messages.error(request, error.messages[0])
+                return redirect('configuracion_tienda')
+            empresa.logo = renombrar_con_extension(logo, extension)
         empresa.save()
 
         messages.success(request, 'Configuración de la tienda actualizada con éxito.')
@@ -421,6 +428,14 @@ def crear_ticket(request):
         if not asunto or not mensaje_texto:
             messages.error(request, "El asunto y el mensaje son obligatorios para crear un ticket.")
             return redirect(request.META.get('HTTP_REFERER', 'home'))
+
+        # El adjunto debe ser una imagen (JPG, PNG, WEBP) o un PDF reales, de tamaño razonable.
+        if adjunto:
+            try:
+                validar_adjunto_ticket(adjunto)
+            except ValidationError as error:
+                messages.error(request, error.messages[0])
+                return redirect(request.META.get('HTTP_REFERER', 'home'))
 
         # CORRECCIÓN: antes se hacía getattr(request.user.profile, 'empresa', None)
         # como valor por defecto de un getattr — pero el default se evalúa SIEMPRE,
