@@ -23,6 +23,7 @@ from collections import OrderedDict
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
 from django.utils import timezone
 from reportlab.graphics import renderPDF
@@ -39,6 +40,7 @@ from reportlab.platypus import Image, PageBreak, Paragraph, SimpleDocTemplate, S
 from pypdf import PdfReader, PdfWriter
 
 from productos.models import Producto
+from tiendita_project.subidas import validar_archivo
 
 CATALOGO_DEFAULT_CONFIG = {
     'plantilla': 'moderna',
@@ -261,11 +263,11 @@ def csv_ids(value):
 
 def save_uploaded_asset(request, catalogo_dir_path, field_name, base_name, allowed_exts):
     archivo = request.FILES[field_name]
-    extension = archivo.name.split('.')[-1].lower()
-    if extension == 'jpeg':
-        extension = 'jpg'
-    if extension not in allowed_exts:
-        return False, f"Solo se permiten archivos {', '.join(ext.upper() for ext in allowed_exts)}"
+    # La extensión sale del contenido real, no del nombre que manda el navegador.
+    try:
+        extension = validar_archivo(archivo, allowed_exts)
+    except ValidationError as error:
+        return False, error.messages[0]
 
     os.makedirs(catalogo_dir_path, exist_ok=True)
     for ext in allowed_exts:

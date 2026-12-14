@@ -10,12 +10,14 @@ from django.db import IntegrityError
 from django.db.models import Q
 from django.http import JsonResponse, HttpResponse
 from django.utils import timezone
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from openpyxl.styles import Font, PatternFill, Alignment
 
 from .models import Producto, TipoProducto, normalizar_busqueda
 from .forms import ProductoForm
 from empresas.mixins import requiere_modulo
+from tiendita_project.subidas import renombrar_con_extension, validar_imagen
 from tiendita_project.utils import form_errors_to_messages
 
 logger = logging.getLogger(__name__)
@@ -276,9 +278,14 @@ def cambiar_variante_producto(request, pk):
 def subir_foto_producto(request, pk):
     """AJAX — sube o reemplaza la foto de un producto"""
     if request.method == 'POST' and request.FILES.get('imagen'):
+        imagen = request.FILES['imagen']
+        try:
+            extension = validar_imagen(imagen)
+        except ValidationError as error:
+            return JsonResponse({'success': False, 'message': error.messages[0]}, status=400)
         try:
             producto = get_object_or_404(Producto, pk=pk, empresa=request.empresa)
-            producto.imagen = request.FILES['imagen']
+            producto.imagen = renombrar_con_extension(imagen, extension)
             producto.save(update_fields=['imagen', 'actualizado_en'])
             return JsonResponse({
                 'success': True,
