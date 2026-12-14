@@ -48,7 +48,7 @@ def vocabulario(request):
         suscripcion = getattr(empresa, 'suscripcion', None) if empresa else None
         plan = getattr(suscripcion, 'plan', None) if suscripcion else None
         if plan:
-            modulos = set(plan.modulos.values_list('codigo', flat=True))
+            modulos = {c.lower() for c in plan.modulos.values_list('codigo', flat=True)}  # igual que el backend
 
         contexto['modulos_permitidos'] = modulos
         # Dueño tiene full acceso a los módulos que su plan incluye

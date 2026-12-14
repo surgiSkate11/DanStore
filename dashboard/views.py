@@ -33,7 +33,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from clientes.models import Cliente
 from empresas.mail_utils import enviar_correo_saas, obtener_config_smtp
 from empresas.mixins import requiere_modulo
-from empresas.modulos import empresa_tiene_modulo, tienda_abierta
+from empresas.modulos import empresa_tiene_modulo, tienda_abierta, modulos_del_plan
 from empresas.configuracion_inicial import estado_configuracion
 from empresas.models import (
     Empresa, SuscripcionEmpresa, Plan, Ticket, MensajeTicket, ConfiguracionSaaS, ComprobantePagoSuscripcion,
@@ -1157,11 +1157,14 @@ def dashboard_tenant(request):
     # Dashboard = "¿cómo voy hoy?": comparativas cortas y alertas operativas.
     # El análisis profundo (tendencias, rentabilidad, rankings) vive en Reportes.
     ahora = timezone.now()
-    resumen = est.resumen_hoy(empresa, ahora)
+    # Lote 3a: cada sección solo con su módulo en el plan; sin él, la sección queda vacía (ni se calcula).
+    modulos = modulos_del_plan(empresa)
+    ve_ventas, ve_productos, ve_clientes = 'ventas' in modulos, 'productos' in modulos, 'clientes' in modulos
+    resumen = est.resumen_hoy(empresa, ahora) if ve_ventas else None
     inicio_mes = timezone.localtime(ahora).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
     utilidad_mes = None
-    if es_dueno:
+    if es_dueno and ve_ventas:
         resumen_rent = _obtener_metricas_rentabilidad_seguras(empresa, inicio_mes).get('resumen', {})
         utilidad_mes = resumen_rent.get('utilidad_total', 0)
 
@@ -1170,12 +1173,14 @@ def dashboard_tenant(request):
         'es_dueno': es_dueno,
         'resumen': resumen,
         'utilidad_mes': utilidad_mes,
-        'productos_activos': Producto.objects.filter(empresa=empresa, estado='disponible').count(),
-        'nuevos_clientes': Cliente.objects.filter(empresas=empresa, creado_en__gte=inicio_mes).count(),
+        'productos_activos': (Producto.objects.filter(empresa=empresa, estado='disponible').count()
+                              if ve_productos else None),
+        'nuevos_clientes': (Cliente.objects.filter(empresas=empresa, creado_en__gte=inicio_mes).count()
+                            if ve_clientes else None),
         'umbral_stock_bajo': est.umbral_stock_bajo(empresa),
-        'stock_bajo': est.productos_stock_bajo(empresa),
-        'acumulado_json': est.acumulado_mes_vs_anterior(empresa, ahora),
-        'estados_json': est.ventas_por_estado(empresa, ahora - timedelta(days=30)),
+        'stock_bajo': est.productos_stock_bajo(empresa) if ve_productos else [],
+        'acumulado_json': est.acumulado_mes_vs_anterior(empresa, ahora) if ve_ventas else {},
+        'estados_json': est.ventas_por_estado(empresa, ahora - timedelta(days=30)) if ve_ventas else [],
         'puede_ver_pedidos': _puede_ver_pedidos(request.user),
     }
     # Pedidos de hoy por estado: solo para quien puede ver pedidos; los demás ni reciben los datos.

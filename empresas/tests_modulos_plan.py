@@ -159,3 +159,45 @@ class SuperadminSinCambiosTests(TestCase):
         self.client.force_login(superadmin)
         self.assertRedirects(self.client.get(reverse('lista_sorteos')), reverse('dashboard_saas'),
                              fetch_redirect_response=False)
+
+
+class TableroSoloConModulosDelPlanTests(TestCase):
+    """Verificación independiente (defecto 1): el tablero no muestra datos de módulos fuera del plan."""
+
+    def test_sin_ventas_productos_ni_clientes_el_tablero_no_trae_esas_cifras(self):
+        from decimal import Decimal as D
+
+        from clientes.models import Cliente
+        from empresas.testing import crear_empresa_con_dueno, plan_con_modulos
+        from productos.models import Producto
+        from ventas.models import Venta
+
+        empresa, dueno = crear_empresa_con_dueno('solo-tienda', plan=plan_con_modulos('tienda'))
+        Producto.objects.create(empresa=empresa, nombre='Pan', precio=D('1.00'), stock=1, estado='disponible')
+        cliente = Cliente.objects.create(nombre='Ana', ruc_cedula='1712345678')
+        cliente.empresas.add(empresa)
+        Venta.objects.create(empresa=empresa, cliente=cliente, total=D('987.65'))
+        self.client.force_login(dueno)
+        respuesta = self.client.get(reverse('dashboard_tenant'))
+        self.assertEqual(respuesta.status_code, 200)
+        contexto = respuesta.context
+        self.assertIsNone(contexto['resumen'])
+        self.assertIsNone(contexto['utilidad_mes'])
+        self.assertEqual((contexto['productos_activos'], contexto['nuevos_clientes']), (None, None))
+        self.assertEqual(list(contexto['stock_bajo']), [])
+        self.assertEqual((contexto['acumulado_json'], contexto['estados_json']), ({}, []))
+        self.assertNotIn('987', respuesta.content.decode())
+
+    def test_menu_y_backend_coinciden_con_codigos_en_mayuscula(self):
+        from empresas.models import Plan
+        from empresas.testing import crear_empresa_con_dueno
+        from usuarios.models import ModuloSaaS
+
+        ModuloSaaS.objects.filter(codigo__iexact='clientes').delete()
+        plan = Plan.objects.create(nombre='Mayúsculas')
+        plan.modulos.add(ModuloSaaS.objects.create(codigo='Clientes', nombre='Clientes'))
+        empresa, dueno = crear_empresa_con_dueno('mayus', plan=plan)
+        self.client.force_login(dueno)
+        respuesta = self.client.get(reverse('lista_clientes'))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn('clientes', respuesta.context['modulos_permitidos'])
