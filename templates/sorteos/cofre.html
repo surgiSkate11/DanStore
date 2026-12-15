@@ -913,6 +913,19 @@
         });
     }
 
+    // Deja el juego listo para volver a sortear (por ejemplo, tras un error de red).
+    function resetUI() {
+        const winnerBanner = document.getElementById('winnerBanner');
+        if (winnerBanner) winnerBanner.style.display = 'none';
+        const ib = document.getElementById('instructionBanner');
+        if (ib) ib.style.display = 'inline-flex';
+        btnSpin.disabled = false;
+        btnSpin.innerHTML = '<i class="bi bi-play-circle-fill"></i> INICIAR SORTEO';
+        instructionBanner.innerHTML = '<i class="bi bi-info-circle-fill"></i> ESPERANDO INICIAR SORTEO';
+        instructionBanner.classList.remove('active');
+        document.getElementById('mainGrid').classList.remove('is-spinning');
+    }
+
     function showWinnerModal() {
         document.getElementById('winnerName').textContent = ganadorActual.nombre;
         document.getElementById('prizeName').textContent = premioActual.nombre;

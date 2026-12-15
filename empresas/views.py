@@ -744,7 +744,8 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
             data = {
                 "amount": int(precio_cobrar * 100),
                 "amountWithoutTax": int(precio_cobrar * 100),
-                "clientTransactionId": f"plan_{plan.id}_user_{request.user.id}",
+                # Referencia única por pago (PayPhone no acepta repetidas).
+                "clientTransactionId": str(pago.codigo),
                 "currency": "USD",
                 "responseUrl": url_exito,
                 "cancellationUrl": url_cancelado
@@ -753,6 +754,7 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
             response = requests.post('https://pay.payphonetodoesposible.com/api/button/Prepare', headers=headers, json=data, timeout=pagos.TIMEOUT_SEGUNDOS)
 
             if response.status_code == 200:
+                registrar_pago(response.json().get('paymentId'))
                 return redirect(response.json().get('paymentUrl'))
             else:
                 raise Exception("Error de comunicación con PayPhone")
@@ -813,11 +815,14 @@ def procesar_pago_saas(request, metodo, plan_id, tipo_plan):
                 },
                 "pricing_type": "fixed_price",
                 "redirect_url": url_exito,
-                "cancel_url": url_cancelado
+                "cancel_url": url_cancelado,
+                "metadata": {"codigo": str(pago.codigo)},
             }
             response = requests.post('https://api.commerce.coinbase.com/charges', headers=headers, json=data, timeout=pagos.TIMEOUT_SEGUNDOS)
             if response.status_code == 201:
-                return redirect(response.json()['data']['hosted_url'])
+                cargo = response.json()['data']
+                registrar_pago(cargo.get('id'))
+                return redirect(cargo['hosted_url'])
             else:
                 raise Exception("Error de comunicación con Coinbase Commerce")
 

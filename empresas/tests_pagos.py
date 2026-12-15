@@ -123,6 +123,30 @@ class CrearCheckoutRegistraPagoPendienteTests(BasePagos):
         self.assertEqual(datos['reference_id'], str(pago.codigo))
         self.assertTrue(datos['callback_url'].endswith('?pasarela=razorpay'))
 
+    def _activar(self, **campos):
+        ConfiguracionSaaS.objects.filter(id=1).update(**campos)
+
+    @mock.patch('requests.post')
+    def test_payphone_guarda_el_pago_pendiente_con_una_referencia_unica(self, post):
+        self._activar(payphone_token='pp_token', payphone_active=True)
+        post.return_value = _respuesta_json({'paymentId': 12345, 'paymentUrl': 'https://payphone.test/pagar'})
+        respuesta = self._pagar('payphone')
+        self.assertRedirects(respuesta, 'https://payphone.test/pagar', fetch_redirect_response=False)
+        pago = PagoSuscripcion.objects.get()
+        self.assertEqual((pago.pasarela, pago.referencia, pago.estado), ('payphone', '12345', 'pendiente'))
+        self.assertEqual(post.call_args.kwargs['json']['clientTransactionId'], str(pago.codigo))
+
+    @mock.patch('requests.post')
+    def test_coinbase_guarda_el_pago_pendiente_y_manda_nuestra_referencia(self, post):
+        self._activar(coinbase_api_key='cb_key', coinbase_active=True)
+        post.return_value = _respuesta_json(
+            {'data': {'id': 'charge-1', 'hosted_url': 'https://commerce.test/pagar'}}, 201)
+        respuesta = self._pagar('coinbase')
+        self.assertRedirects(respuesta, 'https://commerce.test/pagar', fetch_redirect_response=False)
+        pago = PagoSuscripcion.objects.get()
+        self.assertEqual((pago.pasarela, pago.referencia, pago.estado), ('coinbase', 'charge-1', 'pendiente'))
+        self.assertEqual(post.call_args.kwargs['json']['metadata'], {'codigo': str(pago.codigo)})
+
     @mock.patch('requests.post')
     def test_si_la_pasarela_falla_no_queda_ningun_pago(self, post):
         post.return_value = _respuesta_json({}, 500)

@@ -15,7 +15,6 @@ from google.oauth2.credentials import Credentials as OAuthCredentials
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import models
 from django.db.models import Sum
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -677,44 +676,6 @@ def mapear_talla(talla, categoria):
                 return talla_valida
     
     return talla_str  # Devolver como está si no se puede mapear
-
-
-@login_required
-@requiere_modulo('productos', accion='editar')
-def subir_fotos_productos(request):
-    """Vista para subir fotos a productos sincronizados desde Sheets"""
-    if not getattr(request, 'empresa', None):
-        messages.error(request, "Tu usuario no tiene una empresa asociada.")
-        return redirect('home')
-    
-    if request.method == 'POST':
-        producto_id = request.POST.get('producto_id')
-        imagen = request.FILES.get('imagen')
-        
-        if producto_id and imagen:
-            try:
-                producto = Producto.objects.get(id=producto_id, origen='sheets', empresa=request.empresa)
-                producto.imagen = imagen
-                producto.save()
-                messages.success(request, f'Foto subida para el producto')
-            except Producto.DoesNotExist:
-                messages.error(request, 'Producto no encontrado')
-        
-        return redirect('subir_fotos_productos')
-    
-    # GET: Listar productos sin foto (campo vacío o NULL) - Limitar a 100 más recientes
-    productos_sin_foto = Producto.objects.select_related('tipo_producto').filter(
-        empresa=request.empresa,
-        origen='sheets'
-    ).filter(
-        models.Q(imagen='') | models.Q(imagen__isnull=True)
-    ).exclude(estado='vendido').order_by('-creado_en')[:100]
-    
-    context = {
-        'productos': productos_sin_foto,
-    }
-    
-    return render(request, 'productos/subir_fotos.html', context)
 
 
 def agregar_cliente_a_sheets(nombre_cliente, sheet_url=None, empresa=None):
