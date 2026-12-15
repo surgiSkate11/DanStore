@@ -110,6 +110,15 @@ class XssJuegosSorteoTests(TestCase):
                 self.assertIn('function escaparHtml(', html)
                 self.assertEqual(sin_escapar.findall(html), [])
 
+    def test_si_el_juego_llama_a_reset_ui_la_funcion_existe(self):
+        # Si falla la red al registrar un premio, el juego llama a resetUI();
+        # sin la función, el error de JavaScript deja la pantalla trabada.
+        for tipo in ['ruleta', 'cofre', 'caja', 'semaforo', 'ranking']:
+            with self.subTest(tipo):
+                html = self.abrir_juego(tipo).content.decode()
+                if 'resetUI()' in html:
+                    self.assertIn('function resetUI(', html)
+
     def test_los_datos_llegan_intactos_al_juego(self):
         respuesta = self.abrir_juego('ruleta')
         participantes = respuesta.context['participantes_data']
