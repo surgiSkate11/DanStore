@@ -250,7 +250,7 @@ class EstadoDelPedidoTests(ComprobanteBase):
         self.assertEqual(self.archivos_guardados(), [])
 
     def test_un_pedido_que_ya_no_esta_pendiente_de_pago_no_acepta_comprobantes(self):
-        for estado in ['pagado', 'en_preparacion', 'listo', 'completada', 'anulada']:
+        for estado in ['pagado', 'en_preparacion', 'listo', 'en_camino', 'completada', 'anulada']:
             with self.subTest(estado=estado):
                 Venta.objects.filter(pk=self.venta.pk).update(estado=estado)
                 pagina = self.client.get(self.url_pagina())

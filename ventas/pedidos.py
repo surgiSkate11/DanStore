@@ -301,7 +301,7 @@ def registrar_comprobante(venta, imagen, monto_declarado):
 # a qué estado pasa el pedido, con qué método de pago se puede y qué hace con el comprobante más reciente.
 #
 # El stock NO tiene una marca aparte: se deriva del estado. Un pedido retiene stock (ya se descontó)
-# mientras está en pagado, en_preparacion, listo o completada. Pasar de un estado sin stock a uno con stock
+# mientras está en pagado, en_preparacion, listo, en_camino o completada. Pasar de un estado sin stock a uno con stock
 # descuenta; pasar de uno con stock a uno sin stock (solo cancelar) devuelve. `anulada` es terminal, así que
 # un pedido anulado no puede devolver el stock dos veces. Si alguien cambiara el estado a mano (admin), esta
 # derivación deja de ser fiable: el panel es el único camino previsto para mover un pedido.
