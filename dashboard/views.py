@@ -34,6 +34,7 @@ from clientes.models import Cliente
 from empresas.mail_utils import enviar_correo_saas, obtener_config_smtp
 from empresas.mixins import requiere_modulo
 from clientes.cuentas import cuenta_de_la_sesion
+from empresas.models import AjustesTienda, ZonaEnvio
 from empresas.modulos import empresa_tiene_modulo, tienda_abierta, modulos_del_plan
 from empresas.configuracion_inicial import estado_configuracion
 from empresas.models import (
@@ -1484,6 +1485,9 @@ def tienda_publica(request, slug):
         'porcentaje_iva': porcentaje_iva_tienda(empresa),
         # Tienda T2: cuenta del cliente de ESTA tienda (None si no ingresó).
         'cuenta_cliente': cuenta_de_la_sesion(request, empresa),
+        # Tienda T4a: formas de entrega activas y zonas con su tarifa.
+        'ajustes_tienda': AjustesTienda.de(empresa),
+        'zonas_envio': ZonaEnvio.activas_de(empresa),
     }
     return render(request, 'dashboard/tienda_publica.html', context)
 

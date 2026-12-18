@@ -21,6 +21,7 @@ urlpatterns = [
     # Editar venta
     path('<int:venta_id>/editar/', views.editar_venta, name='editar_venta'),
     path('<int:venta_id>/anular/', views.anular_venta, name='anular_venta'),
+    path('<int:venta_id>/reenviar-factura/', views.reenviar_factura, name='reenviar_factura'),
     
     # Detalle de venta
     path('<int:venta_id>/', views.detalle_venta, name='detalle_venta'),

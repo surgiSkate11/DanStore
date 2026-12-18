@@ -20,8 +20,8 @@ Fuentes: pedido de Fases 1-4 y objetivo "sin IA de pago" (L1-L4). Diagnóstico d
 - T1 · S1, S2 · horarios al módulo, umbral de stock fuera de la tienda, guía inicial solo con módulos del plan · commit: ver T3 (mismo commit)
 - T2 · S3 · CuentaCliente por empresa: registro, ingreso, salida, sesión por tienda, aislamiento · commit: aad2791
 - T3 · S6 · configuración de entrega (retiro/domicilio, zonas con tarifa) en el módulo · commit: este commit (junto con T1)
-- T4 · S4, S5 · checkout de una pantalla con total y envío, estados legibles + en camino, enlace wa.me · commit: pendiente
-- T5 · S7, S8 · factura por correo al confirmar, reenviar, consumidor final SRI, motor único de stock · commit: pendiente
+- T4 · S4, S5 · checkout de una pantalla con total y envío, estados legibles + en camino, enlace wa.me · commit: este commit (T4a: cuenta, zona, total con envío, wa.me con total; T4b "en camino" pendiente)
+- T5 · S7, S8 · factura por correo al confirmar, reenviar, consumidor final SRI, motor único de stock · commit: este commit (factura por correo, reenviar, consumidor final 13 nueves y tope $50 en ambos canales; motor único de stock pendiente)
 - T6 · S9 · pruebas de punta a punta de ambos canales y verificación independiente · commit: pendiente
 
 ## Log
@@ -31,3 +31,6 @@ Fuentes: pedido de Fases 1-4 y objetivo "sin IA de pago" (L1-L4). Diagnóstico d
 - L6 (decisión): los datos visuales siguen en Empresa (sin migración de datos); StorefrontConfig se reutiliza para la configuración nueva de la tienda (entrega, acceso de clientes, WhatsApp).
 - L7 (decisión): StorefrontConfig NO se reutiliza (campos duplicados con Empresa); la configuración nueva vive en `AjustesTienda` y `ZonaEnvio`. El umbral de stock pasa a Productos → «Ajustes de inventario».
 - L8: T1: empresas/usuarios/productos/dashboard 558 pruebas (1 error de carrera por editar durante la corrida, repetida OK). T2: 14 OK + mutación. T3: 9 OK. Tras traer l3b: 125 OK.
+- L9: T4a+T5: ventas+clientes+dashboard+sorteos 615 OK. Regresión encontrada y corregida: clientes y sorteos excluían solo el consumidor final de 10 nueves. Pruebas viejas ajustadas a la regla del SRI (venta de $100 como consumidor final → $40) y a la zona obligatoria del domicilio.
+- L10 (GGA): la factura por correo usaba Cliente.email, que se comparte entre empresas por cédula (fuga de datos de otra empresa). Ahora solo el correo de la cuenta de la tienda de ESA empresa; prueba RED→GREEN. Notas menores anotadas: «Ver cliente» de consumidor final da 404 (comportamiento previo); nuevos_clientes del tablero no excluye al consumidor final.
+- L11 (GGA, 2.ª ronda): un pedido con la cédula de un cliente de otra empresa ya no vincula esa ficha (usa consumidor final; la venta guarda la cédula y los datos escritos); el detalle de un pedido online muestra teléfono/correo de la venta, no de la ficha compartida. 616 OK.

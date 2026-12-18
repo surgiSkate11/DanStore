@@ -11,13 +11,16 @@ from django.views.decorators.http import require_POST
 from django.urls import reverse
 from django_ratelimit.decorators import ratelimit
 
-from empresas.models import CuentaBancaria, Empresa
+from decimal import Decimal
+
+from clientes.cuentas import cuenta_de_la_sesion
+from empresas.models import AjustesTienda, CuentaBancaria, Empresa, ZonaEnvio
 from empresas.modulos import tienda_abierta
 
 from .forms_pedidos import (
     MAX_BYTES_COMPROBANTE, MENSAJE_IMAGEN_PESADA, ComprobanteForm, PedidoPublicoForm,
 )
-from .models import Venta
+from .models import MENSAJE_DIRECCION_DOMICILIO, Venta
 from .pedidos import (
     MENSAJE_TIENDA_SUSPENDIDA, MENSAJE_TIENDA_SUSPENDIDA_COMPROBANTE, ComprobanteRechazado, PedidoRechazado,
     crear_pedido_tienda, enlace_whatsapp_pedido, leer_cantidades, motivo_sin_comprobante, registrar_comprobante, ultimo_comprobante,
@@ -37,6 +40,31 @@ def _rechazo(errores, status=400):
     return JsonResponse({'ok': False, 'errores': errores}, status=status)
 
 
+MENSAJE_INGRESAR = 'Ingresa o crea tu cuenta para hacer el pedido.'
+
+
+def _validar_entrega(empresa, ajustes, datos, zona_id):
+    """Tienda T4a (S6): la entrega tiene que estar activa en la tienda; el domicilio cobra la tarifa de su zona.
+
+    Completa `datos` con `envio` y `zona_envio` (solo de ESTA empresa y activa). Devuelve errores o {}.
+    """
+    tipo = datos['tipo_entrega']
+    if tipo == 'retiro' and not ajustes.retiro_activo:
+        return {'tipo_entrega': ['Esta tienda no tiene retiro en el local.']}
+    if tipo == 'domicilio' and not ajustes.domicilio_activo:
+        return {'tipo_entrega': ['Esta tienda no hace envíos a domicilio.']}
+    datos['envio'], datos['zona_envio'] = Decimal('0'), None
+    if tipo == 'domicilio':
+        zona = ZonaEnvio.activas_de(empresa).filter(pk=int(zona_id)).first() if str(zona_id).isdigit() else None
+        if zona is None:
+            errores = {'zona': ['Elige tu zona de entrega.']}
+            if not (datos.get('direccion_entrega') or '').strip():  # mismo aviso que Venta.clean()
+                errores['direccion_entrega'] = [MENSAJE_DIRECCION_DOMICILIO]
+            return errores
+        datos['envio'], datos['zona_envio'] = zona.costo, zona
+    return {}
+
+
 @ratelimit(group='ventas.pedido_crear', key='ip', rate=LIMITE_PEDIDOS_POR_IP, method='POST', block=True)
 @require_POST
 def pedido_crear(request, slug):
@@ -44,6 +72,13 @@ def pedido_crear(request, slug):
     empresa = get_object_or_404(Empresa, slug=slug)
     if not tienda_abierta(empresa):  # desactivada, vencida, sin suscripción o sin el módulo tienda (Lote 3a)
         return _rechazo({'__all__': [MENSAJE_TIENDA_SUSPENDIDA]}, status=403)
+
+    # Tienda T4a (S3): si la tienda pide cuenta, solo compra quien ingresó en ESTA tienda.
+    ajustes = AjustesTienda.de(empresa)
+    cuenta = cuenta_de_la_sesion(request, empresa)
+    if ajustes.exige_cuenta and cuenta is None:
+        return JsonResponse({'ok': False, 'errores': {'__all__': [MENSAJE_INGRESAR]},
+                             'ingresar_url': reverse('tienda_ingresar', args=[empresa.slug])}, status=401)
 
     formulario = PedidoPublicoForm(request.POST)
     cantidades, errores_carrito = leer_cantidades(request.POST)
@@ -53,8 +88,13 @@ def pedido_crear(request, slug):
             errores['productos'] = errores_carrito
         return _rechazo(errores)
 
+    datos = dict(formulario.cleaned_data, cuenta_cliente=cuenta)
+    errores_entrega = _validar_entrega(empresa, ajustes, datos, request.POST.get('zona', ''))
+    if errores_entrega:
+        return _rechazo(errores_entrega)
+
     try:
-        venta = crear_pedido_tienda(empresa, formulario.cleaned_data, cantidades)
+        venta = crear_pedido_tienda(empresa, datos, cantidades)
     except PedidoRechazado as rechazo:
         return _rechazo(rechazo.errores)
 

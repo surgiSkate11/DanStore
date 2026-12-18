@@ -22,7 +22,10 @@ from asistente.avisos import programar_aviso_pedido_pagado
 from .auditoria import auditar
 from clientes.models import Cliente
 from productos.models import Producto
-from ventas.models import CANALES_PEDIDO, ComprobantePago, ConfiguracionFactura, DetalleVenta, Venta
+from ventas.models import (
+    CANALES_PEDIDO, CONSUMIDOR_FINAL_SRI, ComprobantePago, ConfiguracionFactura, DetalleVenta, Venta,
+    validar_tope_consumidor_final,
+)
 
 # Cada unidad es una fila de DetalleVenta (L3): se limita el pedido para que un solo envío no cree miles de filas.
 MAX_UNIDADES_POR_PEDIDO = 100
@@ -52,10 +55,12 @@ def enlace_whatsapp_pedido(venta, url_pedido):
     numero = ''.join(c for c in (venta.empresa.telefono_whatsapp or '') if c.isdigit())
     if not numero:
         return ''
-    mensaje = (
-        f'¡Hola! Acabo de hacer el pedido {venta.numero_factura} en {venta.empresa.nombre}. '
-        f'Puedes ver los detalles aquí: {url_pedido}'
-    )
+    lineas = [f'¡Hola! Acabo de hacer el pedido {venta.numero_factura} en {venta.empresa.nombre}.']
+    if venta.envio and venta.zona_envio_id:
+        lineas.append(f'Envío: ${venta.envio} ({venta.zona_envio.nombre})')
+    lineas.append(f'Total: ${venta.total}')
+    lineas.append(f'Puedes ver los detalles aquí: {url_pedido}')
+    mensaje = '\n'.join(lineas)
     return f'https://wa.me/{numero}?text={quote(mensaje, safe="")}'
 
 
@@ -130,19 +135,29 @@ def _cliente_del_pedido(empresa, config, cedula, nombre, telefono):
     """Cliente de la venta según S4. Un cliente que ya existe nunca se modifica.
 
     - sin cédula: el consumidor final de la configuración (una sola fila para todas las empresas);
-    - cédula que ya existe: se vincula a la empresa con `empresas.add`, sin tocar sus datos;
+    - cédula que ya existe en ESTA empresa: se usa, sin tocar sus datos;
+    - cédula de otra empresa: no se vincula (aislamiento); se usa el consumidor final y la venta guarda la cédula;
     - cédula nueva: se crea con el nombre y teléfono del pedido y se vincula.
     """
     if cedula:
-        cliente, _ = Cliente.objects.get_or_create(
+        cliente, creado = Cliente.objects.get_or_create(
             ruc_cedula=cedula, defaults={'nombre': nombre, 'telefono': telefono},
         )
+        if not creado and not cliente.empresas.filter(pk=empresa.pk).exists():
+            # Revisión GGA (aislamiento): la ficha es de otra empresa; no se vincula ni se usa (igual que el
+            # mostrador). La venta conserva la cédula y los datos que escribió el cliente para la factura.
+            cliente = _consumidor_final(config)
     else:
-        cliente, _ = Cliente.objects.get_or_create(
-            ruc_cedula=(config.id_consumidor_final or '9999999999').strip() or '9999999999',
-            defaults={'nombre': (config.texto_consumidor_final or 'CONSUMIDOR FINAL').strip() or 'CONSUMIDOR FINAL'},
-        )
+        cliente = _consumidor_final(config)
     cliente.empresas.add(empresa)
+    return cliente
+
+
+def _consumidor_final(config):
+    cliente, _ = Cliente.objects.get_or_create(
+        ruc_cedula=(config.id_consumidor_final or CONSUMIDOR_FINAL_SRI).strip() or CONSUMIDOR_FINAL_SRI,
+        defaults={'nombre': (config.texto_consumidor_final or 'CONSUMIDOR FINAL').strip() or 'CONSUMIDOR FINAL'},
+    )
     return cliente
 
 
@@ -176,7 +191,11 @@ def crear_pedido_tienda(empresa, datos, cantidades):
         fecha_hora_entrega=datos.get('fecha_hora_entrega'),
         nombre_cliente=datos['nombre'],
         telefono_contacto=datos['telefono'],
-        ruc_cliente=cedula or (config.id_consumidor_final or '9999999999'),
+        ruc_cliente=cedula or (config.id_consumidor_final or CONSUMIDOR_FINAL_SRI),
+        # Tienda T4a: el envío sale de la zona que validó la vista (nunca del navegador).
+        envio=datos.get('envio') or Decimal('0'),
+        zona_envio=datos.get('zona_envio'),
+        cuenta_cliente=datos.get('cuenta_cliente'),
     )
     try:
         # El número de factura lo genera save(); la unicidad (empresa, número) se revisa al guardar.
@@ -193,6 +212,10 @@ def crear_pedido_tienda(empresa, datos, cantidades):
         venta.calcular_total()
     except ValidationError as error:
         raise PedidoRechazado(_errores_de_validacion(error))
+    try:
+        validar_tope_consumidor_final(venta)  # Tienda T5: misma regla que el mostrador
+    except ValidationError as error:
+        raise PedidoRechazado({'cedula': error.messages})
     # Lote 3c (S4): constancia del pedido, en la misma transacción que lo crea (lo hace el cliente: sin usuario).
     auditar(empresa, None, 'pedido_creado', venta, f'Pedido {venta.numero_factura} recibido en la tienda',
             {'total': str(venta.total), 'unidades': sum(cantidades.values())})
@@ -453,6 +476,9 @@ def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None
         retenia = venta.estado in ESTADOS_CON_STOCK_RETENIDO
         retiene = transicion.hasta in ESTADOS_CON_STOCK_RETENIDO
         if retiene and not retenia:
+            # Tienda T5 (S7): la confirmación factura; el correo sale después del commit y su fallo no la deshace.
+            from .factura_correo import enviar_factura_por_id
+            transaction.on_commit(lambda venta_id=venta.pk: enviar_factura_por_id(venta_id))
             _descontar_stock(venta, productos, unidades)
         elif retenia and not retiene:
             _devolver_stock(productos, unidades)

@@ -268,3 +268,14 @@ class ClientesSinEmpresaTests(TestCase):
         self.client.force_login(superadmin)
         respuesta = self.client.get(reverse('detalle_cliente', args=[huerfano.pk]))
         self.assertRedirects(respuesta, reverse('dashboard_saas'), fetch_redirect_response=False)
+
+
+class ConsumidorFinalSriTests(TestCase):
+    """Tienda T5: el consumidor final de 13 nueves (SRI) tampoco aparece como cliente ni participa en sorteos."""
+
+    def test_no_aparece_en_la_lista_de_clientes(self):
+        from empresas.testing import crear_empresa_con_dueno
+        empresa, dueno = crear_empresa_con_dueno('cf-sri')
+        Cliente.objects.create(nombre='CONSUMIDOR FINAL', ruc_cedula='9999999999999').empresas.add(empresa)
+        self.client.force_login(dueno)
+        self.assertNotIn('9999999999999', self.client.get(reverse('lista_clientes')).content.decode())

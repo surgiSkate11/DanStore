@@ -42,6 +42,25 @@ def redondear_dinero(valor):
 EXTENSIONES_COMPROBANTE = {'.jpg', '.png', '.webp'}
 
 
+# Tienda T5 (S7): consumidor final según el SRI (13 nueves) y su tope por venta (Reglamento de Comprobantes, art. 19).
+CONSUMIDOR_FINAL_SRI = '9999999999999'
+TOPE_CONSUMIDOR_FINAL = Decimal('50.00')
+MENSAJE_TOPE_CONSUMIDOR_FINAL = 'Para compras de más de $50 se necesita la cédula o el RUC del cliente.'
+
+
+def es_consumidor_final(identificacion):
+    """True para el consumidor final: solo nueves (10 dígitos, el valor viejo, o 13, el del SRI)."""
+    valor = (identificacion or '').strip()
+    return len(valor) in (10, 13) and set(valor) == {'9'}
+
+
+def validar_tope_consumidor_final(venta):
+    """Una sola regla para mostrador y tienda (S8): más de $50 exige identificar al cliente."""
+    identificacion = venta.ruc_cliente or getattr(venta.cliente, 'ruc_cedula', '')
+    if venta.total > TOPE_CONSUMIDOR_FINAL and es_consumidor_final(identificacion):
+        raise ValidationError(MENSAJE_TOPE_CONSUMIDOR_FINAL)
+
+
 class VentaQuerySet(models.QuerySet):
     """Lote 3c (S5): el borrado masivo tampoco borra facturas (salvo las de la sincronización de Sheets)."""
 
@@ -112,6 +131,14 @@ class Venta(models.Model):
     )
     descuento = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="Descuento")
     envio = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="Costo de envío")
+    # Tienda T4a: zona elegida (su tarifa se copia en `envio`) y cuenta del cliente de la tienda.
+    zona_envio = models.ForeignKey('empresas.ZonaEnvio', on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='pedidos', verbose_name="Zona de envío")
+    cuenta_cliente = models.ForeignKey('clientes.CuentaCliente', on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name='pedidos', verbose_name="Cuenta del cliente en la tienda")
+    # Tienda T5: a quién y cuándo se envió la factura por correo (vacío: no se envió).
+    factura_enviada_a = models.EmailField("Factura enviada a", blank=True, default='')
+    factura_enviada_en = models.DateTimeField("Factura enviada el", null=True, blank=True)
     otros_gastos = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="Otros gastos")
     descripcion_otros = models.CharField(max_length=200, blank=True, verbose_name="Descripción otros gastos")
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="Total")
@@ -413,7 +440,7 @@ class ConfiguracionFactura(models.Model):
         ],
     )
     texto_consumidor_final = models.CharField(max_length=100, default="CONSUMIDOR FINAL", verbose_name="Texto Consumidor Final")
-    id_consumidor_final = models.CharField(max_length=20, default="9999999999", verbose_name="ID Consumidor Final")
+    id_consumidor_final = models.CharField(max_length=20, default=CONSUMIDOR_FINAL_SRI, verbose_name="ID Consumidor Final")
     
     # Información adicional
     mensaje_factura = models.TextField(blank=True, verbose_name="Mensaje en factura", 

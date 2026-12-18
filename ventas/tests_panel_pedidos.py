@@ -75,6 +75,8 @@ class PanelBase(ComprobanteBase):
     def pedido_de_otra_empresa(self):
         """Pedido por transferencia de otra empresa, con su comprobante pendiente."""
         otra, dueno_otra = crear_empresa_con_dueno('rival')
+        from empresas.models import AjustesTienda
+        AjustesTienda.objects.create(empresa=otra, exige_cuenta=False)  # pedido sin cuenta (Tienda T4a)
         producto = self.crear_producto(otra, 'Torta rival', '7.00', stock=4)
         url = reverse('pedido_crear', args=[otra.slug])
         respuesta = Client().post(url, self.datos(producto=producto), REMOTE_ADDR='203.0.113.99')

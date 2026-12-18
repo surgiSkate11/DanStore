@@ -8,6 +8,7 @@ from collections import defaultdict
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.db import IntegrityError, transaction
 from django.db.models import Sum, Count, Q
 from django.http import HttpResponse, JsonResponse
@@ -21,12 +22,17 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from productos.models import Producto, normalizar_busqueda
 from .forms import PorcentajeIvaForm, leer_gastos
 from .auditoria import auditar
-from .models import ESTADOS_COBRADOS, Venta, DetalleVenta, ConfiguracionFactura
+from .models import (
+    CONSUMIDOR_FINAL_SRI, ESTADOS_COBRADOS, ConfiguracionFactura, DetalleVenta, Venta, es_consumidor_final,
+    validar_tope_consumidor_final,
+)
 from .pedidos import _bloquear_productos, _devolver_stock, _unidades_del_pedido
 from clientes.models import Cliente
 from empresas.mixins import requiere_modulo
 
 RUC_CONSUMIDOR_FINAL = '9999999999'
+# Tienda T5: el consumidor final puede estar con el valor viejo (10 nueves) o el del SRI (13).
+RUCS_CONSUMIDOR_FINAL = (RUC_CONSUMIDOR_FINAL, CONSUMIDOR_FINAL_SRI)
 LIMITE_BUSQUEDA_PRODUCTOS = 20
 PRODUCTOS_INICIALES_VENTA = 24
 
@@ -148,7 +154,7 @@ def _registrar_venta(request, empresa, config, token):
 
     if factura_sin_datos:
         cliente_nombre = (config.texto_consumidor_final or 'CONSUMIDOR FINAL').strip() or 'CONSUMIDOR FINAL'
-        cliente_ruc = (request.POST.get('ruc_cliente') or config.id_consumidor_final or '9999999999').strip() or '9999999999'
+        cliente_ruc = (request.POST.get('ruc_cliente') or config.id_consumidor_final or CONSUMIDOR_FINAL_SRI).strip() or CONSUMIDOR_FINAL_SRI
         # El RUC viene del POST: solo se reutiliza un cliente ya ligado a esta empresa.
         # El RUC genérico de consumidor final es el único que se comparte entre empresas.
         cliente = Cliente.objects.filter(ruc_cedula=cliente_ruc, empresas=empresa).first()
@@ -159,7 +165,7 @@ def _registrar_venta(request, empresa, config, token):
                     ruc_cedula=cliente_ruc, nombre=cliente_nombre,
                     telefono='', direccion='', email=None,
                 )
-            elif cliente_ruc == RUC_CONSUMIDOR_FINAL:
+            elif es_consumidor_final(cliente_ruc):
                 cliente = existente
             else:
                 raise VentaRechazada('Ya existe un cliente con ese RUC/Cédula en otra empresa y sus datos no están disponibles.')
@@ -167,7 +173,7 @@ def _registrar_venta(request, empresa, config, token):
         # cada venta guarda su propio nombre. Los demás clientes solo se renombran si son
         # exclusivos de esta empresa.
         if (
-            cliente.ruc_cedula != RUC_CONSUMIDOR_FINAL
+            not es_consumidor_final(cliente.ruc_cedula)
             and cliente.nombre != cliente_nombre
             and cliente.empresas.exclude(pk=getattr(empresa, 'pk', None)).count() == 0
         ):
@@ -266,6 +272,7 @@ def _registrar_venta(request, empresa, config, token):
         producto.save(update_fields=['estado', 'stock', 'vendido_a', 'actualizado_en'])
 
     venta.calcular_total()
+    validar_tope_consumidor_final(venta)  # Tienda T5 (S7, S8): misma regla que el pedido de la tienda
     # Lote 3c (S4): constancia de la venta, en la misma transacción que la crea.
     auditar(empresa, request.user, 'venta_creada', venta, f'Venta {venta.numero_factura} creada',
             {'total': str(venta.total), 'unidades': len(productos_a_vender), 'metodo_pago': venta.metodo_pago})
@@ -397,7 +404,7 @@ def crear_venta(request):
     empresa = getattr(request, 'empresa', None)
     config = ConfiguracionFactura.obtener_configuracion(empresa.id) if empresa else None
     # El consumidor final es compartido entre empresas: no se ofrece como cliente.
-    clientes_bd = Cliente.objects.filter(empresas=empresa).exclude(ruc_cedula=RUC_CONSUMIDOR_FINAL).annotate(
+    clientes_bd = Cliente.objects.filter(empresas=empresa).exclude(ruc_cedula__in=RUCS_CONSUMIDOR_FINAL).annotate(
         num_compras=Count('ventas', filter=Q(ventas__empresa=empresa) & Q(ventas__estado__in=ESTADOS_COBRADOS))
     )
     
@@ -732,10 +739,27 @@ def configuracion_facturas(request):
         config.mensaje_deuda = request.POST.get('mensaje_deuda', '')
         config.porcentaje_iva = form_iva.cleaned_data['porcentaje_iva']
         config.texto_consumidor_final = request.POST.get('texto_consumidor_final', config.texto_consumidor_final or 'CONSUMIDOR FINAL')
-        config.id_consumidor_final = request.POST.get('id_consumidor_final', config.id_consumidor_final or '9999999999')
+        config.id_consumidor_final = request.POST.get('id_consumidor_final', config.id_consumidor_final or CONSUMIDOR_FINAL_SRI)
 
         config.save()
         messages.success(request, 'Configuración actualizada correctamente')
         return redirect('configuracion_facturas')
 
     return render(request, 'ventas/configuracion_facturas.html', {'config': config})
+
+@login_required
+@requiere_modulo('ventas', accion='editar')
+@require_POST
+def reenviar_factura(request, venta_id):
+    """Tienda T5 (S7): reenvía la factura al correo del cliente. Solo ventas de la empresa del usuario."""
+    from .factura_correo import enviar_factura
+    venta = get_object_or_404(Venta.objects.select_related('empresa', 'cliente', 'cuenta_cliente'),
+                              pk=venta_id, empresa=request.empresa)
+    destino = enviar_factura(venta)
+    if destino:
+        messages.success(request, f'Factura reenviada a {destino}.')
+    elif venta.cuenta_cliente_id:
+        messages.error(request, 'No se pudo enviar el correo. Intenta de nuevo en unos minutos.')
+    else:
+        messages.warning(request, 'Esta venta no tiene correo del cliente: descarga la factura e imprímela o envíala tú.')
+    return redirect('detalle_venta', venta_id=venta.id)

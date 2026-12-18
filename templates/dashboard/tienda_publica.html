@@ -1398,11 +1398,17 @@
             <div>
                 <label for="pedTipoEntrega">¿Cómo lo recibes?</label>
                 <select id="pedTipoEntrega" name="tipo_entrega">
-                    <option value="retiro">Retiro en el local</option>
-                    <option value="domicilio">Entrega a domicilio</option>
+                    {% if ajustes_tienda.retiro_activo %}<option value="retiro">Retiro en el local</option>{% endif %}
+                    {% if ajustes_tienda.domicilio_activo and zonas_envio %}<option value="domicilio">Entrega a domicilio</option>{% endif %}
                 </select>
             </div>
             <div id="pedDireccionWrap" hidden>
+                {# Tienda T4a: zona con tarifa fija; el servidor cobra la de la zona, no lo que diga el navegador #}
+                <label for="pedZona">Zona o barrio</label>
+                <select id="pedZona" name="zona">
+                    <option value="" data-zona-costo="0">Elige tu zona</option>
+                    {% for zona in zonas_envio %}<option value="{{ zona.pk }}" data-zona-costo="{{ zona.costo|floatformat:'2u' }}">{{ zona.nombre }} (${{ zona.costo|floatformat:'2u' }})</option>{% endfor %}
+                </select>
                 <label for="pedDireccion">Dirección de entrega</label>
                 <textarea id="pedDireccion" name="direccion_entrega" maxlength="500" autocomplete="street-address"></textarea>
             </div>
@@ -1420,6 +1426,7 @@
             <div class="order-summary" id="orderSummary" data-iva="{{ porcentaje_iva|floatformat:'2u' }}">
                 <div><span>Subtotal</span><span id="sumSubtotal">$0.00</span></div>
                 <div><span>IVA (<span id="sumIvaPct">{{ porcentaje_iva|floatformat:'-2u' }}</span>%)</span><span id="sumIva">$0.00</span></div>
+                <div id="sumEnvioFila" hidden><span>Envío</span><span id="sumEnvio">$0.00</span></div>
                 <div class="order-total"><span>Total</span><span id="sumTotal">$0.00</span></div>
             </div>
         </div>
@@ -1459,6 +1466,24 @@
         filter: { query: '', category: 'all' },
         whatsapp: '{{ empresa.telefono_whatsapp }}'
     };
+
+    // Tienda T4a: el carrito se guarda en el navegador (por tienda) para no perderlo al ingresar.
+    const CLAVE_CARRITO = 'carrito_{{ empresa.slug|escapejs }}';
+    function guardarCarrito() {
+        // Solo producto y cantidad: nombre y precio se vuelven a leer de la tienda al cargar (pueden cambiar).
+        const minimo = {};
+        for (const [id, item] of Object.entries(state.cart)) minimo[id] = item.qty;
+        try { localStorage.setItem(CLAVE_CARRITO, JSON.stringify(minimo)); } catch (_) { /* sin almacenamiento */ }
+    }
+    window.addEventListener('DOMContentLoaded', () => {
+        let guardado = {};
+        try { guardado = JSON.parse(localStorage.getItem(CLAVE_CARRITO) || '{}') || {}; } catch (_) { guardado = {}; }
+        for (const [id, qtyGuardada] of Object.entries(guardado)) {
+            const qty = parseInt(qtyGuardada, 10);
+            if (productsMap[id] && qty > 0 && qty < 100) state.cart[id] = { ...productsMap[id], qty };
+        }
+        if (Object.keys(state.cart).length) renderCart();
+    });
 
     // Build product data from DOM
     const allCards = Array.from(document.querySelectorAll('.product-card[data-id]'));
@@ -1595,6 +1620,7 @@
     }
 
     function renderCart() {
+        guardarCarrito();
         const items = Object.values(state.cart);
         const empty = items.length === 0;
 
@@ -1711,7 +1737,13 @@
         const iva = Math.round(sub * pct) / 100;
         $('sumSubtotal').textContent = money(sub);
         $('sumIva').textContent = money(iva);
-        $('sumTotal').textContent = money(sub + iva);
+        // Tienda T4a: el total que ve el cliente ya incluye el envío de su zona.
+        const domicilio = tipoEntrega.value === 'domicilio';
+        const opcion = $('pedZona').selectedOptions[0];
+        const envio = domicilio && opcion ? (parseFloat(opcion.dataset.zonaCosto) || 0) : 0;
+        $('sumEnvioFila').hidden = !domicilio;
+        $('sumEnvio').textContent = money(envio);
+        $('sumTotal').textContent = money(sub + iva + envio);
     }
 
     function pad(n) { return String(n).padStart(2, '0'); }
@@ -1727,7 +1759,8 @@
         metodoPago.querySelector('option[value="efectivo"]').disabled = domicilio;
         if (domicilio && metodoPago.value === 'efectivo') metodoPago.value = 'transferencia';
     }
-    tipoEntrega.addEventListener('change', syncEntrega);
+    tipoEntrega.addEventListener('change', () => { syncEntrega(); updateOrderSummary(); });
+    $('pedZona').addEventListener('change', updateOrderSummary);
     syncEntrega();
 
     function showOrderErrors(messages) {
@@ -1785,6 +1818,11 @@
             try { body = await resp.json(); } catch (_) { /* respuesta que no es JSON */ }
             if (body && body.ok) {
                 showOrderDone(body);
+                return;
+            }
+            if (resp.status === 401 && body && typeof body.ingresar_url === 'string' && body.ingresar_url.startsWith('/')) {
+                // Tienda T4a: hay que ingresar en esta tienda; el carrito queda guardado en el navegador.
+                window.location.href = body.ingresar_url;
                 return;
             }
             const messages = body && body.errores ? Object.values(body.errores).flat() : [];
