@@ -319,11 +319,13 @@ function eliminarParticipante(participanteId) {
     });
 }
 
+const URL_ELIMINAR_PARTICIPANTE = "{% url 'eliminar_participante' sorteo.id 0 %}";
+
 function confirmarEliminarParticipante(participanteId) {
     const formData = new FormData();
     formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
 
-    fetch(`/sorteos/eliminar-participantes/{{ sorteo.id }}/${participanteId}/`, {
+    fetch(URL_ELIMINAR_PARTICIPANTE.replace(/0\/$/, `${participanteId}/`), {
         method: 'POST',
         body: formData
     })

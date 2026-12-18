@@ -6,7 +6,7 @@ botones de eliminar daban 404. Las pruebas usan la URL tal como la arma la pági
 """
 import re
 
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from clientes.models import Cliente
@@ -31,18 +31,28 @@ class EliminarAlArmarElSorteoTests(TestCase):
         self.sorteo_premio = SorteoPremio.objects.create(sorteo=self.sorteo, premio=self.premio, numero_cofre=1)
         self.client.force_login(self.dueno)
 
-    def url_de_la_pagina(self, vista, variable, id_objeto):
-        """La URL de eliminar que usa el fetch de la página, con el id del objeto."""
-        html = self.client.get(reverse(vista, args=[self.sorteo.pk])).content.decode()
-        m = re.search(r'fetch\(`([^`]*eliminar[^`]*)`', html)
-        self.assertIsNotNone(m, 'la página no llama a eliminar')
-        return m.group(1).replace('${%s}' % variable, str(id_objeto))
+    def url_de_la_pagina(self, vista, constante, id_objeto, sorteo=None, cliente=None):
+        """La URL de eliminar tal como la arma la página: la base sale de {% url %}
+        con id 0 en una constante JS y el fetch cambia ese 0 por el id del objeto."""
+        sorteo = sorteo or self.sorteo
+        html = (cliente or self.client).get(reverse(vista, args=[sorteo.pk])).content.decode()
+        m = re.search(r'const %s = "([^"]+)";' % constante, html)
+        self.assertIsNotNone(m, f'la página no define {constante} con {{% url %}}')
+        self.assertTrue(m.group(1).endswith('/0/'), m.group(1))
+        self.assertIn(f'fetch({constante}.replace(/0\\/$/', html)
+        return m.group(1)[:-2] + f'{id_objeto}/'
 
-    def url_participante(self):
-        return self.url_de_la_pagina('gestionar_participantes', 'participanteId', self.participante.pk)
+    def url_participante(self, participante=None, cliente=None):
+        participante = participante or self.participante
+        return self.url_de_la_pagina('gestionar_participantes', 'URL_ELIMINAR_PARTICIPANTE', participante.pk, cliente=cliente)
 
-    def url_premio(self):
-        return self.url_de_la_pagina('gestionar_premios', 'premioIdAEliminar', self.sorteo_premio.pk)
+    def url_premio(self, sorteo_premio=None, cliente=None):
+        sorteo_premio = sorteo_premio or self.sorteo_premio
+        return self.url_de_la_pagina('gestionar_premios', 'URL_ELIMINAR_PREMIO', sorteo_premio.pk, cliente=cliente)
+
+    def test_las_urls_salen_de_url_y_resuelven_a_las_vistas(self):
+        self.assertEqual(self.url_participante(), reverse('eliminar_participante', args=[self.sorteo.pk, self.participante.pk]))
+        self.assertEqual(self.url_premio(), reverse('eliminar_premio', args=[self.sorteo.pk, self.sorteo_premio.pk]))
 
     def test_eliminar_participante_lo_quita_del_sorteo(self):
         r = self.client.post(self.url_participante())
@@ -65,6 +75,34 @@ class EliminarAlArmarElSorteoTests(TestCase):
                 self.assertEqual(self.client.post(url).status_code, 404)
         self.assertTrue(Participante.objects.filter(pk=self.participante.pk).exists())
         self.assertTrue(SorteoPremio.objects.filter(pk=self.sorteo_premio.pk).exists())
+
+    def test_no_elimina_de_otro_sorteo_de_la_misma_empresa(self):
+        otro = Sorteo.objects.create(empresa=self.empresa, nombre='Otro sorteo', tipo='ruleta', criterio='manual')
+        participante_ajeno = Participante.objects.create(sorteo=otro, cliente=self.cliente)
+        premio_ajeno = SorteoPremio.objects.create(sorteo=otro, premio=self.premio, numero_cofre=1)
+        # URLs del sorteo propio con ids que pertenecen al otro sorteo.
+        for url in (self.url_participante(participante_ajeno), self.url_premio(premio_ajeno)):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.post(url).status_code, 404)
+        self.assertTrue(Participante.objects.filter(pk=participante_ajeno.pk).exists())
+        self.assertTrue(SorteoPremio.objects.filter(pk=premio_ajeno.pk).exists())
+
+    def test_csrf_sin_token_rechaza_y_con_el_token_de_la_pagina_elimina(self):
+        cliente = Client(enforce_csrf_checks=True)
+        cliente.force_login(self.dueno)
+        url_part = self.url_participante(cliente=cliente)
+        url_prem = self.url_premio(cliente=cliente)
+        token = cliente.cookies['csrftoken'].value
+        for url in (url_part, url_prem):
+            with self.subTest(url=url, token='sin'):
+                self.assertEqual(cliente.post(url).status_code, 403)
+        self.assertTrue(Participante.objects.filter(pk=self.participante.pk).exists())
+        self.assertTrue(SorteoPremio.objects.filter(pk=self.sorteo_premio.pk).exists())
+        # Como lo mandan las páginas: participantes en el FormData, premios en la cabecera.
+        self.assertEqual(cliente.post(url_part, {'csrfmiddlewaretoken': token}).status_code, 200)
+        self.assertEqual(cliente.post(url_prem, HTTP_X_CSRFTOKEN=token).status_code, 200)
+        self.assertFalse(Participante.objects.filter(pk=self.participante.pk).exists())
+        self.assertFalse(SorteoPremio.objects.filter(pk=self.sorteo_premio.pk).exists())
 
     def test_get_no_elimina(self):
         for url in (self.url_participante(), self.url_premio()):

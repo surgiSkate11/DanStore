@@ -546,10 +546,12 @@ function eliminarPremioDelSorteo(premioId) {
     modal.show();
 }
 
+const URL_ELIMINAR_PREMIO = "{% url 'eliminar_premio' sorteo.id 0 %}";
+
 function confirmarEliminarPremio() {
     if (!premioIdAEliminar) return;
 
-    fetch(`/sorteos/eliminar-premios/{{ sorteo.id }}/${premioIdAEliminar}/`, {
+    fetch(URL_ELIMINAR_PREMIO.replace(/0\/$/, `${premioIdAEliminar}/`), {
         method: 'POST',
         headers: {
             'X-CSRFToken': '{{ csrf_token }}',
