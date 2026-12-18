@@ -81,7 +81,7 @@ class Sorteo(models.Model):
         El consumidor final es una sola fila compartida por todas las empresas:
         su nombre no es de esta empresa y no es una persona que pueda ganar.
         """
-        from ventas.views import RUCS_CONSUMIDOR_FINAL
+        from ventas.models import RUCS_CONSUMIDOR_FINAL
         return self._participantes_por_criterio().exclude(ruc_cedula__in=RUCS_CONSUMIDOR_FINAL)
 
     def _participantes_por_criterio(self):

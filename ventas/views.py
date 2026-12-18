@@ -30,9 +30,7 @@ from .pedidos import _bloquear_productos, _devolver_stock, _unidades_del_pedido
 from clientes.models import Cliente
 from empresas.mixins import requiere_modulo
 
-RUC_CONSUMIDOR_FINAL = '9999999999'
-# Tienda T5: el consumidor final puede estar con el valor viejo (10 nueves) o el del SRI (13).
-RUCS_CONSUMIDOR_FINAL = (RUC_CONSUMIDOR_FINAL, CONSUMIDOR_FINAL_SRI)
+from .models import RUC_CONSUMIDOR_FINAL, RUCS_CONSUMIDOR_FINAL  # noqa: E402,F401 - se reexportan
 LIMITE_BUSQUEDA_PRODUCTOS = 20
 PRODUCTOS_INICIALES_VENTA = 24
 
@@ -612,6 +610,9 @@ def detalle_venta(request, venta_id):
         'venta': venta,
         # Solo recién guardada (crear_venta redirige con ?nueva=1): muestra el panel de acciones rápidas.
         'es_venta_nueva': request.GET.get('nueva') == '1',
+        # Revisión GGA: el consumidor final no tiene ficha propia (se excluye de Clientes): sin enlace roto.
+        'cliente_con_ficha': venta.cliente.empresas.filter(pk=request.empresa.pk).exists()
+                             and not es_consumidor_final(venta.cliente.ruc_cedula),
     })
 
 
@@ -755,6 +756,9 @@ def reenviar_factura(request, venta_id):
     from .factura_correo import enviar_factura
     venta = get_object_or_404(Venta.objects.select_related('empresa', 'cliente', 'cuenta_cliente'),
                               pk=venta_id, empresa=request.empresa)
+    if venta.estado in ('pendiente_pago', 'anulada'):
+        messages.warning(request, 'Esta venta todavía no está confirmada o fue anulada: no tiene factura para enviar.')
+        return redirect('detalle_venta', venta_id=venta.id)
     destino = enviar_factura(venta)
     if destino:
         messages.success(request, f'Factura reenviada a {destino}.')

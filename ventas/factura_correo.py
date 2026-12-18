@@ -6,9 +6,9 @@ negocio puede reenviarla.
 """
 import logging
 
-from django.conf import settings
-from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
+
+from empresas.mail_utils import enviar_correo_saas
 from django.utils import timezone
 
 from .models import ConfiguracionFactura, Venta
@@ -37,12 +37,12 @@ def enviar_factura(venta):
     html = render_to_string('ventas/factura_pdf.html', {'venta': venta, 'config': config})
     texto = (f'Gracias por tu compra en {venta.empresa.nombre}.\n'
              f'Factura {venta.numero_factura} por un total de ${venta.total}.\n')
-    correo = EmailMultiAlternatives(
-        subject=f'Tu factura {venta.numero_factura} de {venta.empresa.nombre}',
-        body=texto, from_email=settings.DEFAULT_FROM_EMAIL, to=[destino])
-    correo.attach_alternative(html, 'text/html')
     try:
-        correo.send()
+        # Mismo SMTP que el resto del sistema (ConfiguracionSaaS), con su límite diario y reintentos.
+        enviado = enviar_correo_saas(f'Tu factura {venta.numero_factura} de {venta.empresa.nombre}', texto,
+                                     [destino], html_message=html)
+        if not enviado:
+            raise OSError('el servidor de correo no aceptó el mensaje')
     except Exception:  # noqa: BLE001 - SMTP caído, credenciales, red: se registra y se puede reenviar
         logger.exception('No se pudo enviar la factura %s (empresa %s).', venta.numero_factura, venta.empresa_id)
         return ''

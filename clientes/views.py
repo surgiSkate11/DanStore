@@ -9,7 +9,7 @@ from django.contrib import messages
 from django.db.models import Sum, Count, Q
 from django.utils import timezone
 from ventas.models import ESTADOS_COBRADOS, Venta, DetalleVenta
-from ventas.views import RUCS_CONSUMIDOR_FINAL
+from ventas.models import RUCS_CONSUMIDOR_FINAL
 from productos.models import Producto
 from .models import Cliente
 from .forms import ClienteForm

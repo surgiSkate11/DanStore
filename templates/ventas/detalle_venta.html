@@ -201,9 +201,11 @@
         </a>
         
         <div class="d-flex flex-wrap gap-2">
+            {% if cliente_con_ficha %}
             <a href="{% url 'detalle_cliente' venta.cliente.id %}" class="btn btn-action-primary fw-semibold rounded-pill px-3">
                 <i class="bi bi-person-circle"></i> Ver Cliente
             </a>
+            {% endif %}
             
             {% if venta.origen != 'sheets' %}
             {% if venta.estado != 'anulada' %}

@@ -44,6 +44,8 @@ EXTENSIONES_COMPROBANTE = {'.jpg', '.png', '.webp'}
 
 # Tienda T5 (S7): consumidor final según el SRI (13 nueves) y su tope por venta (Reglamento de Comprobantes, art. 19).
 CONSUMIDOR_FINAL_SRI = '9999999999999'
+RUC_CONSUMIDOR_FINAL = '9999999999'  # valor viejo de fábrica (10 nueves)
+RUCS_CONSUMIDOR_FINAL = (RUC_CONSUMIDOR_FINAL, CONSUMIDOR_FINAL_SRI)
 TOPE_CONSUMIDOR_FINAL = Decimal('50.00')
 MENSAJE_TOPE_CONSUMIDOR_FINAL = 'Para compras de más de $50 se necesita la cédula o el RUC del cliente.'
 
