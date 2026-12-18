@@ -305,7 +305,7 @@ def registrar_comprobante(venta, imagen, monto_declarado):
 # descuenta; pasar de uno con stock a uno sin stock (solo cancelar) devuelve. `anulada` es terminal, así que
 # un pedido anulado no puede devolver el stock dos veces. Si alguien cambiara el estado a mano (admin), esta
 # derivación deja de ser fiable: el panel es el único camino previsto para mover un pedido.
-ESTADOS_CON_STOCK_RETENIDO = ('pagado', 'en_preparacion', 'listo', 'completada')
+ESTADOS_CON_STOCK_RETENIDO = ('pagado', 'en_preparacion', 'listo', 'en_camino', 'completada')
 
 Transicion = namedtuple(
     'Transicion', 'hasta metodo_pago comprobante_a mensaje tipo_entrega', defaults=(None,),
@@ -322,12 +322,28 @@ TRANSICIONES_PEDIDO = {
     ('avanzar', 'pagado'): Transicion('en_preparacion', None, None, 'El pedido está en preparación.'),
     ('avanzar', 'en_preparacion'): Transicion('listo', None, None, 'El pedido está listo.'),
     ('avanzar', 'listo'): Transicion('completada', None, None, 'El pedido fue entregado.'),
+    # Tienda T4b (S5): a domicilio, «listo» puede pasar a «en camino» y de ahí a entregado.
+    ('despachar', 'listo'): Transicion('en_camino', None, None, 'El pedido va en camino.', tipo_entrega='domicilio'),
+    ('avanzar', 'en_camino'): Transicion('completada', None, None, 'El pedido fue entregado.'),
+    ('cancelar', 'en_camino'): Transicion('anulada', None, None, 'Pedido cancelado.'),
     ('cancelar', 'pendiente_pago'): Transicion('anulada', None, None, 'Pedido cancelado.'),
     ('cancelar', 'pagado'): Transicion('anulada', None, None, 'Pedido cancelado.'),
     ('cancelar', 'en_preparacion'): Transicion('anulada', None, None, 'Pedido cancelado.'),
     ('cancelar', 'listo'): Transicion('anulada', None, None, 'Pedido cancelado.'),
 }
 ACCIONES_PEDIDO = tuple(dict.fromkeys(accion for accion, _ in TRANSICIONES_PEDIDO))
+
+# Tienda T4b (S5): lo que ve el cliente; los códigos internos no cambian (los reportes siguen igual).
+ESTADO_PARA_CLIENTE = {
+    'pendiente_pago': 'Recibido', 'pagado': 'Confirmado', 'en_preparacion': 'Preparando',
+    'en_camino': 'En camino', 'completada': 'Entregado', 'anulada': 'Cancelado',
+}
+
+
+def estado_para_cliente(venta):
+    if venta.estado == 'listo':
+        return 'Listo para enviar' if venta.tipo_entrega == 'domicilio' else 'Listo para retirar'
+    return ESTADO_PARA_CLIENTE.get(venta.estado, venta.get_estado_display())
 
 MENSAJE_ACCION_NO_VALIDA = 'Esa acción no se puede hacer con el pedido en su estado actual. No se cambió nada.'
 MENSAJE_SIN_COMPROBANTE_EN_REVISION = 'El pedido no tiene un comprobante en revisión. No se cambió nada.'

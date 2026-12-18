@@ -21,7 +21,7 @@ MENSAJE_TOTAL_MAXIMO = 'El total de la venta no puede superar $99,999,999.99.'
 # Regla única de ingresos (S3, L28 "cuando se cobra"): una venta cuenta en ingresos, conteos, rankings, exportaciones,
 # clientes y sorteos desde que se cobra. Un pedido sin pagar (`pendiente_pago`) o anulado no cuenta. Todo el sistema
 # importa estas constantes; los listados siguen mostrando todas las ventas.
-ESTADOS_COBRADOS = ('pagado', 'en_preparacion', 'listo', 'completada')
+ESTADOS_COBRADOS = ('pagado', 'en_preparacion', 'listo', 'en_camino', 'completada')
 ESTADOS_NO_COBRADOS = ('pendiente_pago', 'anulada')
 MENSAJE_DIRECCION_DOMICILIO = 'La dirección es obligatoria para la entrega a domicilio.'
 MENSAJE_EFECTIVO_SOLO_RETIRO = (
@@ -167,6 +167,7 @@ class Venta(models.Model):
         ('pagado', 'Pagado'),
         ('en_preparacion', 'En preparación'),
         ('listo', 'Listo'),
+        ('en_camino', 'En camino'),  # Tienda T4b: solo pedidos a domicilio
     ]
     estado = models.CharField(
         max_length=20, choices=ESTADO_CHOICES, default='completada', verbose_name="Estado"

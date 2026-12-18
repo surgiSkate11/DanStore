@@ -568,7 +568,7 @@ class PaginaDelPedidoTests(PedidoBase):
         venta = self.pedido()
         respuesta = self.pagina(venta)
         self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, 'Pendiente de pago')
+        self.assertContains(respuesta, 'Recibido')  # Tienda T4b: nombre para el cliente
         self.assertContains(respuesta, 'Pan de yuca')
         self.assertContains(respuesta, 'FAC-000001')
         self.assertContains(respuesta, '$10.00')   # subtotal 2 × 5.00

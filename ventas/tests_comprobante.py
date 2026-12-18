@@ -132,7 +132,7 @@ class SubidaValidaTests(ComprobanteBase):
         self.subir()
         respuesta = self.client.get(self.url_pagina())
         self.assertContains(respuesta, 'Comprobante recibido, en revisión')
-        self.assertContains(respuesta, 'Pendiente de pago')
+        self.assertContains(respuesta, 'Recibido')  # Tienda T4b: nombre para el cliente
 
     def test_una_imagen_real_se_acepta_aunque_el_nombre_y_el_tipo_declarado_mientan(self):
         # La verificación es con Pillow, no por extensión ni por content-type.
@@ -442,7 +442,7 @@ class PaginaDelPedidoSigueFuncionandoTests(ComprobanteBase):
     def test_transferencia_sigue_mostrando_estado_detalle_total_y_cuentas(self):
         pagina = self.client.get(self.url_pagina())
         self.assertEqual(pagina.status_code, 200)
-        self.assertContains(pagina, 'Pendiente de pago')
+        self.assertContains(pagina, 'Recibido')  # Tienda T4b
         self.assertContains(pagina, 'Pan de yuca')
         self.assertContains(pagina, '$5.75')
         self.assertContains(pagina, 'Banco Pichincha')

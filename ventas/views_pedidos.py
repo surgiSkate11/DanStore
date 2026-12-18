@@ -22,6 +22,7 @@ from .forms_pedidos import (
 )
 from .models import MENSAJE_DIRECCION_DOMICILIO, Venta
 from .pedidos import (
+    estado_para_cliente,
     MENSAJE_TIENDA_SUSPENDIDA, MENSAJE_TIENDA_SUSPENDIDA_COMPROBANTE, ComprobanteRechazado, PedidoRechazado,
     crear_pedido_tienda, enlace_whatsapp_pedido, leer_cantidades, motivo_sin_comprobante, registrar_comprobante, ultimo_comprobante,
 )
@@ -127,6 +128,7 @@ def _pagina_del_pedido(request, venta, errores_subida=(), monto_previo='', statu
     context = {
         'empresa': empresa,
         'venta': venta,
+        'estado_cliente': estado_para_cliente(venta),  # Tienda T4b
         'lineas': lineas,
         'paga_al_retirar': paga_al_retirar,
         'cuentas': CuentaBancaria.activas_de(empresa) if venta.metodo_pago == 'transferencia' and recibe_pagos else [],

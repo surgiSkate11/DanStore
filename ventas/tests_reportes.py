@@ -27,9 +27,10 @@ TOTALES = {
     'en_preparacion': Decimal('4000.00'),
     'listo': Decimal('8000.00'),
     'anulada': Decimal('16000.00'),
+    'en_camino': Decimal('32000.00'),  # Tienda T4b: cobrado, va al cliente
 }
 # L28: se cuenta cuando se cobra.
-ESTADOS_QUE_CUENTAN = ('pagado', 'en_preparacion', 'listo', 'completada')
+ESTADOS_QUE_CUENTAN = ('pagado', 'en_preparacion', 'listo', 'en_camino', 'completada')  # Tienda T4b
 ESTADOS_QUE_NO_CUENTAN = ('pendiente_pago', 'anulada')
 CANTIDAD_COBRADA = len(ESTADOS_QUE_CUENTAN)
 TOTAL_COBRADO = sum(TOTALES[e] for e in ESTADOS_QUE_CUENTAN)

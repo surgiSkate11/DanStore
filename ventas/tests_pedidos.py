@@ -131,7 +131,7 @@ class EstadosPedidoTests(PedidoBase):
     def test_estados_disponibles(self):
         self.assertEqual(
             [e for e, _ in Venta.ESTADO_CHOICES],
-            ['completada', 'anulada', 'pendiente_pago', 'pagado', 'en_preparacion', 'listo'],
+            ['completada', 'anulada', 'pendiente_pago', 'pagado', 'en_preparacion', 'listo', 'en_camino'],  # Tienda T4b
         )
 
     def test_cada_estado_de_pedido_se_guarda_y_valida(self):
