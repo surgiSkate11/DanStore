@@ -323,7 +323,7 @@ function confirmarEliminarParticipante(participanteId) {
     const formData = new FormData();
     formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
 
-    fetch(`/sorteos/{{ sorteo.id }}/participantes/${participanteId}/eliminar/`, {
+    fetch(`/sorteos/eliminar-participantes/{{ sorteo.id }}/${participanteId}/`, {
         method: 'POST',
         body: formData
     })

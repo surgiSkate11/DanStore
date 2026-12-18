@@ -22,10 +22,10 @@ urlpatterns = [
     # Gestión de participantes manuales
     path('gestionar-participantes/<int:sorteo_id>/', views.gestionar_participantes, name='gestionar_participantes'),
     path('agregar-participantes/<int:sorteo_id>/', views.agregar_participante, name='agregar_participante'),
-    path('eliminar-participantes/<int:sorteo_id>/', views.eliminar_participante, name='eliminar_participante'),
+    path('eliminar-participantes/<int:sorteo_id>/<int:participante_id>/', views.eliminar_participante, name='eliminar_participante'),
     
     # Gestión de premios
     path('premios/<int:sorteo_id>/', views.gestionar_premios, name='gestionar_premios'),
     path('agregar-premios/<int:sorteo_id>/', views.agregar_premio, name='agregar_premio'),
-    path('eliminar-premios/<int:sorteo_id>/', views.eliminar_premio, name='eliminar_premio'),
+    path('eliminar-premios/<int:sorteo_id>/<int:premio_id>/', views.eliminar_premio, name='eliminar_premio'),
 ]

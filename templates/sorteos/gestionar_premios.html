@@ -549,7 +549,7 @@ function eliminarPremioDelSorteo(premioId) {
 function confirmarEliminarPremio() {
     if (!premioIdAEliminar) return;
 
-    fetch(`/sorteos/{{ sorteo.id }}/premios/${premioIdAEliminar}/eliminar/`, {
+    fetch(`/sorteos/eliminar-premios/{{ sorteo.id }}/${premioIdAEliminar}/`, {
         method: 'POST',
         headers: {
             'X-CSRFToken': '{{ csrf_token }}',
