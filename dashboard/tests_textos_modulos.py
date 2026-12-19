@@ -223,8 +223,10 @@ class TextosDeEmpresaYPerfilTests(MarcaConfiguradaMixin, TestCase):
 
     def test_diseno_de_la_tienda_sin_nombres_en_ingles_y_sin_dashboard(self):
         respuesta = self.client.get(reverse('configuracion_tienda'))
-        for nuevo in ('>Claro<', '>Oscuro<', '>Cálido<', 'del Inicio'):
+        for nuevo in ('>Claro<', '>Oscuro<', '>Cálido<'):
             self.assertContains(respuesta, nuevo)
+        # Tienda T1: el umbral de stock (y su ayuda «del Inicio») pasó a Productos → Ajustes de inventario.
+        self.assertContains(self.client.get(reverse('ajustes_inventario')), 'del Inicio')
         for viejo in ('Soft Premium', 'Dark Premium', 'Warm Premium', 'del Dashboard'):
             self.assertNotContains(respuesta, viejo)
         for nuevo in ('>Tecnológico<', '>Rosa<', '>Esmeralda<', '>Minimalista<', '>Coral<',
