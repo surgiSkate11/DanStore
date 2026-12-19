@@ -481,7 +481,7 @@
                 'X-CSRFToken': getCookie('csrftoken'),
                 'Content-Type': 'application/json'
             }
-        }).then(r => r.json());
+        }).then(leerRespuestaJSON);
     }
 
     // Ángulo actual de la ruleta (en grados) leído del estilo calculado.
@@ -674,7 +674,7 @@
             },
             body: `cliente_id=${clienteId}&premio_id=${premioId}`
         })
-        .then(r => r.json())
+        .then(leerRespuestaJSON)
         .catch(() => {});
     }
 

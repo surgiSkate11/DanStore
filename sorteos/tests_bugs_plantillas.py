@@ -184,6 +184,7 @@ class CofrePlantillaTests(PlantillasSorteoBase):
             "const toasts = []; function showToast(m, t) { toasts.push([m, t]); }\n"
             "let rendered = 0; function renderCofres() { rendered++; }\n"
             "function getCookie() { return 'tok'; }\n"
+            "const leerRespuestaJSON = r => r.json();  // global de base.html (lector común, Lote 1)\n"
             "class FormData { append() {} }\n"
             "const fetch = () => Promise.reject(new Error('sin red'));\n"
             "let btnSpin = {disabled: true, innerHTML: ''};\n"
