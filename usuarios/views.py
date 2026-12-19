@@ -12,7 +12,7 @@ from django.contrib.auth.password_validation import validate_password, Validatio
 from django.contrib.auth.models import User
 from django.contrib.auth.views import LoginView
 from django.core.cache import cache
-from django.http import Http404, HttpResponse, HttpResponseServerError
+from django.http import Http404, HttpResponse, HttpResponseServerError, JsonResponse
 from django.core.signing import TimestampSigner, SignatureExpired, BadSignature
 from django.db import transaction, IntegrityError
 from django.shortcuts import render, redirect, get_object_or_404
@@ -625,12 +625,35 @@ class CustomLoginView(LoginView):
         messages.error(self.request, "Usuario o contraseña incorrectos.")
         return super().form_invalid(form)
     
+def _referencia(request):
+    return getattr(request, 'referencia', '') if request is not None else ''
+
+
+def _espera_json(request):
+    """True si la petición la hizo JavaScript (fetch/AJAX) o pide JSON."""
+    if request is None:
+        return False
+    return (
+        request.headers.get('x-requested-with') == 'XMLHttpRequest'
+        or 'application/json' in request.headers.get('accept', '')
+        or request.content_type == 'application/json'
+    )
+
+
+def _error_json(request, estado, mensaje):
+    return JsonResponse({'ok': False, 'error': mensaje, 'referencia': _referencia(request)}, status=estado)
+
+
+MENSAJE_403 = 'No tienes permiso para hacer esto. Si lo necesitas, pídeselo al dueño de la empresa.'
+MENSAJE_404 = 'No encontramos lo que buscas. Puede que se haya borrado o que el enlace esté mal.'
+MENSAJE_500 = 'Algo falló de nuestro lado. Lo que ya estaba guardado no se perdió. Intenta de nuevo en unos minutos.'
+
+
 def error_403_view(request, exception=None):
-    """
-    Vista personalizada para errores 403 (Permission Denied).
-    Muestra una página amigable en vez de la genérica de Django.
-    """
-    return render(request, '403.html', status=403)
+    """403 propio: página para el navegador y JSON para las acciones hechas con JavaScript."""
+    if _espera_json(request):
+        return _error_json(request, 403, MENSAJE_403)
+    return render(request, '403.html', {'referencia': _referencia(request)}, status=403)
 
 
 def error_429_view(request, exception=None):
@@ -639,11 +662,20 @@ def error_429_view(request, exception=None):
 
 
 def error_404_view(request, exception=None):
-    """Página 404 propia: no muestra las rutas del proyecto."""
-    return render(request, '404.html', status=404)
+    """404 propio: no muestra las rutas del proyecto."""
+    if _espera_json(request):
+        return _error_json(request, 404, MENSAJE_404)
+    return render(request, '404.html', {'referencia': _referencia(request)}, status=404)
 
 
 def error_500_view(request):
-    """Página 500 propia. Sin contexto ni base.html: debe funcionar aunque falle la base de datos."""
-    # Sin request: no corren los context processors, que consultan la base de datos.
-    return HttpResponseServerError(render_to_string('500.html'))
+    """500 propio. Sin context processors ni base.html: debe funcionar aunque falle la base de datos.
+
+    Registra el código de referencia junto a la ruta para encontrarlo en los logs y en Sentry.
+    """
+    referencia = _referencia(request)
+    logger.error('Error 500 referencia=%s %s %s', referencia,
+                 getattr(request, 'method', ''), getattr(request, 'path', ''))
+    if _espera_json(request):
+        return _error_json(request, 500, MENSAJE_500)
+    return HttpResponseServerError(render_to_string('500.html', {'referencia': referencia}))

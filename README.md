@@ -96,7 +96,7 @@ Render arranca la aplicación con gunicorn detrás de Cloudflare y de su propio 
 1. Crea un Web Service con este repositorio y una base de datos PostgreSQL.
 2. En **Environment**, define las variables obligatorias, más `DEBUG=False`, `ALLOWED_HOSTS` (incluye tu dominio `*.onrender.com`), `CSRF_TRUSTED_ORIGINS`, Cloudinary y correo.
 3. En **Settings → Build Command**, usa `pip install -r requirements.txt && python manage.py collectstatic --noinput`.
-4. En **Settings → Start Command**, usa `python manage.py migrate --noinput && gunicorn tiendita_project.wsgi:application`. Así cada despliegue migra antes de recibir tráfico; si la migración falla, la app no arranca. (El *Pre-Deploy Command* de Render hace lo mismo, pero solo existe en los planes pagos.)
+4. En **Settings → Start Command**, usa `python manage.py migrate --noinput && gunicorn tiendita_project.wsgi:application --workers 2 --threads 2 --timeout 60`. Así cada despliegue migra antes de recibir tráfico; si la migración falla, la app no arranca. (El *Pre-Deploy Command* de Render hace lo mismo, pero solo existe en los planes pagos.)
 
 Los pedidos del Sprint 1 traen migraciones (`ventas` 0012–0016 y `empresas` 0026–0027): deben aplicarse antes de que arranque el código nuevo. El detalle, la lista de staging y los riesgos abiertos están en `docs/Sprint 1 — Pedidos con transferencia.md`.
 

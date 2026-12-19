@@ -318,7 +318,7 @@ function marcarProductoPagado(btn) {
                     'X-Requested-With': 'XMLHttpRequest'
                 }
             })
-            .then(response => response.json())
+            .then(leerRespuestaJSON)
             .then(data => {
                 if(data.success) {
                     if (typeof showDjangoToast === 'function') showDjangoToast('Producto marcado como pagado', 'success');

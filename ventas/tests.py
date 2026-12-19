@@ -1908,7 +1908,8 @@ class PuntoDeVentaMarcadoTests(GastosVentaBase):
         html = self.pagina()
         self.assertIn('<aside class="pv-side" id="pvSide" aria-labelledby="pvSideTitulo">', html)
         self.assertIn('id="pvSideTitulo">Venta actual</h2>', html)
-        formulario = html[html.index('id="formVenta"'):html.index('</form>')]
+        inicio = html.index('id="formVenta"')
+        formulario = html[inicio:html.index('</form>', inicio)]
         for gancho in ('id="pvSide"', 'id="btnCrearVenta"', 'id="totalDisplay"', 'id="tablaProductosSeleccionados"',
                        'id="searchClienteInput"', 'id="facturaSinDatos"', 'name="token_envio"'):
             with self.subTest(gancho=gancho):

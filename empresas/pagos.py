@@ -16,6 +16,8 @@ from paypalcheckoutsdk.core import PayPalHttpClient as _PayPalHttpClientSDK, San
 from paypalcheckoutsdk.orders import OrdersCaptureRequest, OrdersGetRequest
 
 TIMEOUT_SEGUNDOS = 15
+# El SDK de Stripe espera hasta 80 s por defecto: más que el timeout de gunicorn.
+stripe.default_http_client = stripe.http_client.RequestsClient(timeout=TIMEOUT_SEGUNDOS)
 
 
 def configurar_stripe():

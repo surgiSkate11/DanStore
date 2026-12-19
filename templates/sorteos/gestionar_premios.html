@@ -557,7 +557,7 @@ function agregarPremio(event) {
             'X-CSRFToken': '{{ csrf_token }}'
         }
     })
-    .then(response => response.json())
+    .then(leerRespuestaJSON)
     .then(data => {
         if (data.success) {
             mostrarMensaje(data.mensaje, 'success');
@@ -585,7 +585,7 @@ function agregarPremioExistente(event) {
             'X-CSRFToken': '{{ csrf_token }}'
         }
     })
-    .then(response => response.json())
+    .then(leerRespuestaJSON)
     .then(data => {
         if (data.success) {
             mostrarMensaje(data.mensaje, 'success');
@@ -618,7 +618,7 @@ function confirmarEliminarPremio() {
             'Content-Type': 'application/json'
         }
     })
-    .then(response => response.json())
+    .then(leerRespuestaJSON)
     .then(data => {
         if (data.success) {
             mostrarMensaje(data.mensaje, 'success');

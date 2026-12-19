@@ -123,7 +123,7 @@
 
         showConfirmationModal({
             title: title,
-            message: `¿Confirmás que querés <strong>${accionTxt}</strong> a <strong>${username}</strong> como administrador global del sistema?`,
+            message: `¿Confirmás que querés <strong>${escaparHtml(accionTxt)}</strong> a <strong>${escaparHtml(username)}</strong> como administrador global del sistema?`,
             icon: `<div style="font-size: 3.5rem;">${icon}</div>`,
             confirmText: 'Confirmar',
             onConfirm: function() {

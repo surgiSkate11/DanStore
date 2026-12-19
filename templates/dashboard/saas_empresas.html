@@ -277,7 +277,7 @@
         
         showConfirmationModal({
             title: `¿Confirmar acción?`,
-            message: `¿Estás seguro de que deseas <strong>${accion}</strong> el acceso a la empresa <strong>${empresaNombre}</strong>?`,
+            message: `¿Estás seguro de que deseas <strong>${escaparHtml(accion)}</strong> el acceso a la empresa <strong>${escaparHtml(empresaNombre)}</strong>?`,
             icon: icon,
             confirmText: isActiva ? 'Sí, suspender' : 'Sí, activar',
             onConfirm: () => btn.closest('form').submit()

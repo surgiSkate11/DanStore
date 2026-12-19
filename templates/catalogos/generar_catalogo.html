@@ -285,7 +285,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const params = new URLSearchParams(new FormData(form));
         fetch(`${countUrl}?${params.toString()}`, { signal: currentController.signal })
-            .then(function (resp) { return resp.json(); })
+            .then(leerRespuestaJSON)
             .then(function (data) {
                 countEl.textContent = data.total;
             })

@@ -1202,7 +1202,7 @@
                 'Content-Type': 'application/json'
             }
         })
-        .then(r => r.json())
+        .then(leerRespuestaJSON)
         .then(data => {
             if (data.error) {
                 resetBtn();
@@ -1324,7 +1324,7 @@
             },
             body: `cliente_id=${clienteId}&premio_id=${premioId}`
         })
-        .then(r => r.json())
+        .then(leerRespuestaJSON)
         .catch(() => {});
     }
 

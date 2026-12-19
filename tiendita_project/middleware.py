@@ -31,3 +31,27 @@ class CabecerasSeguridadMiddleware:
             response._csp_replace_ro = ajuste
 
         return response
+
+
+class ReferenciaPeticionMiddleware:
+    """Da a cada petición un código corto (request.referencia) para rastrear errores.
+
+    El código se muestra en las páginas de error, va en la cabecera X-Referencia,
+    en el registro del error y como etiqueta en Sentry: el usuario lo dicta y se
+    encuentra el error exacto.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        import uuid
+        request.referencia = uuid.uuid4().hex[:8].upper()
+        try:
+            import sentry_sdk
+            sentry_sdk.set_tag('referencia', request.referencia)
+        except Exception:  # Sentry es opcional: sin él la app sigue igual.
+            pass
+        response = self.get_response(request)
+        response['X-Referencia'] = request.referencia
+        return response

@@ -75,7 +75,8 @@ class BaseTemplateClientesExportTest(SimpleTestCase):
             request=request,
         )
 
-        self.assertIn('Crear Cliente', html)
+        self.assertIn('Nuevo cliente', html)
+        self.assertNotIn('Crear Cliente', html)
         self.assertIn('/clientes/crear/', html)
 
     def test_base_template_includes_clientes_csv_export_link(self):

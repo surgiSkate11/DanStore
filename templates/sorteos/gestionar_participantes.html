@@ -227,7 +227,7 @@ function agregarParticipante(clienteId, nombre) {
         method: 'POST',
         body: formData
     })
-    .then(res => res.json())
+    .then(leerRespuestaJSON)
     .then(data => {
         if (data.success) {
             showToast(data.mensaje, 'success');
@@ -253,7 +253,7 @@ function eliminarParticipante(participanteId) {
         method: 'POST',
         body: formData
     })
-    .then(res => res.json())
+    .then(leerRespuestaJSON)
     .then(data => {
         if (data.success) {
             showToast(data.mensaje, 'success');
