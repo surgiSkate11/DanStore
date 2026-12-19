@@ -30,20 +30,20 @@ def correo_del_cliente(venta):
 
 def enviar_factura(venta):
     """Envía la factura de `venta` a su cliente. Devuelve el correo de destino, o '' si no se envió."""
-    destino = correo_del_cliente(venta)
-    if not destino:
-        return ''
-    config = ConfiguracionFactura.obtener_configuracion(venta.empresa_id)
-    html = render_to_string('ventas/factura_pdf.html', {'venta': venta, 'config': config})
-    texto = (f'Gracias por tu compra en {venta.empresa.nombre}.\n'
-             f'Factura {venta.numero_factura} por un total de ${venta.total}.\n')
     try:
+        destino = correo_del_cliente(venta)
+        if not destino:
+            return ''
+        config = ConfiguracionFactura.obtener_configuracion(venta.empresa_id)
+        html = render_to_string('ventas/factura_pdf.html', {'venta': venta, 'config': config})
+        texto = (f'Gracias por tu compra en {venta.empresa.nombre}.\n'
+                 f'Factura {venta.numero_factura} por un total de ${venta.total}.\n')
         # Mismo SMTP que el resto del sistema (ConfiguracionSaaS), con su límite diario y reintentos.
         enviado = enviar_correo_saas(f'Tu factura {venta.numero_factura} de {venta.empresa.nombre}', texto,
                                      [destino], html_message=html)
         if not enviado:
             raise OSError('el servidor de correo no aceptó el mensaje')
-    except Exception:  # noqa: BLE001 - SMTP caído, credenciales, red: se registra y se puede reenviar
+    except Exception:  # noqa: BLE001 - plantilla, SMTP, red: corre después del commit y nunca debe dar 500
         logger.exception('No se pudo enviar la factura %s (empresa %s).', venta.numero_factura, venta.empresa_id)
         return ''
     Venta.objects.filter(pk=venta.pk).update(factura_enviada_a=destino, factura_enviada_en=timezone.now())

@@ -1480,7 +1480,7 @@
         try { guardado = JSON.parse(localStorage.getItem(CLAVE_CARRITO) || '{}') || {}; } catch (_) { guardado = {}; }
         for (const [id, qtyGuardada] of Object.entries(guardado)) {
             const qty = parseInt(qtyGuardada, 10);
-            if (productsMap[id] && qty > 0 && qty < 100) state.cart[id] = { ...productsMap[id], qty };
+            if (Object.hasOwn(productsMap, id) && qty > 0 && qty < 100) state.cart[id] = { ...productsMap[id], qty };
         }
         if (Object.keys(state.cart).length) renderCart();
     });
@@ -1820,7 +1820,8 @@
                 showOrderDone(body);
                 return;
             }
-            if (resp.status === 401 && body && typeof body.ingresar_url === 'string' && body.ingresar_url.startsWith('/')) {
+            if (resp.status === 401 && body && typeof body.ingresar_url === 'string'
+                && body.ingresar_url.startsWith('/') && !body.ingresar_url.startsWith('//')) {
                 // Tienda T4a: hay que ingresar en esta tienda; el carrito queda guardado en el navegador.
                 window.location.href = body.ingresar_url;
                 return;

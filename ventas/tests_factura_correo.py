@@ -179,3 +179,16 @@ class ReenvioSoloDeVentasConfirmadasTests(Base):
         self.client.force_login(self.dueno)
         detalle = self.client.get(reverse('detalle_venta', args=[venta.pk])).content.decode()
         self.assertNotIn(reverse('detalle_cliente', args=[venta.cliente_id]), detalle)
+
+
+class FalloAlArmarElCorreoTests(Base):
+    def test_si_falla_la_plantilla_la_confirmacion_no_da_error(self):
+        self.ingresar()
+        self.pedir(metodo_pago='efectivo')
+        venta = Venta.objects.get()
+        with mock.patch('ventas.factura_correo.render_to_string', side_effect=RuntimeError('plantilla rota')):
+            with self.captureOnCommitCallbacks(execute=True):
+                aplicar_accion_pedido(self.empresa, venta.pk, 'aceptar_efectivo', self.dueno,
+                                      estado_actual='pendiente_pago')
+        venta.refresh_from_db()
+        self.assertEqual((venta.estado, venta.factura_enviada_en), ('en_preparacion', None))

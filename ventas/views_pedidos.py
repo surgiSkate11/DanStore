@@ -56,7 +56,10 @@ def _validar_entrega(empresa, ajustes, datos, zona_id):
         return {'tipo_entrega': ['Esta tienda no hace envíos a domicilio.']}
     datos['envio'], datos['zona_envio'] = Decimal('0'), None
     if tipo == 'domicilio':
-        zona = ZonaEnvio.activas_de(empresa).filter(pk=int(zona_id)).first() if str(zona_id).isdigit() else None
+        zona_id = str(zona_id)
+        # Solo dígitos ASCII y un largo razonable: '²' o un número gigante no llegan a int() (verificación, 500).
+        es_id = zona_id.isascii() and zona_id.isdecimal() and len(zona_id) <= 10
+        zona = ZonaEnvio.activas_de(empresa).filter(pk=int(zona_id)).first() if es_id else None
         if zona is None:
             errores = {'zona': ['Elige tu zona de entrega.']}
             if not (datos.get('direccion_entrega') or '').strip():  # mismo aviso que Venta.clean()

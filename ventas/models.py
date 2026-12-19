@@ -56,10 +56,16 @@ def es_consumidor_final(identificacion):
     return len(valor) in (10, 13) and set(valor) == {'9'}
 
 
+def solo_nueves(identificacion):
+    """True si la identificación son solo nueves de cualquier largo (consumidor final o un intento de evadir el tope)."""
+    valor = (identificacion or '').strip()
+    return bool(valor) and set(valor) == {'9'}
+
+
 def validar_tope_consumidor_final(venta):
     """Una sola regla para mostrador y tienda (S8): más de $50 exige identificar al cliente."""
     identificacion = venta.ruc_cliente or getattr(venta.cliente, 'ruc_cedula', '')
-    if venta.total > TOPE_CONSUMIDOR_FINAL and es_consumidor_final(identificacion):
+    if venta.total > TOPE_CONSUMIDOR_FINAL and (es_consumidor_final(identificacion) or solo_nueves(identificacion)):
         raise ValidationError(MENSAJE_TOPE_CONSUMIDOR_FINAL)
 
 

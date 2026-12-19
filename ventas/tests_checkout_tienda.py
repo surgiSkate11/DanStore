@@ -129,3 +129,36 @@ class TiendaMuestraZonasTests(Base):
         self.assertContains(respuesta, 'data-zona-costo="2.50"')
         self.assertContains(respuesta, 'Centro')
         self.assertNotContains(respuesta, 'Pausada')
+
+
+class DefectosDeLaVerificacionTests(Base):
+    """Verificación independiente de la rama tienda: entradas raras nunca dan 500 ni ensucian datos compartidos."""
+
+    def setUp(self):
+        super().setUp()
+        AjustesTienda.objects.update_or_create(empresa=self.empresa, defaults={'exige_cuenta': False})
+
+    def test_una_zona_con_digitos_raros_da_400_y_no_500(self):
+        for zona in ('²', '١٢', '9' * 5000):
+            with self.subTest(zona=zona[:5]):
+                respuesta = self.pedir(tipo_entrega='domicilio', direccion_entrega='Av. 1', zona=zona)
+                self.assertEqual(respuesta.status_code, 400)
+                self.assertEqual(respuesta.json()['errores']['zona'], ['Elige tu zona de entrega.'])
+        self.assertFalse(Venta.objects.exists())
+
+    def test_escribir_los_nueves_del_consumidor_final_no_crea_esa_ficha_con_su_nombre(self):
+        from clientes.models import Cliente
+        Cliente.objects.filter(ruc_cedula__in=('9999999999999', '9999999999')).delete()
+        self.assertEqual(self.pedir(cedula='9999999999999', nombre='Intruso Pérez').status_code, 201)
+        ficha = Cliente.objects.get(ruc_cedula='9999999999999')
+        self.assertNotEqual(ficha.nombre, 'Intruso Pérez')
+        self.assertEqual(ficha.telefono or '', '')
+
+    def test_mas_de_50_con_una_cedula_de_puros_nueves_se_rechaza(self):
+        self.pan.precio = Decimal('30.00')
+        self.pan.save(update_fields=['precio'])
+        for cedula in ('99999', '999999999999'):
+            with self.subTest(cedula=cedula):
+                respuesta = self.pedir(cedula=cedula)
+                self.assertEqual(respuesta.status_code, 400)
+        self.assertFalse(Venta.objects.exists())

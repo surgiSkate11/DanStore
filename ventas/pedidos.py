@@ -24,7 +24,7 @@ from clientes.models import Cliente
 from productos.models import Producto
 from ventas.models import (
     CANALES_PEDIDO, CONSUMIDOR_FINAL_SRI, ComprobantePago, ConfiguracionFactura, DetalleVenta, Venta,
-    validar_tope_consumidor_final,
+    solo_nueves, validar_tope_consumidor_final,
 )
 
 # Cada unidad es una fila de DetalleVenta (L3): se limita el pedido para que un solo envío no cree miles de filas.
@@ -139,7 +139,10 @@ def _cliente_del_pedido(empresa, config, cedula, nombre, telefono):
     - cédula de otra empresa: no se vincula (aislamiento); se usa el consumidor final y la venta guarda la cédula;
     - cédula nueva: se crea con el nombre y teléfono del pedido y se vincula.
     """
-    if cedula:
+    if cedula and solo_nueves(cedula):
+        # Verificación: los nueves son el consumidor final compartido; nunca se crea ni renombra con datos del pedido.
+        cliente = _consumidor_final(config)
+    elif cedula:
         cliente, creado = Cliente.objects.get_or_create(
             ruc_cedula=cedula, defaults={'nombre': nombre, 'telefono': telefono},
         )
