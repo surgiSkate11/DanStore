@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}Productos - Tiendita{% endblock %}
+{% block title %}Productos - {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/productos.css' %}">
@@ -21,7 +21,7 @@
                 <i class="bi bi-plus-circle" aria-hidden="true"></i> Nuevo producto
             </a>
             <a href="{% url 'importar_excel' %}" class="btn btn-outline-secondary prod-secondary">
-                <i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Importar
+                <i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Importar Excel/CSV
             </a>
         </div>
     </header>
@@ -30,7 +30,8 @@
     <form method="get" class="prod-filters" role="search" aria-label="Filtrar productos">
         <div class="prod-field prod-field--search">
             <label for="filtro-busqueda"><i class="bi bi-search" aria-hidden="true"></i> Buscar</label>
-            <input type="text" name="busqueda" class="form-control" value="{{ filtro_busqueda }}" placeholder="Nombre, marca, categoría..." id="filtro-busqueda">
+            <input type="search" name="busqueda" class="form-control" value="{{ filtro_busqueda }}" placeholder="Nombre, marca, color, categoría…" id="filtro-busqueda" aria-describedby="ayuda-busqueda">
+            <small id="ayuda-busqueda" class="text-muted">Busca en nombre, marca, categoría, color, variante, descripción y tipo. Busca todas las palabras, sin importar tildes.</small>
         </div>
         <div class="prod-field">
             <label for="filtro-categoria"><i class="bi bi-tag" aria-hidden="true"></i> Categoría</label>
@@ -63,6 +64,12 @@
             <i class="bi bi-search" aria-hidden="true"></i> Buscar
         </button>
     </form>
+    {% if filtro_busqueda %}
+    <p class="d-flex flex-wrap align-items-center gap-2 mb-3" role="status">
+        <span>{{ page_obj.paginator.count }} producto{{ page_obj.paginator.count|pluralize }} para «{{ filtro_busqueda }}»</span>
+        <a href="?categoria={{ filtro_categoria|urlencode }}&amp;tipo_producto={{ filtro_tipo|urlencode }}&amp;estado={{ filtro_estado|urlencode }}">Limpiar búsqueda</a>
+    </p>
+    {% endif %}
     
     <!-- Lista de productos -->
     {% if page_obj %}
@@ -239,9 +246,6 @@
                         </div>
                     </div>
 
-                    <div class="alert alert-info mt-3 mb-0 small" style="border-radius: 8px;" id="tipCamaraContainer">
-                        <i class="bi bi-info-circle"></i> <strong>Tip:</strong> En celulares, "Tomar foto" abrirá la cámara directamente
-                    </div>
                 </form>
             </div>
             <div class="modal-footer" style="border-top: 2px solid #f3f4f6;">
@@ -344,12 +348,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (esCelular) {
         document.getElementById('btnContainerCamara').style.display = 'block';
-        document.getElementById('tipCamaraContainer').style.display = 'block';
         textoBtnSubir.textContent = 'Subir imagen';
         textoDropZone.textContent = 'Toca para elegir una foto';
     } else {
         document.getElementById('btnContainerCamara').style.display = 'none';
-        document.getElementById('tipCamaraContainer').style.display = 'none';
         textoBtnSubir.textContent = 'Subir/Pegar imagen';
         textoDropZone.textContent = 'Arrastra una imagen, pégala con Ctrl+V o haz clic para seleccionarla';
     }

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Perfil de {{ cliente.nombre }} - Tiendita{% endblock %}
+{% block title %}Perfil de {{ cliente.nombre }} - {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
 
 {% block extra_css %}
 <style>

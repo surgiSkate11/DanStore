@@ -1,501 +1,429 @@
 {% extends 'base.html' %}
 
-{% block title %}Sorteos - Tiendita{% endblock %}
+{% block title %}Sorteos - {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
 
 {% block extra_css %}
 <style>
-    body {
-        background: #f8f9fa;
+    .sa-page { max-width: 1200px; margin: 0 auto; }
+
+    /* Aparición escalonada: cada elemento usa --i como retraso */
+    .sa-reveal { animation: sa-reveal 0.4s ease both; animation-delay: calc(var(--i, 0) * 60ms); }
+    @keyframes sa-reveal {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: none; }
     }
-    
-    .page-header {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        padding: 2rem;
-        border-radius: 16px;
-        box-shadow: 0 8px 24px rgba(102, 126, 234, 0.3);
-        color: white;
+
+    .sa-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--ds-space-4);
+        background: var(--ds-surface);
+        border: 1px solid var(--ds-border);
+        border-radius: var(--ds-radius-lg);
+        padding: var(--ds-space-5);
+        box-shadow: var(--ds-shadow-1);
+        margin-bottom: var(--ds-space-5);
+    }
+    .sa-title-wrap { display: flex; align-items: center; gap: var(--ds-space-4); }
+    .sa-title-icon {
+        width: 48px; height: 48px; flex: none;
+        display: grid; place-items: center;
+        border-radius: var(--ds-radius-md);
+        background: var(--ds-accent-soft);
+        color: var(--ds-accent);
+        font-size: 1.5rem;
+    }
+    .sa-title { font-size: var(--ds-text-xl); font-weight: 800; margin: 0; color: var(--ds-text); line-height: 1.2; }
+    .sa-sub { margin: var(--ds-space-1) 0 0; color: var(--ds-text-muted); font-size: var(--ds-text-sm); }
+    .sa-resumen { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-top: var(--ds-space-3); }
+    .sa-chip {
+        display: inline-flex; align-items: center; gap: var(--ds-space-2);
+        padding: var(--ds-space-1) var(--ds-space-3);
+        border-radius: var(--ds-radius-pill);
+        background: var(--ds-bg);
+        color: var(--ds-text);
+        font-size: var(--ds-text-xs);
+        font-weight: 700;
+    }
+
+    /* Acceso destacado a «Jugar sorteo»: anticipa la pantalla de show */
+    .sa-hero {
         position: relative;
         overflow: hidden;
-        margin-bottom: 2rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--ds-space-4);
+        padding: var(--ds-space-5) var(--ds-space-6);
+        margin-bottom: var(--ds-space-5);
+        border-radius: var(--ds-radius-lg);
+        background: linear-gradient(135deg, var(--ds-accent) 0%, var(--ds-accent-hover) 100%);
+        color: var(--ds-on-accent);
+        box-shadow: var(--ds-shadow-2);
     }
-
-    .btn-primary-soft {
-        background: linear-gradient(135deg, #2563eb, #3b82f6);
-        color: #fff;
-        border: none;
-        border-radius: 12px;
-        font-weight: 700;
-        box-shadow: 0 8px 18px rgba(37, 99, 235, 0.2);
-        transition: all 0.2s ease;
-    }
-
-    .btn-primary-soft:hover,
-    .btn-primary-soft:focus {
-        background: linear-gradient(135deg, #1d4ed8, #2563eb);
-        color: #fff;
-        box-shadow: 0 10px 22px rgba(37, 99, 235, 0.26);
-    }
-    
-    .page-header::before {
+    .sa-hero::after {
         content: '';
-        position: absolute;
-        top: -50%;
-        right: -10%;
-        width: 300px;
-        height: 300px;
-        background: rgba(255, 255, 255, 0.1);
+        position: absolute; right: -60px; top: -80px;
+        width: 260px; height: 260px;
         border-radius: 50%;
-        animation: float 6s ease-in-out infinite;
+        background: rgba(255, 255, 255, 0.1);
         pointer-events: none;
     }
-    
-    @keyframes float {
-        0%, 100% { transform: translateY(0) rotate(0deg); }
-        50% { transform: translateY(-20px) rotate(180deg); }
-    }
-    
-    .section-container {
-        background: white;
-        border-radius: 16px;
-        padding: 2rem;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.05);
-        border: 1px solid #e5e7eb;
-        margin-bottom: 2rem;
-    }
-
-    .sorteo-card {
-        border-radius: 16px;
-        overflow: hidden;
-        transition: all 0.3s ease;
-        border: 1px solid #e5e7eb;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.04);
-        background: white;
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-    }
-    
-    .sorteo-card:hover {
-        transform: translateY(-8px);
-        box-shadow: 0 12px 24px rgba(102, 126, 234, 0.15);
-        border-color: #667eea;
-    }
-    
-    .sorteo-header {
-        padding: 2rem 1.5rem;
-        color: white;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        position: relative;
-        overflow: hidden;
-    }
-    
-    .sorteo-header::before {
-        content: '';
-        position: absolute;
-        top: -50%;
-        right: -20%;
-        width: 200px;
-        height: 200px;
-        background: rgba(255,255,255,0.1);
-        border-radius: 50%;
-    }
-    
-    .sorteo-icon {
-        font-size: 3.5rem;
-        margin-bottom: 0.5rem;
-        filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2));
-    }
-    
-    .badge-criterio {
-        background: rgba(255,255,255,0.25);
-        backdrop-filter: blur(10px);
-        padding: 0.5rem 1rem;
-        border-radius: 20px;
-        font-weight: 500;
-        border: 1px solid rgba(255,255,255,0.3);
-    }
-    
-    .stats-row {
-        display: flex;
-        gap: 1rem;
-        margin-top: 1.5rem;
-    }
-    
-    .stat-box {
-        flex: 1;
-        text-align: center;
-        padding: 1.2rem;
-        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-        border-radius: 12px;
-        border: 2px solid #e9ecef;
-    }
-    
-    .stat-box strong {
-        display: block;
-        font-size: 1.8rem;
+    .sa-hero > * { position: relative; z-index: 1; }
+    .sa-hero-kicker { font-size: var(--ds-text-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.9; }
+    .sa-hero-title { font-size: var(--ds-text-lg); font-weight: 800; margin: var(--ds-space-1) 0; }
+    .sa-hero-text { margin: 0; font-size: var(--ds-text-sm); opacity: 0.95; }
+    .sa-hero-btn {
+        display: inline-flex; align-items: center; gap: var(--ds-space-2);
+        padding: var(--ds-space-3) var(--ds-space-5);
+        border-radius: var(--ds-radius-md);
+        background: #fff;
+        color: var(--ds-accent);
         font-weight: 800;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
+        text-decoration: none;
+        transition: background-color 0.2s ease, box-shadow 0.2s ease;
+        animation: sa-pulso 2.6s ease-out infinite;
     }
-    
-    .card-body {
-        flex-grow: 1;
-        display: flex;
-        flex-direction: column;
+    .sa-hero-btn:hover { background: var(--ds-accent-soft); color: var(--ds-accent-hover); }
+    @keyframes sa-pulso {
+        0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55); }
+        70%, 100% { box-shadow: 0 0 0 14px rgba(255, 255, 255, 0); }
     }
 
-    .btn-iniciar-sorteo {
-        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-        color: white;
-        border: none;
+    /* Filtros */
+    .sa-filtros { display: flex; justify-content: center; margin-bottom: var(--ds-space-5); }
+    .filter-tabs {
+        display: inline-flex; gap: var(--ds-space-1);
+        padding: var(--ds-space-1);
+        background: var(--ds-surface);
+        border: 1px solid var(--ds-border);
+        border-radius: var(--ds-radius-pill);
+    }
+    .filter-tab {
+        border: 0;
+        background: transparent;
+        padding: var(--ds-space-2) var(--ds-space-5);
+        border-radius: var(--ds-radius-pill);
         font-weight: 700;
-        padding: 0.85rem;
-        border-radius: 12px;
-        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
-        transition: all 0.3s ease;
+        font-size: var(--ds-text-sm);
+        color: var(--ds-text-muted);
+        transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .filter-tab:hover { background: var(--ds-bg); color: var(--ds-text); }
+    .filter-tab[aria-pressed="true"] { background: var(--ds-accent); color: var(--ds-on-accent); }
+
+    /* Secciones */
+    .section-container {
+        background: var(--ds-surface);
+        border: 1px solid var(--ds-border);
+        border-radius: var(--ds-radius-lg);
+        padding: var(--ds-space-5);
+        box-shadow: var(--ds-shadow-1);
+        margin-bottom: var(--ds-space-5);
+    }
+    .sa-section-title {
+        display: flex; align-items: center; gap: var(--ds-space-2);
+        font-size: var(--ds-text-lg); font-weight: 800; color: var(--ds-text);
+        margin: 0 0 var(--ds-space-4);
+        padding-bottom: var(--ds-space-3);
+        border-bottom: 1px solid var(--ds-border);
     }
 
-    .btn-iniciar-sorteo:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4);
-        color: white;
+    /* Tarjetas de sorteo */
+    .sorteo-card {
+        height: 100%;
+        display: flex; flex-direction: column;
+        background: var(--ds-surface);
+        border: 1px solid var(--ds-border);
+        border-radius: var(--ds-radius-lg);
+        box-shadow: var(--ds-shadow-1);
+        padding: var(--ds-space-5);
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
+    .sorteo-card:hover, .sorteo-card:focus-within { border-color: var(--ds-accent); box-shadow: var(--ds-shadow-2); }
+    .sa-card-head { display: flex; align-items: flex-start; gap: var(--ds-space-3); }
+    .sorteo-icon {
+        width: 52px; height: 52px; flex: none;
+        display: grid; place-items: center;
+        border-radius: var(--ds-radius-md);
+        background: var(--ds-accent-soft);
+        color: var(--ds-accent);
+        font-size: 1.6rem;
+    }
+    .sa-card-name { font-size: var(--ds-text-md); font-weight: 800; color: var(--ds-text); margin: 0; overflow-wrap: anywhere; }
+    .sa-card-meta { margin: var(--ds-space-1) 0 0; color: var(--ds-text-muted); font-size: var(--ds-text-xs); }
+    .sa-card-desc { margin: var(--ds-space-3) 0 0; color: var(--ds-text-muted); font-size: var(--ds-text-sm); }
+    .sa-stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-3); margin-top: var(--ds-space-4); }
+    .sa-stat { text-align: center; padding: var(--ds-space-3); background: var(--ds-bg); border-radius: var(--ds-radius-md); }
+    .sa-stat strong { display: block; font-size: var(--ds-text-lg); font-weight: 800; color: var(--ds-text); line-height: 1.2; }
+    .sa-stat span { font-size: var(--ds-text-xs); color: var(--ds-text-muted); font-weight: 600; }
+    .sa-acciones { display: grid; gap: var(--ds-space-2); margin-top: auto; padding-top: var(--ds-space-4); }
 
-    .table-profesional {
-        background: white;
-        border-radius: 12px;
-        overflow: hidden;
-        border: 1px solid #e5e7eb;
-    }
-    
-    .table-profesional thead {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-    }
-    
-    .table-profesional thead th {
-        border: none;
-        padding: 1.2rem 1rem;
-        font-weight: 600;
+    /* Tabla de finalizados */
+    .sa-tabla-wrap { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); overflow: hidden; }
+    .sa-tabla thead th {
+        background: var(--ds-bg);
+        color: var(--ds-text-muted);
+        font-size: var(--ds-text-xs);
+        font-weight: 700;
         text-transform: uppercase;
-        font-size: 0.85rem;
-        letter-spacing: 0.5px;
+        letter-spacing: 0.04em;
+        padding: var(--ds-space-3) var(--ds-space-4);
+        border-bottom: 1px solid var(--ds-border);
     }
-    
-    .table-profesional tbody tr {
-        transition: all 0.2s ease;
-        border-bottom: 1px solid #f0f0f0;
-    }
-    
-    .table-profesional tbody tr:hover {
-        background: #f8f9fa;
-        transform: scale(1.01);
-    }
-    
-    .table-profesional tbody td {
-        padding: 1.2rem 1rem;
-        vertical-align: middle;
-    }
-    
+    .sa-tabla tbody td { padding: var(--ds-space-3) var(--ds-space-4); vertical-align: middle; }
+    .sa-tabla tbody tr { transition: background-color 0.2s ease; }
+    .sa-tabla tbody tr:hover { background: var(--ds-accent-soft); }
     .tipo-badge {
-        padding: 0.5rem 1rem;
-        border-radius: 20px;
-        font-size: 0.875rem;
-        font-weight: 600;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
+        display: inline-flex; align-items: center; gap: var(--ds-space-2);
+        padding: var(--ds-space-1) var(--ds-space-3);
+        border-radius: var(--ds-radius-pill);
+        font-size: var(--ds-text-xs); font-weight: 700; white-space: nowrap;
     }
-    
-    .tipo-ruleta { background: #e0f2fe; color: #0369a1; }
+    .tipo-ruleta { background: #e0f2fe; color: #075985; }
     .tipo-cofre { background: #fef3c7; color: #92400e; }
     .tipo-caja { background: #ede9fe; color: #5b21b6; }
     .tipo-semaforo { background: #d1fae5; color: #065f46; }
     .tipo-ranking { background: #fee2e2; color: #991b1b; }
-    
     .ganadores-badge {
-        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-        color: white;
-        padding: 0.5rem 1rem;
-        border-radius: 20px;
-        font-weight: 700;
-        font-size: 1rem;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+        display: inline-flex; align-items: center; gap: var(--ds-space-2);
+        padding: var(--ds-space-1) var(--ds-space-3);
+        border-radius: var(--ds-radius-pill);
+        background: #d1fae5; color: var(--ds-success);
+        font-weight: 800; font-size: var(--ds-text-sm);
     }
-    
+
+    /* Filtros de finalizados */
+    .filtros-completados {
+        padding: var(--ds-space-4);
+        margin-bottom: var(--ds-space-4);
+        background: var(--ds-bg);
+        border-radius: var(--ds-radius-md);
+    }
+    .filtros-completados .form-label { font-size: var(--ds-text-xs); font-weight: 700; color: var(--ds-text-muted); margin-bottom: var(--ds-space-1); }
+
+    /* Estados vacíos */
     .empty-state {
         text-align: center;
-        padding: 4rem 2rem;
-        background: white;
-        border-radius: 15px;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        padding: var(--ds-space-7) var(--ds-space-5);
+        border: 1px dashed var(--ds-border);
+        border-radius: var(--ds-radius-lg);
+        background: var(--ds-surface);
     }
-    
     .empty-state-icon {
-        font-size: 5rem;
-        opacity: 0.3;
-        margin-bottom: 1rem;
+        width: 72px; height: 72px; margin: 0 auto var(--ds-space-4);
+        display: grid; place-items: center;
+        border-radius: 50%;
+        background: var(--ds-accent-soft);
+        color: var(--ds-accent);
+        font-size: 2rem;
     }
-    
-    /* Filter Tabs */
-    .filter-wrapper {
-        display: flex;
-        justify-content: center;
-        margin-bottom: 2rem;
+    .empty-state h4 { font-size: var(--ds-text-lg); font-weight: 800; }
+
+    @media (max-width: 576px) {
+        .sa-hero { padding: var(--ds-space-5); }
+        .sa-header { padding: var(--ds-space-4); }
     }
-    
-    .filter-tabs {
-        background: white;
-        padding: 0.5rem;
-        border-radius: 50px;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.05);
-        display: inline-flex;
-        gap: 0.5rem;
-        border: 1px solid #e5e7eb;
+
+    /* Movimiento reducido: sin animaciones ni transiciones nuevas */
+    @media (prefers-reduced-motion: reduce) {
+        .sa-reveal, .sa-hero-btn, .sorteo-card, .filter-tab, .sa-tabla tbody tr {
+            animation: none !important;
+            transition: none !important;
+        }
     }
-    
-    .filter-tab {
-        border: none;
-        background: transparent;
-        padding: 0.6rem 1.5rem;
-        border-radius: 40px;
-        font-weight: 700;
-        color: #6b7280;
-        transition: all 0.3s ease;
-        font-size: 0.95rem;
-    }
-    
-    .filter-tab:hover { color: #1f2937; background: #f3f4f6; }
-    .filter-tab.active { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4); }
-    
-    /* Animación de visibilidad */
-    .fade-in-section { animation: fadeIn 0.4s ease forwards; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-    
-    /* Filtros Completados */
-    .filtros-completados {
-        background: linear-gradient(135deg, #f8f9ff 0%, #ffffff 100%);
-        padding: 1.25rem;
-        border-radius: 16px;
-        margin-bottom: 1.5rem;
-        border: 1px solid #e5e7eb;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.03);
-    }
-    
-    .filtros-completados .input-group-text {
-        background: white;
-        border-color: #e5e7eb;
-        color: #667eea;
-    }
-    
-    .filtros-completados .form-control {
-        border-color: #e5e7eb;
-        font-size: 0.95rem;
-    }
-    
-    .filtros-completados .form-control:focus {
-        border-color: #667eea;
-        box-shadow: none;
-    }
-    
-    .filtros-completados .btn-limpiar { border: 1px solid #e5e7eb; background: white; color: #6b7280; font-weight: 600; transition: all 0.2s; border-radius: 10px; }
-    .filtros-completados .btn-limpiar:hover { background: #fef2f2; color: #ef4444; border-color: #fca5a5; transform: translateY(-2px); }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <!-- Header -->
-    <div class="page-header mb-4">
-        <div class="row align-items-center">
-            <div class="col-md-8">
-                <h1 class="mb-2">
-                    <i class="bi bi-trophy-fill"></i> Sorteos
-                </h1>
-                <p class="page-subtitle mb-0">
-                    <i class="bi bi-info-circle"></i> 
-                    Sorteos dinámicos y emocionantes para nuestros clientes                
-                </p>
+<div class="container py-4 sa-page">
+    <header class="sa-header sa-reveal">
+        <div>
+            <div class="sa-title-wrap">
+                <div class="sa-title-icon" aria-hidden="true"><i class="bi bi-trophy-fill"></i></div>
+                <div>
+                    <h1 class="sa-title">Sorteos</h1>
+                    <p class="sa-sub">Crea sorteos, configura sus premios y juégalos en vivo con tus clientes.</p>
+                </div>
             </div>
-            <div class="col-md-4 text-end" style="position: relative; z-index: 1;">
-                <a href="{% url 'crear_sorteo' %}" class="btn btn-primary-soft btn-lg">
-                    <i class="bi bi-plus-circle-fill"></i> Crear Sorteo
-                </a>
+            <div class="sa-resumen" aria-label="Resumen de sorteos">
+                <span class="sa-chip"><i class="bi bi-play-circle" aria-hidden="true"></i> {{ sorteos_activos|length }} activos</span>
+                <span class="sa-chip"><i class="bi bi-check-circle" aria-hidden="true"></i> {{ sorteos_completados|length }} finalizados</span>
             </div>
         </div>
-    </div>
-    
-    <!-- Filtro de Sorteos -->
-    <div class="filter-wrapper">
-        <div class="filter-tabs">
-            <button class="filter-tab active" data-target="todos"><i class="bi bi-grid-fill me-1"></i> Todos</button>
-            <button class="filter-tab" data-target="activos"><i class="bi bi-play-circle-fill me-1"></i> Activos</button>
-            <button class="filter-tab" data-target="completados"><i class="bi bi-check-circle-fill me-1"></i> Finalizados</button>
+        <a href="{% url 'crear_sorteo' %}" class="btn btn-primary btn-lg">
+            <i class="bi bi-plus-circle-fill" aria-hidden="true"></i> Nuevo sorteo
+        </a>
+    </header>
+
+    {% for destacado in sorteos_activos|slice:":1" %}
+    <section class="sa-hero sa-reveal" style="--i: 1;" aria-label="Sorteo listo para jugar">
+        <div>
+            <div class="sa-hero-kicker"><i class="bi bi-broadcast" aria-hidden="true"></i> Listo para el show</div>
+            <h2 class="sa-hero-title">{{ destacado.nombre }}</h2>
+            <p class="sa-hero-text">{{ destacado.cantidad_participantes }} participantes y {{ destacado.sorteo_premios.count }} premios. Se abre en una pantalla pensada para proyectar en vivo.</p>
+        </div>
+        <a href="{% url 'ejecutar_sorteo' destacado.id %}" class="sa-hero-btn">
+            <i class="bi bi-play-fill fs-5" aria-hidden="true"></i> Jugar sorteo
+        </a>
+    </section>
+    {% endfor %}
+
+    <div class="sa-filtros sa-reveal" style="--i: 2;">
+        <div class="filter-tabs" role="group" aria-label="Filtrar sorteos">
+            <button type="button" class="filter-tab" data-target="todos" aria-pressed="true"><i class="bi bi-grid-fill me-1" aria-hidden="true"></i> Todos</button>
+            <button type="button" class="filter-tab" data-target="activos" aria-pressed="false"><i class="bi bi-play-circle-fill me-1" aria-hidden="true"></i> Activos</button>
+            <button type="button" class="filter-tab" data-target="completados" aria-pressed="false"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i> Finalizados</button>
         </div>
     </div>
 
-    <!-- Sorteos Activos -->
-    <div class="section-container fade-in-section" id="section-activos">
-        <h4 class="mb-4 fw-bold" style="color: #1f2937; border-bottom: 2px solid #f3f4f6; padding-bottom: 1rem;">
-            <i class="bi bi-play-circle-fill text-success me-2"></i> Sorteos Activos
-        </h4>
-        
+    <!-- Sorteos activos -->
+    <section class="section-container sa-reveal" style="--i: 3;" id="section-activos" aria-labelledby="titulo-activos">
+        <h2 class="sa-section-title" id="titulo-activos">
+            <i class="bi bi-play-circle-fill text-success" aria-hidden="true"></i> Sorteos activos
+        </h2>
+
         {% if sorteos_activos %}
         <div class="row g-4">
             {% for sorteo in sorteos_activos %}
-            <div class="col-md-6 col-xl-4">
-                <div class="sorteo-card">
-                    <div class="sorteo-header text-center">
+            <div class="col-md-6 col-xl-4 sa-reveal" style="--i: {{ forloop.counter }};">
+                <article class="sorteo-card">
+                    <div class="sa-card-head">
                         <div class="sorteo-icon">
-                            {% if sorteo.tipo == 'ruleta' %}🎡
-                            {% elif sorteo.tipo == 'cofre' %}🎁
-                            {% elif sorteo.tipo == 'caja' %}😱
-                            {% elif sorteo.tipo == 'semaforo' %}🚦
-                            {% elif sorteo.tipo == 'ranking' %}🏆
+                            {% if sorteo.tipo == 'ruleta' %}<i class="bi bi-bullseye" aria-hidden="true"></i>
+                            {% elif sorteo.tipo == 'cofre' %}<i class="bi bi-gift" aria-hidden="true"></i>
+                            {% elif sorteo.tipo == 'caja' %}<i class="bi bi-box2" aria-hidden="true"></i>
+                            {% elif sorteo.tipo == 'semaforo' %}<i class="bi bi-stoplights" aria-hidden="true"></i>
+                            {% elif sorteo.tipo == 'ranking' %}<i class="bi bi-trophy" aria-hidden="true"></i>
                             {% endif %}
                         </div>
-                        <h5 class="mb-2 fw-bold">{{ sorteo.nombre }}</h5>
-                        <span class="badge-criterio">
-                            {{ sorteo.get_criterio_display }}
-                        </span>
-                    </div>
-                    
-                    <div class="card-body p-4">
-                        {% if sorteo.descripcion %}
-                        <p class="text-muted small mb-3">{{ sorteo.descripcion|truncatewords:15 }}</p>
-                        {% endif %}
-                        
-                        <div class="stats-row">
-                            <div class="stat-box">
-                                <strong>{{ sorteo.cantidad_participantes }}</strong>
-                                <p class="mb-0 small text-muted fw-semibold">Participantes</p>
-                            </div>
-                            <div class="stat-box">
-                                <strong>{{ sorteo.sorteo_premios.count }}</strong>
-                                <p class="mb-0 small text-muted fw-semibold">Premios</p>
-                            </div>
-                        </div>
-                        
-                        <div class="d-grid gap-2 mt-auto pt-4">
-                            <a href="{% url 'ejecutar_sorteo' sorteo.id %}" class="btn btn-iniciar-sorteo fs-6 d-flex align-items-center justify-content-center gap-2">
-                                <i class="bi bi-play-fill fs-5"></i> Iniciar Sorteo
-                            </a>
-                            <a href="{% url 'detalle_sorteo' sorteo.id %}" class="btn btn-light fw-semibold" style="border: 2px solid #e5e7eb; border-radius: 12px; padding: 0.75rem; color: #4b5563;">
-                                <i class="bi bi-eye"></i> Ver Detalles
-                            </a>
+                        <div style="min-width: 0;">
+                            <h3 class="sa-card-name">{{ sorteo.nombre }}</h3>
+                            <p class="sa-card-meta">
+                                {% if sorteo.tipo == 'ruleta' %}Ruleta de ganadores{% elif sorteo.tipo == 'cofre' %}Cofre sorpresa{% elif sorteo.tipo == 'caja' %}Caja misteriosa{% elif sorteo.tipo == 'semaforo' %}Semáforo de premios{% elif sorteo.tipo == 'ranking' %}Ranking del día{% endif %}
+                                &middot; {{ sorteo.get_criterio_display }}
+                            </p>
                         </div>
                     </div>
-                </div>
+
+                    {% if sorteo.descripcion %}
+                    <p class="sa-card-desc">{{ sorteo.descripcion|truncatewords:15 }}</p>
+                    {% endif %}
+
+                    <div class="sa-stats">
+                        <div class="sa-stat">
+                            <strong>{{ sorteo.cantidad_participantes }}</strong>
+                            <span>Participantes</span>
+                        </div>
+                        <div class="sa-stat">
+                            <strong>{{ sorteo.sorteo_premios.count }}</strong>
+                            <span>Premios</span>
+                        </div>
+                    </div>
+
+                    <div class="sa-acciones">
+                        <a href="{% url 'ejecutar_sorteo' sorteo.id %}" class="btn btn-primary d-flex align-items-center justify-content-center gap-2">
+                            <i class="bi bi-play-fill fs-5" aria-hidden="true"></i> Jugar sorteo
+                        </a>
+                        <a href="{% url 'detalle_sorteo' sorteo.id %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-eye" aria-hidden="true"></i> Ver detalles
+                        </a>
+                    </div>
+                </article>
             </div>
             {% endfor %}
         </div>
         {% else %}
         <div class="empty-state">
-            <div class="empty-state-icon">🎯</div>
+            <div class="empty-state-icon"><i class="bi bi-bullseye" aria-hidden="true"></i></div>
             <h4 class="mb-2">No hay sorteos activos</h4>
-            <p class="text-muted mb-4">Crea tu primer sorteo para comenzar a interactuar con tus clientes</p>
-            <a href="{% url 'crear_sorteo' %}" class="btn btn-primary btn-lg shadow-sm" style="border-radius: 12px; font-weight: 600;">
-                <i class="bi bi-plus-circle"></i> Crear Primer Sorteo
+            <p class="text-muted mb-4">Crea tu primer sorteo, súmale premios y juégalo en vivo con tus clientes.</p>
+            <a href="{% url 'crear_sorteo' %}" class="btn btn-primary btn-lg">
+                <i class="bi bi-plus-circle" aria-hidden="true"></i> Nuevo sorteo
             </a>
         </div>
         {% endif %}
-    </div>
-    
-    <!-- Sorteos Completados -->
-    <div class="section-container mt-4 fade-in-section" id="section-completados">
-        <h4 class="mb-4 fw-bold" style="color: #1f2937; border-bottom: 2px solid #f3f4f6; padding-bottom: 1rem;">
-            <i class="bi bi-check-circle-fill text-secondary me-2"></i> Sorteos Realizados
-        </h4>
-        
+    </section>
+
+    <!-- Sorteos finalizados -->
+    <section class="section-container sa-reveal" style="--i: 4;" id="section-completados" aria-labelledby="titulo-completados">
+        <h2 class="sa-section-title" id="titulo-completados">
+            <i class="bi bi-check-circle-fill text-secondary" aria-hidden="true"></i> Sorteos realizados
+        </h2>
+
         {% if sorteos_completados %}
-        <!-- Panel de Filtros para Sorteos Finalizados -->
         <div class="filtros-completados">
-            <div class="row g-3 align-items-center">
+            <div class="row g-3 align-items-end">
                 <div class="col-md-5">
-                    <label class="form-label small fw-bold text-muted mb-1"><i class="bi bi-search"></i> Buscar sorteo</label>
-                    <div class="input-group">
-                        <span class="input-group-text border-end-0"><i class="bi bi-funnel"></i></span>
-                        <input type="text" id="searchCompletados" class="form-control border-start-0 ps-0" placeholder="Escribe el nombre o tipo...">
-                    </div>
+                    <label class="form-label" for="searchCompletados"><i class="bi bi-search" aria-hidden="true"></i> Buscar sorteo</label>
+                    <input type="text" id="searchCompletados" class="form-control" placeholder="Escribe el nombre o el tipo...">
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label small fw-bold text-muted mb-1"><i class="bi bi-calendar-event"></i> Fecha exacta</label>
-                    <input type="date" id="dateCompletados" class="form-control text-muted">
+                    <label class="form-label" for="dateCompletados"><i class="bi bi-calendar-event" aria-hidden="true"></i> Fecha exacta</label>
+                    <input type="date" id="dateCompletados" class="form-control">
                 </div>
-                <div class="col-md-3 mt-md-4 pt-md-1">
-                    <button class="btn btn-limpiar w-100 py-2" id="btnLimpiarFiltrosSorteos">
-                        <i class="bi bi-eraser-fill me-1"></i> Limpiar Filtros
+                <div class="col-md-3">
+                    <button type="button" class="btn btn-outline-secondary w-100" id="btnLimpiarFiltrosSorteos">
+                        <i class="bi bi-eraser-fill me-1" aria-hidden="true"></i> Limpiar filtros
                     </button>
                 </div>
             </div>
+            <div class="visually-hidden" id="resultadosCompletados" role="status" aria-live="polite"></div>
         </div>
 
-        <div class="table-responsive">
-            <div class="table-profesional">
-                <table class="table table-hover mb-0">
-                    <thead>
-                        <tr>
-                            <th width="28%" style="padding: 1rem 1.5rem; text-align: left;">Sorteo</th>
-                            <th width="18%" style="padding: 1rem; text-align: center;">Tipo</th>
-                            <th width="22%" style="padding: 1rem; text-align: center;">Fecha Realización</th>
-                            <th width="14%" style="padding: 1rem; text-align: center;">Ganadores</th>
-                            <th width="18%" style="padding: 1rem; text-align: center;">Acciones</th>
-                        </tr>
-                    </thead>
+        <div class="table-responsive sa-tabla-wrap">
+            <table class="table table-hover mb-0 sa-tabla">
+                <thead>
+                    <tr>
+                        <th scope="col">Sorteo</th>
+                        <th scope="col" class="text-center">Tipo</th>
+                        <th scope="col" class="text-center">Fecha de realización</th>
+                        <th scope="col" class="text-center">Ganadores</th>
+                        <th scope="col" class="text-center">Acciones</th>
+                    </tr>
+                </thead>
                 <tbody>
                     {% for sorteo in sorteos_completados %}
-                    <tr class="sorteo-row" data-nombre="{{ sorteo.nombre|lower }}" data-tipo="{{ sorteo.get_tipo_display|lower }}" data-fecha="{{ sorteo.fecha_sorteo|date:'Y-m-d' }}">
-                        <td style="vertical-align: middle; padding: 0.85rem 1.5rem;">
-                            <div>
-                                <strong style="font-size: 1rem; color: #1f2937;">{{ sorteo.nombre }}</strong>
-                                {% if sorteo.descripcion %}
-                                <br><small class="text-muted" style="font-size: 0.85rem;">{{ sorteo.descripcion|truncatewords:8 }}</small>
-                                {% endif %}
-                            </div>
+                    <tr class="sorteo-row" data-nombre="{{ sorteo.nombre|lower }}" data-tipo="{% if sorteo.tipo == 'ruleta' %}ruleta de ganadores{% elif sorteo.tipo == 'cofre' %}cofre sorpresa{% elif sorteo.tipo == 'caja' %}caja misteriosa{% elif sorteo.tipo == 'semaforo' %}semáforo de premios{% elif sorteo.tipo == 'ranking' %}ranking del día{% endif %}" data-fecha="{{ sorteo.fecha_sorteo|date:'Y-m-d' }}">
+                        <td>
+                            <strong class="text-body">{{ sorteo.nombre }}</strong>
+                            {% if sorteo.descripcion %}
+                            <br><small class="text-muted">{{ sorteo.descripcion|truncatewords:8 }}</small>
+                            {% endif %}
                         </td>
-                        <td style="vertical-align: middle; padding: 0.85rem 1rem; text-align: center;">
-                            <span class="tipo-badge tipo-{{ sorteo.tipo }}" style="display: inline-block; white-space: nowrap;">
-                                {{ sorteo.get_tipo_display }}
+                        <td class="text-center">
+                            <span class="tipo-badge tipo-{{ sorteo.tipo }}">
+                                {% if sorteo.tipo == 'ruleta' %}Ruleta de ganadores{% elif sorteo.tipo == 'cofre' %}Cofre sorpresa{% elif sorteo.tipo == 'caja' %}Caja misteriosa{% elif sorteo.tipo == 'semaforo' %}Semáforo de premios{% elif sorteo.tipo == 'ranking' %}Ranking del día{% endif %}
                             </span>
                         </td>
-                        <td style="vertical-align: middle; padding: 0.85rem 1rem;">
-                            <div class="d-flex align-items-center justify-content-center gap-2">
-                                <i class="bi bi-calendar-check text-muted" style="font-size: 1.1rem;"></i>
-                                <div style="text-align: left;">
-                                    <div style="font-weight: 500; font-size: 0.95rem;">{{ sorteo.fecha_sorteo|date:"d/m/Y" }}</div>
-                                    <small class="text-muted" style="font-size: 0.8rem;">{{ sorteo.fecha_sorteo|date:"H:i" }}</small>
-                                </div>
-                            </div>
+                        <td class="text-center">
+                            <div class="fw-semibold">{{ sorteo.fecha_sorteo|date:"d/m/Y" }}</div>
+                            <small class="text-muted">{{ sorteo.fecha_sorteo|date:"H:i" }}</small>
                         </td>
-                        <td class="text-center" style="vertical-align: middle; padding: 0.85rem 1rem;">
-                            <span class="ganadores-badge">
-                                <i class="bi bi-trophy-fill"></i>
-                                {{ sorteo.resultados.count }}
-                            </span>
+                        <td class="text-center">
+                            <span class="ganadores-badge"><i class="bi bi-trophy-fill" aria-hidden="true"></i> {{ sorteo.resultados.count }}</span>
                         </td>
-                        <td class="text-center" style="vertical-align: middle; padding: 0.85rem 1rem;">
-                            <a href="{% url 'detalle_sorteo' sorteo.id %}" class="btn btn-sm btn-primary-soft" style="min-width: 110px; padding: 0.4rem 0.75rem; border-radius: 8px; font-weight: 600;">
-                                <i class="bi bi-eye"></i> Ver Detalles
+                        <td class="text-center">
+                            <a href="{% url 'detalle_sorteo' sorteo.id %}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-eye" aria-hidden="true"></i> Ver detalles
                             </a>
                         </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
-            </div>
         </div>
         {% else %}
         <div class="empty-state">
-            <div class="empty-state-icon">🏆</div>
+            <div class="empty-state-icon"><i class="bi bi-trophy" aria-hidden="true"></i></div>
             <h4 class="mb-2">No hay sorteos finalizados</h4>
-            <p class="text-muted mb-0">Aquí aparecerá el historial de los sorteos que hayas concluido</p>
+            <p class="text-muted mb-0">Aquí aparecerá el historial de los sorteos que hayas concluido.</p>
         </div>
         {% endif %}
-    </div>
+    </section>
 </div>
 {% endblock %}
 
@@ -506,78 +434,72 @@
         const secActivos = document.getElementById('section-activos');
         const secCompletados = document.getElementById('section-completados');
 
+        function mostrar(seccion, visible) {
+            if (!seccion) return;
+            const estabaOculta = seccion.hidden;
+            seccion.hidden = !visible;
+            if (visible && estabaOculta) {
+                // Reinicia la animación de aparición (con movimiento reducido el CSS la anula)
+                seccion.classList.remove('sa-reveal');
+                void seccion.offsetWidth;
+                seccion.classList.add('sa-reveal');
+            }
+        }
+
         tabs.forEach(tab => {
             tab.addEventListener('click', () => {
-                // Actualizar estilos de los botones
-                tabs.forEach(t => t.classList.remove('active'));
-                tab.classList.add('active');
-
-                // Lógica de filtrado
+                tabs.forEach(t => t.setAttribute('aria-pressed', t === tab ? 'true' : 'false'));
                 const target = tab.dataset.target;
-
-                if (target === 'todos') {
-                    if(secActivos) secActivos.style.display = 'block';
-                    if(secCompletados) secCompletados.style.display = 'block';
-                } else if (target === 'activos') {
-                    if(secActivos) secActivos.style.display = 'block';
-                    if(secCompletados) secCompletados.style.display = 'none';
-                } else if (target === 'completados') {
-                    if(secActivos) secActivos.style.display = 'none';
-                    if(secCompletados) secCompletados.style.display = 'block';
-                }
+                mostrar(secActivos, target === 'todos' || target === 'activos');
+                mostrar(secCompletados, target === 'todos' || target === 'completados');
             });
         });
 
-        // Lógica de filtrado instantáneo para Sorteos Realizados
+        // Filtrado instantáneo de los sorteos realizados
         const searchCompletados = document.getElementById('searchCompletados');
         const dateCompletados = document.getElementById('dateCompletados');
         const btnLimpiar = document.getElementById('btnLimpiarFiltrosSorteos');
         const filasSorteos = document.querySelectorAll('.sorteo-row');
-        
+        const anuncio = document.getElementById('resultadosCompletados');
+
         function filtrarSorteosCompletados() {
             if (!searchCompletados || !dateCompletados) return;
-            
+
             const searchTerm = searchCompletados.value.toLowerCase();
             const dateTerm = dateCompletados.value;
             let visibles = 0;
-            
+
             filasSorteos.forEach(fila => {
-                const nombre = fila.dataset.nombre;
-                const tipo = fila.dataset.tipo;
-                const fecha = fila.dataset.fecha;
-                
-                const coincideTexto = nombre.includes(searchTerm) || tipo.includes(searchTerm);
-                const coincideFecha = !dateTerm || fecha === dateTerm;
-                
-                if (coincideTexto && coincideFecha) {
-                    fila.style.display = '';
-                    visibles++;
-                } else {
-                    fila.style.display = 'none';
-                }
+                const coincideTexto = fila.dataset.nombre.includes(searchTerm) || fila.dataset.tipo.includes(searchTerm);
+                const coincideFecha = !dateTerm || fila.dataset.fecha === dateTerm;
+                const visible = coincideTexto && coincideFecha;
+                fila.hidden = !visible;
+                if (visible) visibles++;
             });
-            
-            // Mensaje de Empty State cuando los filtros no encuentran nada
-            const tbody = document.querySelector('.table-profesional tbody');
+
+            const tbody = document.querySelector('.sa-tabla tbody');
             let filaVacia = document.getElementById('noResultsRow');
-            
+
             if (visibles === 0) {
                 if (!filaVacia) {
                     filaVacia = document.createElement('tr');
                     filaVacia.id = 'noResultsRow';
                     filaVacia.innerHTML = `<td colspan="5" class="text-center py-5 text-muted">
-                        <i class="bi bi-search" style="font-size: 3rem; opacity: 0.2; display:block; margin-bottom: 10px;"></i>
+                        <i class="bi bi-search d-block mb-2" style="font-size: 2.5rem; opacity: 0.4;" aria-hidden="true"></i>
                         <h5 class="mb-1">No se encontraron resultados</h5>
                         <p class="mb-0 small">No hay sorteos que coincidan con estos filtros.</p>
                     </td>`;
                     tbody.appendChild(filaVacia);
                 }
-                filaVacia.style.display = '';
+                filaVacia.hidden = false;
             } else if (filaVacia) {
-                filaVacia.style.display = 'none';
+                filaVacia.hidden = true;
+            }
+            if (anuncio) {
+                anuncio.textContent = visibles === 1 ? '1 sorteo encontrado' : `${visibles} sorteos encontrados`;
             }
         }
-        
+
         if (searchCompletados) searchCompletados.addEventListener('input', filtrarSorteosCompletados);
         if (dateCompletados) dateCompletados.addEventListener('change', filtrarSorteosCompletados);
         if (btnLimpiar) {
@@ -585,6 +507,7 @@
                 searchCompletados.value = '';
                 dateCompletados.value = '';
                 filtrarSorteosCompletados();
+                searchCompletados.focus();
             });
         }
     });
