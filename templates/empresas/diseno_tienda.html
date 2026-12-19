@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block title %}Diseño de la tienda | {{ empresa.nombre }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3" style="max-width: 860px;">
+    <h1 class="h4 fw-bold mb-1">Diseño de la tienda</h1>
+    <p class="text-muted small mb-4">Elige cómo se ve tu tienda online. Los colores, el logo y los textos se editan en el editor visual.</p>
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% for campo in form %}
+            {% if campo.name != 'animaciones' and campo.name != 'dominio_personalizado' %}
+            <fieldset class="section-card mb-3">
+                <legend class="h6 fw-bold">{{ campo.label }}</legend>
+                <div class="d-flex flex-wrap gap-3">
+                    {% for opcion in campo %}
+                    <div class="form-check">{{ opcion.tag }} <label class="form-check-label" for="{{ opcion.id_for_label }}">{{ opcion.choice_label }}</label></div>
+                    {% endfor %}
+                </div>
+                {% for e in campo.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </fieldset>
+            {% endif %}
+        {% endfor %}
+
+        <div class="section-card mb-3">
+            <div class="form-check form-switch">
+                {{ form.animaciones }}
+                <label class="form-check-label fw-semibold" for="{{ form.animaciones.id_for_label }}">{{ form.animaciones.label }}</label>
+                <div class="form-text">{{ form.animaciones.help_text }}</div>
+            </div>
+        </div>
+
+        <div class="section-card mb-3">
+            <label class="form-label fw-semibold" for="{{ form.dominio_personalizado.id_for_label }}">{{ form.dominio_personalizado.label }}</label>
+            <input type="text" class="form-control{% if form.dominio_personalizado.errors %} is-invalid{% endif %}"
+                   id="{{ form.dominio_personalizado.id_for_label }}" name="dominio_personalizado"
+                   value="{{ form.dominio_personalizado.value|default_if_none:'' }}" placeholder="tienda.ejemplo.com" inputmode="url">
+            {% for e in form.dominio_personalizado.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+            <div class="form-text">Se guarda para el futuro. Hoy tu tienda sigue en <a href="{% url 'tienda_publica' empresa.slug %}" target="_blank" rel="noopener">su dirección actual</a>.</div>
+        </div>
+
+        <button type="submit" class="btn btn-primary fw-bold">Guardar diseño</button>
+    </form>
+</div>
+{% endblock %}

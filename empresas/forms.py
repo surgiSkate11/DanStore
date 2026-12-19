@@ -1,6 +1,6 @@
 from django import forms
 
-from .models import CuentaBancaria, Empresa, HorarioAtencion
+from .models import CuentaBancaria, Empresa, HorarioAtencion, AjustesTienda
 
 MENSAJE_UMBRAL_STOCK = 'El umbral de poco stock debe ser un número entero entre 1 y 1000.'
 
@@ -89,3 +89,16 @@ class CuentaBancariaForm(forms.ModelForm):
     class Meta:
         model = CuentaBancaria
         fields = ['banco', 'tipo', 'numero', 'titular', 'activa']
+
+
+class DisenoTiendaForm(forms.ModelForm):
+    """Tienda T7 (S10, S11): tema, tipografía, variantes, animaciones y dominio propio (este último sin activar)."""
+
+    class Meta:
+        model = AjustesTienda
+        fields = ['tema', 'tipografia', 'tarjetas', 'portada', 'animaciones', 'dominio_personalizado']
+        widgets = {'tema': forms.RadioSelect, 'tipografia': forms.RadioSelect, 'tarjetas': forms.RadioSelect,
+                   'portada': forms.RadioSelect}
+
+    def clean_dominio_personalizado(self):
+        return (self.cleaned_data.get('dominio_personalizado') or '').strip().lower() or None

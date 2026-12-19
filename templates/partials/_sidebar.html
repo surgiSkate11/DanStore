@@ -117,6 +117,11 @@
                     <ul class="ds-lista">
                         {% if 'editar' in permisos.tienda %}
                         <li data-ds-item><a class="ds-link" href="{% url 'configuracion_tienda' %}"{% if u == 'configuracion_tienda' %} aria-current="page"{% endif %}><i class="bi bi-layout-wtf" aria-hidden="true"></i><span>Editor visual (en vivo)</span></a></li>
+                        {# Tienda T1/T3/T7: toda la configuración de la tienda vive en este grupo #}
+                        <li data-ds-item><a class="ds-link" href="{% url 'diseno_tienda' %}"{% if u == 'diseno_tienda' %} aria-current="page"{% endif %}><i class="bi bi-palette" aria-hidden="true"></i><span>Diseño</span></a></li>
+                        <li data-ds-item><a class="ds-link" href="{% url 'entrega_tienda' %}"{% if u == 'entrega_tienda' %} aria-current="page"{% endif %}><i class="bi bi-truck" aria-hidden="true"></i><span>Entrega y zonas</span></a></li>
+                        <li data-ds-item><a class="ds-link" href="{% url 'horarios_tienda' %}"{% if u == 'horarios_tienda' %} aria-current="page"{% endif %}><i class="bi bi-clock" aria-hidden="true"></i><span>Horarios</span></a></li>
+                        <li data-ds-item><a class="ds-link" href="{% url 'cuentas_bancarias' %}"{% if u == 'cuentas_bancarias' %} aria-current="page"{% endif %}><i class="bi bi-bank" aria-hidden="true"></i><span>Cuentas para transferencias</span></a></li>
                         {% endif %}
                         <li data-ds-item><a class="ds-link" href="{% url 'tienda_publica' empresa.slug %}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span>Ver Tienda Pública<span class="visually-hidden"> (se abre en otra pestaña)</span></span></a></li>
                     </ul>

@@ -30,7 +30,7 @@ from tiendita_project.utils import cerrar_sesiones_de_usuario
 from usuarios.utils import es_superadmin
 from usuarios.models import ModuloSaaS, RolEmpresa, UserProfile
 from .configuracion_inicial import estado_configuracion
-from .forms import HorariosSemanaForm, CuentaBancariaForm
+from .forms import CuentaBancariaForm, DisenoTiendaForm, HorariosSemanaForm
 from .mail_utils import enviar_correo_saas
 from .mixins import requiere_modulo, requiere_rol_dueño
 from .validators import MENSAJE_COLOR_INVALIDO, es_color_hex, mensaje_color_invalido
@@ -371,6 +371,24 @@ def _decimal_o_none(texto):
         return Decimal((texto or '').strip().replace(',', '.'))
     except InvalidOperation:
         return None
+
+
+@login_required
+@requiere_modulo('tienda', accion='editar')
+def diseno_tienda(request):
+    """Tienda T7 (S10, S11): diseño de la tienda online, solo dentro del módulo Tienda online."""
+    empresa = request.empresa
+    ajustes = AjustesTienda.de(empresa)
+    form = DisenoTiendaForm(request.POST or None, instance=ajustes)
+    if request.method == 'POST':
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Diseño de la tienda guardado.')
+            if form.cleaned_data.get('dominio_personalizado'):
+                messages.info(request, 'El dominio propio todavía no está activo: tu tienda sigue en su dirección actual.')
+            return redirect('diseno_tienda')
+        messages.error(request, 'Revisa los datos marcados.')
+    return render(request, 'empresas/diseno_tienda.html', {'empresa': empresa, 'form': form})
 
 
 @login_required

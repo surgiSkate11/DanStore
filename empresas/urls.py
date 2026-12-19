@@ -8,6 +8,7 @@ urlpatterns = [
     path('suspendida/', views.cuenta_suspendida, name='cuenta_suspendida'),
     path('configuracion-inicial/', views.configuracion_inicial, name='configuracion_inicial'),
     path('configuracion-tienda/', views.configuracion_tienda, name='configuracion_tienda'),
+    path('configuracion-tienda/diseno/', views.diseno_tienda, name='diseno_tienda'),
     path('configuracion-tienda/entrega/', views.entrega_tienda, name='entrega_tienda'),
     path('configuracion-tienda/horarios/', views.horarios_tienda, name='horarios_tienda'),
     path('configuracion-tienda/cuentas/', views.cuentas_bancarias, name='cuentas_bancarias'),

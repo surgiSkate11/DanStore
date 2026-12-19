@@ -1,4 +1,5 @@
 import calendar
+import re
 import math
 import os
 import uuid
@@ -892,6 +893,15 @@ class CuentaBancaria(models.Model):
         return cls.objects.filter(empresa=empresa, activa=True)
 
 
+DOMINIO_VALIDO = re.compile(r'^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$')
+
+
+def validar_dominio(valor):
+    """Nombre de dominio sin protocolo ni ruta, por ejemplo tienda.ejemplo.com (Tienda T7, S11)."""
+    if valor and not DOMINIO_VALIDO.match(valor.strip().lower()):
+        raise ValidationError('Escribe solo el dominio, por ejemplo tienda.ejemplo.com (sin http:// ni espacios).')
+
+
 class AjustesTienda(models.Model):
     """Ajustes de la tienda online que no son de diseño (tienda T3, S6). Uno por empresa.
 
@@ -901,6 +911,22 @@ class AjustesTienda(models.Model):
     retiro_activo = models.BooleanField('Retiro en el local', default=True)
     domicilio_activo = models.BooleanField('Envío a domicilio', default=True)
     exige_cuenta = models.BooleanField('Pedir cuenta para comprar', default=True)
+
+    # Tienda T7 (S10): diseño propio de cada tienda, con temas base y variantes (sin duplicar plantillas).
+    TEMA_CHOICES = [('clasico', 'Clásico'), ('moderno', 'Moderno'), ('minimal', 'Minimal'), ('calido', 'Cálido')]
+    TIPOGRAFIA_CHOICES = [('elegante', 'Elegante (con serifa)'), ('moderna', 'Moderna'), ('redondeada', 'Redondeada')]
+    TARJETAS_CHOICES = [('grande', 'Fotos grandes'), ('compacta', 'Compactas'), ('lista', 'En lista')]
+    PORTADA_CHOICES = [('simple', 'Título y descripción'), ('banner', 'Banner con imagen')]
+    tema = models.CharField('Tema', max_length=12, choices=TEMA_CHOICES, default='clasico')
+    tipografia = models.CharField('Tipografía', max_length=12, choices=TIPOGRAFIA_CHOICES, default='elegante')
+    tarjetas = models.CharField('Tarjetas de producto', max_length=12, choices=TARJETAS_CHOICES, default='grande')
+    portada = models.CharField('Portada', max_length=12, choices=PORTADA_CHOICES, default='simple')
+    animaciones = models.BooleanField('Animaciones suaves', default=True,
+                                      help_text='Siempre se desactivan si el cliente pidió reducir movimiento.')
+    # Tienda T7 (S11): preparado para el futuro; hoy NO se usa para enrutar (la tienda vive en /tienda/<slug>/).
+    dominio_personalizado = models.CharField(
+        'Dominio propio (todavía no activo)', max_length=253, null=True, blank=True, unique=True,
+        validators=[validar_dominio], error_messages={'unique': 'Ese dominio ya lo usa otra tienda.'})
     actualizado_en = models.DateTimeField(auto_now=True)
 
     MENSAJE_SIN_ENTREGA = 'Deja activo al menos el retiro en el local o el envío a domicilio.'
@@ -916,6 +942,10 @@ class AjustesTienda(models.Model):
         super().clean()
         if not (self.retiro_activo or self.domicilio_activo):
             raise ValidationError(self.MENSAJE_SIN_ENTREGA)
+
+    def save(self, *args, **kwargs):
+        self.dominio_personalizado = (self.dominio_personalizado or '').strip().lower() or None
+        super().save(*args, **kwargs)
 
     @classmethod
     def de(cls, empresa):
