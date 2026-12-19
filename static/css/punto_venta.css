@@ -35,7 +35,8 @@
 .pv-page .filter-btn i { color: inherit; }
 
 /* ---------- Tarjetas de producto ---------- */
-.pv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: var(--ds-space-4); }
+/* scroll-margin-top: al paginar, scrollIntoView deja la primera fila debajo de la barra superior fija (64 px) */
+.pv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: var(--ds-space-4); scroll-margin-top: 80px; }
 .pv-page .pv-grid .producto-seleccionable { overflow: hidden; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); box-shadow: var(--ds-shadow-1); cursor: pointer; transform: none; transition: border-color .15s, box-shadow .15s; }
 .pv-page .pv-grid .producto-seleccionable:hover { border-color: var(--ds-accent); box-shadow: var(--ds-shadow-1); transform: none; }
 .pv-page .pv-grid .producto-seleccionable.producto-seleccionado { border-color: var(--ds-accent); box-shadow: 0 0 0 1px var(--ds-accent); }
@@ -54,11 +55,12 @@
 .pv-grid > .mensaje-vacio, .pv-grid > .col-12 { grid-column: 1 / -1; }
 
 /* ---------- Panel "Venta actual" (columna derecha fija) ---------- */
-.pv-side { position: sticky; top: calc(64px + var(--ds-space-4)); display: flex; flex-direction: column; max-height: calc(100vh - 64px - 2 * var(--ds-space-4)); overflow: hidden; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-surface); box-shadow: var(--ds-shadow-1); }
+/* Un solo scroll: .pv-side-body. 100vh queda como respaldo de los navegadores sin dvh. */
+.pv-side { position: sticky; top: calc(64px + var(--ds-space-4)); display: flex; flex-direction: column; max-height: calc(100vh - 64px - 2 * var(--ds-space-4)); max-height: calc(100dvh - 64px - 2 * var(--ds-space-4)); overflow: hidden; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-surface); box-shadow: var(--ds-shadow-1); }
 .pv-side-head { display: flex; align-items: center; justify-content: space-between; padding: var(--ds-space-4) var(--ds-space-5); border-bottom: 1px solid var(--ds-border); }
 .pv-side-head h2 { margin: 0; font-size: var(--ds-text-lg); font-weight: 700; color: var(--ds-text); }
 .pv-side-close { display: none; place-items: center; width: 44px; height: 44px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); background: var(--ds-surface); color: var(--ds-text); }
-.pv-side-body { flex: 1 1 auto; min-height: 0; padding: var(--ds-space-4) var(--ds-space-5); overflow-y: auto; }
+.pv-side-body { flex: 1 1 auto; min-height: 0; padding: var(--ds-space-4) var(--ds-space-5); overflow-y: auto; overscroll-behavior: contain; }
 .pv-side-foot { display: grid; gap: var(--ds-space-2); padding: var(--ds-space-4) var(--ds-space-5); border-top: 1px solid var(--ds-border); background: var(--ds-surface); }
 .pv-block { margin-bottom: var(--ds-space-5); }
 .pv-block-title { display: flex; align-items: center; gap: var(--ds-space-2); margin: 0 0 var(--ds-space-3); font-size: var(--ds-text-sm); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ds-text-muted); }
@@ -83,7 +85,7 @@
 .pv-page #clearSearchBtn { border: 1px solid var(--ds-border); border-left: 0; border-radius: 0 var(--ds-radius-sm) var(--ds-radius-sm) 0; background: var(--ds-surface); color: var(--ds-text-muted); }
 .pv-page .search-cliente-wrapper.cliente-bloqueado { opacity: .5; }
 .pv-page .pv-nuevo-cliente { display: inline-flex; align-items: center; gap: var(--ds-space-1); min-height: 44px; border-radius: var(--ds-radius-sm); font-weight: 600; white-space: nowrap; }
-.pv-page .search-results-dropdown { position: static; margin-top: var(--ds-space-2); max-height: 240px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); box-shadow: var(--ds-shadow-2) !important; z-index: auto !important; }
+.pv-page .search-results-dropdown { position: static; margin-top: var(--ds-space-2); max-height: none; overflow: visible; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); box-shadow: var(--ds-shadow-2) !important; z-index: auto !important; }
 .pv-page .search-result-item { padding: var(--ds-space-3); border-color: var(--ds-border); }
 .pv-page .search-result-item:hover, .pv-page .search-result-item.active { background-color: var(--ds-accent-soft); }
 .pv-page .search-dropdown-header { background: var(--ds-bg); color: var(--ds-text-muted); border-color: var(--ds-border); }
@@ -99,7 +101,6 @@
 .pv-page .client-switch .form-check-label { cursor: pointer; }
 
 /* ---------- Productos de la venta (la tabla se dibuja como lista) ---------- */
-.pv-items-wrap { max-height: 320px; overflow-y: auto; }
 .pv-page .pv-tabla, .pv-page .pv-tabla tbody { display: block; width: 100%; margin: 0; border: 0; background: transparent; }
 .pv-page .pv-tabla tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ds-space-1) var(--ds-space-2); align-items: center; padding: var(--ds-space-3) 0; border: 0; border-bottom: 1px solid var(--ds-border); background: transparent; transition: none; }
 .pv-page .pv-tabla tbody tr:hover, .pv-page .pv-tabla tbody tr:nth-child(odd):not(.tabla-vacia), .pv-page .pv-tabla tbody tr:nth-child(even):not(.tabla-vacia) { background: transparent; }
@@ -153,33 +154,36 @@
 /* ---------- Barra de venta y velo (solo celular) ---------- */
 .pv-bar, .pv-scrim { display: none; }
 
-/* ---------- Pantallas medianas: el panel baja debajo del catalogo ---------- */
+/* ---------- Pantallas medianas: columna del panel más angosta ---------- */
 @media (max-width: 1199.98px) { .pv-layout { grid-template-columns: minmax(0, 1fr) 340px; } }
+
+/* ---------- Tablet y celular (<= 991.98 px): el panel es una hoja y aparece la barra de venta ----------
+   Antes, entre 577 y 991 px el panel quedaba debajo de todo el catálogo y el total quedaba lejos.
+   --pv-abajo es el alto de la barra inferior del sitio, que solo existe hasta 576 px. */
 @media (max-width: 991.98px) {
+  .pv-page { --pv-abajo: 0px; }
   .pv-layout { grid-template-columns: minmax(0, 1fr); }
-  .pv-side { position: static; max-height: none; }
-  .pv-side-body { overflow: visible; }
+  .pv-main { padding-bottom: calc(56px + var(--ds-space-5)); }
+  .pv-side { position: fixed; right: 0; bottom: var(--pv-abajo); left: 0; z-index: 1029; max-height: calc(100vh - 64px - var(--pv-abajo) - var(--ds-space-4)); max-height: calc(100dvh - 64px - var(--pv-abajo) - var(--ds-space-4)); border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0; box-shadow: var(--ds-shadow-2); visibility: hidden; transform: translateY(105%); transition: transform .2s, visibility .2s; }
+  .pv-side.is-open { visibility: visible; transform: none; }
+  .pv-side-close { display: inline-grid; }
+  .pv-scrim.is-open { position: fixed; inset: 0; z-index: 1028; display: block; background: color-mix(in srgb, var(--ds-text) 45%, transparent); }
+  .pv-bar { position: fixed; right: var(--ds-space-3); bottom: calc(var(--pv-abajo) + var(--ds-space-3)); left: var(--ds-space-3); z-index: 1027; display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); min-height: 56px; padding: 0 var(--ds-space-4); border: 0; border-radius: var(--ds-radius-md); background: var(--ds-text); box-shadow: var(--ds-shadow-2); color: var(--ds-surface); font-size: var(--ds-text-sm); font-weight: 600; text-align: left; }
+  .pv-bar:focus-visible { outline: 2px solid var(--ds-surface); outline-offset: -4px; }
+  .pv-bar[aria-expanded="true"] { visibility: hidden; }
+  .pv-bar strong { font-size: var(--ds-text-lg); font-weight: 800; font-variant-numeric: tabular-nums; }
+  .pv-bar-act { display: inline-flex; align-items: center; gap: var(--ds-space-1); }
 }
 
-/* ---------- Celular (<= 576 px): el panel es una hoja y aparece la barra inferior ---------- */
+/* ---------- Celular (<= 576 px): la hoja y la barra quedan sobre la barra inferior del sitio ---------- */
 @media (max-width: 576px) {
+  .pv-page { --pv-abajo: calc(64px + env(safe-area-inset-bottom, 0px)); }
   .pv-page .pv-card { padding: var(--ds-space-3); }
   .pv-title { font-size: var(--ds-text-lg); }
   .pv-page .pv-back { min-height: 44px; }
   .pv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-space-3); }
   .pv-page .pv-search-input { min-height: 52px; }
-  .pv-main { padding-bottom: calc(56px + var(--ds-space-5)); }
-  .pv-side { position: fixed; right: 0; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); left: 0; z-index: 1029; max-height: calc(100vh - 64px - 64px - env(safe-area-inset-bottom, 0px) - var(--ds-space-4)); border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0; box-shadow: var(--ds-shadow-2); visibility: hidden; transform: translateY(105%); transition: transform .2s, visibility .2s; }
-  .pv-side.is-open { visibility: visible; transform: none; }
-  .pv-side-body { overflow-y: auto; }
   .pv-side-head, .pv-side-body, .pv-side-foot { padding-right: var(--ds-space-4); padding-left: var(--ds-space-4); }
-  .pv-side-close { display: inline-grid; }
-  .pv-scrim.is-open { position: fixed; inset: 0; z-index: 1028; display: block; background: color-mix(in srgb, var(--ds-text) 45%, transparent); }
-  .pv-bar { position: fixed; right: var(--ds-space-3); bottom: calc(64px + env(safe-area-inset-bottom, 0px) + var(--ds-space-3)); left: var(--ds-space-3); z-index: 1027; display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); min-height: 56px; padding: 0 var(--ds-space-4); border: 0; border-radius: var(--ds-radius-md); background: var(--ds-text); box-shadow: var(--ds-shadow-2); color: var(--ds-surface); font-size: var(--ds-text-sm); font-weight: 600; text-align: left; }
-  .pv-bar:focus-visible { outline: 2px solid var(--ds-surface); outline-offset: -4px; }
-  .pv-bar[aria-expanded="true"] { visibility: hidden; }
-  .pv-bar strong { font-size: var(--ds-text-lg); font-weight: 800; font-variant-numeric: tabular-nums; }
-  .pv-bar-act { display: inline-flex; align-items: center; gap: var(--ds-space-1); }
 }
 
 /* ---------- Sin resultados y paginacion del catalogo ---------- */

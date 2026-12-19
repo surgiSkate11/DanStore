@@ -554,7 +554,7 @@
                 </p>
             </div>
         </aside>
-        {# Celular (≤ 576 px): el panel es una hoja que se abre desde esta barra, siempre sobre la barra inferior del menú. #}
+        {# Tablet y celular (≤ 991.98 px): el panel es una hoja que se abre desde esta barra (en el celular, sobre la barra inferior del menú). #}
         <div class="pv-scrim" id="pvScrim"></div>
         <button type="button" class="pv-bar" id="pvBar" aria-expanded="false" aria-controls="pvSide">
             <span class="pv-bar-txt"><span id="pvBarCantidad">0 productos</span> · <strong id="pvBarTotal">$0.00</strong></span>
@@ -1629,7 +1629,7 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 {% endif %}
 
-<!-- Barra de venta del celular (≤ 576 px): lee el resumen que ya calcula la página, no calcula nada por su cuenta -->
+<!-- Barra de venta de la tablet y el celular (≤ 991.98 px): lee el resumen que ya calcula la página, no calcula nada por su cuenta -->
 <script>
 (function () {
     const barra = document.getElementById('pvBar');
@@ -1653,10 +1653,25 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('pvBarCantidad').textContent = n + (n === 1 ? ' producto' : ' productos');
         document.getElementById('pvBarTotal').textContent = totalPagina.textContent.trim() || '$0.00';
     }
+    // Mientras la hoja está abierta es un diálogo: la página de atrás no se mueve y el foco no sale de ella.
+    const enfocables = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    function atraparFoco(e) {
+        if (e.key !== 'Tab') return;
+        const lista = Array.from(panel.querySelectorAll(enfocables)).filter(el => el.offsetParent !== null);
+        if (!lista.length) return;
+        const primero = lista[0];
+        const ultimo = lista[lista.length - 1];
+        if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
+        else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus(); }
+    }
     function abrir() {
         panel.classList.add('is-open');
         velo.classList.add('is-open');
         barra.setAttribute('aria-expanded', 'true');
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-modal', 'true');
+        document.body.style.overflow = 'hidden';
+        panel.addEventListener('keydown', atraparFoco);
         cerrar.focus();
     }
     function cerrarPanel(devolverFoco) {
@@ -1664,8 +1679,15 @@ document.addEventListener('DOMContentLoaded', function() {
         panel.classList.remove('is-open');
         velo.classList.remove('is-open');
         barra.setAttribute('aria-expanded', 'false');
+        panel.removeAttribute('role');
+        panel.removeAttribute('aria-modal');
+        document.body.style.overflow = '';
+        panel.removeEventListener('keydown', atraparFoco);
         if (devolverFoco) barra.focus();
     }
+    // Si la pantalla crece y la hoja deja de existir (columna fija), se cierra sin dejar la página bloqueada.
+    const comoHoja = window.matchMedia('(max-width: 991.98px)');
+    comoHoja.addEventListener('change', e => { if (!e.matches) cerrarPanel(false); });
 
     barra.addEventListener('click', abrir);
     cerrar.addEventListener('click', () => cerrarPanel(true));
@@ -1673,7 +1695,7 @@ document.addEventListener('DOMContentLoaded', function() {
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && panel.classList.contains('is-open')) cerrarPanel(true); });
     // Si un campo del panel no pasa la validación con el panel cerrado, se abre para que se vea el error.
     document.getElementById('formVenta').addEventListener('invalid', () => {
-        if (window.matchMedia('(max-width: 576px)').matches && !panel.classList.contains('is-open')) abrir();
+        if (comoHoja.matches && !panel.classList.contains('is-open')) abrir();
     }, true);
 
     const observador = new MutationObserver(pintar);
