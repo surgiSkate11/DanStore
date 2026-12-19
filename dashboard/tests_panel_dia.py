@@ -70,7 +70,7 @@ class TableroPedidosDeHoyTests(PanelDiaBase):
         self.assertEqual(
             [(c['codigo'], c['etiqueta']) for c in columnas],
             [('pendiente_pago', 'Por pagar'), ('pagado', 'Pagado'),
-             ('en_preparacion', 'En preparación'), ('listo', 'Listo')],
+             ('en_preparacion', 'En preparación'), ('listo', 'Listo'), ('en_camino', 'En camino')],  # Tienda T4b
         )
         por_codigo = self.columnas(resp)
         for codigo, pedido in (('pendiente_pago', p1), ('pagado', p2), ('en_preparacion', p3), ('listo', p4)):
@@ -292,3 +292,11 @@ class UmbralDePocoStockTests(PanelDiaBase):
     def test_el_umbral_explicito_sigue_mandando_sobre_el_de_la_empresa(self):
         self.producto('Cuatro', 4)
         self.assertEqual([p['nombre'] for p in est.productos_stock_bajo(self.empresa, umbral=4)], ['Cuatro'])
+
+
+class EnCaminoEnElTableroTests(PanelDiaBase):
+    def test_un_pedido_en_camino_aparece_en_su_columna(self):
+        # Verificación de la rama tienda (defecto 1): el estado nuevo no desaparece del tablero de hoy.
+        self.pedido('en_camino')
+        resp = self.client.get(reverse('dashboard_tenant'))
+        self.assertEqual(self.columnas(resp)['en_camino']['cantidad'], 1)

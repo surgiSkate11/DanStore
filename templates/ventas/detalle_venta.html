@@ -201,13 +201,32 @@
         </a>
         {% if not es_venta_nueva %}
         <div class="d-flex flex-wrap gap-2">
+            {% if cliente_con_ficha %}
             <a href="{% url 'detalle_cliente' venta.cliente.id %}" class="btn btn-action-primary fw-semibold rounded-pill px-3">
                 <i class="bi bi-person-circle" aria-hidden="true"></i> Ver cliente
             </a>
+            {% endif %}
             {% if venta.origen != 'sheets' %}
+            {% if venta.estado != 'anulada' %}
             <a href="{% url 'editar_venta' venta.id %}" class="btn btn-action-edit fw-semibold rounded-pill px-3">
                 <i class="bi bi-pencil-square" aria-hidden="true"></i> Editar venta
             </a>
+            {% endif %}
+            {% if venta.estado == 'completada' and venta.canal == 'mostrador' %}
+            <a href="{% url 'anular_venta' venta.id %}" class="btn btn-light text-danger border fw-semibold rounded-pill px-3">
+                <i class="bi bi-x-octagon" aria-hidden="true"></i> Anular venta
+            </a>
+            {% endif %}
+            {% if venta.estado != 'pendiente_pago' and venta.estado != 'anulada' %}
+            {# Tienda T5: reenvía la factura al correo del cliente #}
+            <form method="post" action="{% url 'reenviar_factura' venta.id %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-light border fw-semibold rounded-pill px-3"
+                        title="{% if venta.factura_enviada_en %}Enviada a {{ venta.factura_enviada_a }} el {{ venta.factura_enviada_en|date:'d/m/Y H:i' }}{% else %}Todavía no se envió por correo{% endif %}">
+                    <i class="bi bi-envelope" aria-hidden="true"></i> {% if venta.factura_enviada_en %}Reenviar factura{% else %}Enviar factura{% endif %}
+                </button>
+            </form>
+            {% endif %}
             {% endif %}
             <button type="button"
                     data-url="{% url 'factura_pdf' venta.id %}"
@@ -324,11 +343,12 @@
                         </div>
                         <div class="d-flex justify-content-between mb-2">
                             <span class="text-muted">Teléfono:</span>
-                            <strong class="text-dark">{{ venta.cliente.telefono|default:"N/A" }}</strong>
+                            {# Revisión GGA: en pedidos online, los datos que dejó el cliente en ESTA venta, nunca la ficha compartida #}
+                            <strong class="text-dark">{% if venta.canal != 'mostrador' %}{{ venta.telefono_contacto|default:"N/A" }}{% else %}{{ venta.cliente.telefono|default:"N/A" }}{% endif %}</strong>
                         </div>
                         <div class="d-flex justify-content-between">
                             <span class="text-muted">Email:</span>
-                            <strong class="text-dark text-truncate" style="max-width: 150px;">{{ venta.cliente.email|default:"N/A" }}</strong>
+                            <strong class="text-dark text-truncate" style="max-width: 150px;">{% if venta.canal != 'mostrador' %}{% if venta.cuenta_cliente and venta.cuenta_cliente.empresa_id == venta.empresa_id %}{{ venta.cuenta_cliente.email }}{% else %}N/A{% endif %}{% else %}{{ venta.cliente.email|default:"N/A" }}{% endif %}</strong>
                         </div>
                     </div>
                 </div>

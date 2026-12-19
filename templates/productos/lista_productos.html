@@ -23,6 +23,11 @@
             <a href="{% url 'importar_excel' %}" class="btn btn-outline-secondary prod-secondary">
                 <i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Importar Excel/CSV
             </a>
+            {% if 'editar' in permisos.productos %}
+            <a href="{% url 'ajustes_inventario' %}" class="btn btn-outline-secondary prod-secondary">
+                <i class="bi bi-sliders" aria-hidden="true"></i> Ajustes
+            </a>
+            {% endif %}
         </div>
     </header>
 

@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+
+{% block title %}Cancelar suscripción | {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
+
+{% block content %}
+<div class="container py-5" style="max-width: 720px;">
+    <a href="{{ next|default:'javascript:history.back()' }}" class="btn btn-light border rounded-pill fw-bold shadow-sm mb-4">
+        <i class="bi bi-arrow-left me-2"></i> Volver
+    </a>
+
+    <div class="card border-0 shadow-sm" style="border-radius: 20px;">
+        <div class="card-body p-4 p-md-5">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-danger bg-opacity-10 text-danger" style="width: 52px; height: 52px;">
+                    <i class="bi bi-x-octagon fs-4"></i>
+                </span>
+                <div>
+                    <h1 class="h4 fw-bold mb-0">Cancelar la suscripción</h1>
+                    <p class="text-muted mb-0">{{ suscripcion.empresa.nombre }}</p>
+                </div>
+            </div>
+
+            <dl class="row mb-4">
+                <dt class="col-sm-4 text-muted">Plan</dt>
+                <dd class="col-sm-8 fw-semibold">{{ suscripcion.plan.nombre|default:"Sin plan" }} ({{ suscripcion.get_tipo_plan_display }})</dd>
+                <dt class="col-sm-4 text-muted">Vence</dt>
+                <dd class="col-sm-8 fw-semibold">{{ suscripcion.fecha_vencimiento|date:"d/m/Y H:i" }}</dd>
+            </dl>
+
+            {% if suscripcion.esta_cancelada %}
+            <div class="alert alert-info mb-0">Esta suscripción ya está cancelada desde el {{ suscripcion.cancelada_en|date:"d/m/Y" }}.</div>
+            {% else %}
+            <div class="alert alert-warning">
+                <strong>¿Qué pasa al cancelar?</strong> La suscripción no se renueva. La empresa conserva el acceso hasta el
+                {{ suscripcion.fecha_vencimiento|date:"d/m/Y" }} y después queda suspendida. No se devuelve dinero y esta acción no se puede deshacer desde el panel.
+            </div>
+
+            <form method="post" action="{% url 'saas_cancelar_suscripcion' suscripcion.id %}" class="d-flex flex-wrap gap-2 justify-content-end">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ next }}">
+                <a href="{{ next|default:'javascript:history.back()' }}" class="btn btn-light border rounded-pill px-4 fw-bold">Volver</a>
+                <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">
+                    <i class="bi bi-x-octagon me-2"></i> Confirmar cancelación
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

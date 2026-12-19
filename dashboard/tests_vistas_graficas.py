@@ -147,6 +147,9 @@ class DashboardSaasTests(VistasGraficasBase):
     def setUp(self):
         super().setUp()
         self.admin = User.objects.create_superuser('root', 'root@example.com', 'Clave-prueba-123')
+        # Estas pruebas cuentan suscripciones por plan: se parte sin planes asignados (Lote 3a: el ayudante les da uno).
+        SuscripcionEmpresa.objects.update(plan=None)
+        Plan.objects.all().delete()
 
     def entrar_como_superadmin(self):
         self.client.force_login(self.admin)

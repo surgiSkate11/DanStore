@@ -24,7 +24,6 @@ from django.utils.decorators import method_decorator
 from django.utils.http import urlsafe_base64_encode
 from django_ratelimit.decorators import ratelimit
 
-from empresas.forms import HorariosSemanaForm
 from empresas.mail_utils import enviar_correo_saas
 from productos.models import Producto
 from tiendita_project.utils import cerrar_sesiones_de_usuario, form_errors_to_messages, obtener_ip_cliente
@@ -67,24 +66,7 @@ def perfil(request):
     # Suscripción como efecto secundario de simplemente ver el perfil.
     suscripcion = getattr(empresa, 'suscripcion', None) if empresa else None
 
-    # Horarios de atención (S16): solo el dueño, y siempre los de SU empresa. La empresa sale de
-    # la petición/perfil, nunca del POST. Es un formulario aparte (botón "guardar_horarios") para
-    # no mezclarlo con la actualización del perfil de abajo.
-    es_dueno_con_empresa = bool(perfil and perfil.rol == 'owner' and empresa)
-    horarios_form = None
-
-    if request.method == 'POST' and 'guardar_horarios' in request.POST:
-        if not es_dueno_con_empresa:
-            messages.error(request, 'Solo el dueño del negocio puede cambiar los horarios de atención.')
-            return redirect('perfil')
-        horarios_form = HorariosSemanaForm(empresa, request.POST)
-        if horarios_form.is_valid():
-            with transaction.atomic():
-                horarios_form.save()
-            messages.success(request, 'Horarios de atención guardados.')
-            return redirect('perfil')
-        messages.error(request, 'Revisa los horarios: hay días con datos incorrectos.')
-    elif request.method == 'POST':
+    if request.method == 'POST':
         with transaction.atomic():
             try:
                 # 1. Actualizar datos personales básicos (Todos los roles)
@@ -169,10 +151,8 @@ def perfil(request):
                 messages.error(request, "No se pudo actualizar el perfil. El nombre de usuario o correo electrónico ya está en uso por otra cuenta.")
                 return redirect('perfil')
 
-    if es_dueno_con_empresa and horarios_form is None:
-        horarios_form = HorariosSemanaForm(empresa)
 
-    context = {'usuario': usuario, 'perfil': perfil, 'empresa': empresa, 'suscripcion': suscripcion, 'tipos_negocio': UserProfile.TIPO_NEGOCIO_CHOICES, 'horarios_form': horarios_form}
+    context = {'usuario': usuario, 'perfil': perfil, 'empresa': empresa, 'suscripcion': suscripcion, 'tipos_negocio': UserProfile.TIPO_NEGOCIO_CHOICES}
     return render(request, 'usuarios/perfil.html', context)
 
 
@@ -366,11 +346,14 @@ def _construir_contexto_onboarding(perfil, empresa):
         except Exception:
             logger.warning("Onboarding: app 'ventas' no disponible o sin campo empresa, se omite ese paso")
 
-    pasos.append({
-        'texto': 'Configurar el logo y datos de tu empresa',
-        'hecho': bool(getattr(empresa, 'logo', None)),
-        'url': _reverse_seguro('perfil'),
-    })
+    # Tienda T1 (S1, S2): el logo se edita en el módulo Tienda online; sin el módulo, no hay paso.
+    from empresas.modulos import empresa_tiene_modulo
+    if empresa_tiene_modulo(empresa, 'tienda'):
+        pasos.append({
+            'texto': 'Configurar el logo y datos de tu tienda',
+            'hecho': bool(getattr(empresa, 'logo', None)),
+            'url': _reverse_seguro('configuracion_tienda'),
+        })
 
     total_pasos = len(pasos) or 1
     completados = sum(1 for p in pasos if p['hecho'])

@@ -132,7 +132,7 @@ class SubidaValidaTests(ComprobanteBase):
         self.subir()
         respuesta = self.client.get(self.url_pagina())
         self.assertContains(respuesta, 'Comprobante recibido, en revisión')
-        self.assertContains(respuesta, 'Pendiente de pago')
+        self.assertContains(respuesta, 'Recibido')  # Tienda T4b: nombre para el cliente
 
     def test_una_imagen_real_se_acepta_aunque_el_nombre_y_el_tipo_declarado_mientan(self):
         # La verificación es con Pillow, no por extensión ni por content-type.
@@ -250,7 +250,7 @@ class EstadoDelPedidoTests(ComprobanteBase):
         self.assertEqual(self.archivos_guardados(), [])
 
     def test_un_pedido_que_ya_no_esta_pendiente_de_pago_no_acepta_comprobantes(self):
-        for estado in ['pagado', 'en_preparacion', 'listo', 'completada', 'anulada']:
+        for estado in ['pagado', 'en_preparacion', 'listo', 'en_camino', 'completada', 'anulada']:
             with self.subTest(estado=estado):
                 Venta.objects.filter(pk=self.venta.pk).update(estado=estado)
                 pagina = self.client.get(self.url_pagina())
@@ -385,6 +385,14 @@ class SuspensionLimiteYCsrfTests(ComprobanteBase):
         self.assertEqual(respuesta.status_code, 403)
         self.assertEqual(ComprobantePago.objects.count(), 0)
 
+    def test_un_plan_sin_el_modulo_tienda_no_recibe_comprobantes(self):
+        self.empresa.suscripcion.plan.modulos.remove(*self.empresa.suscripcion.plan.modulos.filter(codigo='tienda'))
+        respuesta = self.subir()
+        self.assertEqual(respuesta.status_code, 403)
+        self.assertEqual(ComprobantePago.objects.count(), 0)
+        self.assertEqual(self.archivos_guardados(), [])
+        self.assertNotContains(self.client.get(self.url_pagina()), 'name="imagen"')
+
     def test_la_pagina_de_una_empresa_suspendida_no_ofrece_el_formulario(self):
         self.empresa.activa = False
         self.empresa.save()
@@ -434,7 +442,7 @@ class PaginaDelPedidoSigueFuncionandoTests(ComprobanteBase):
     def test_transferencia_sigue_mostrando_estado_detalle_total_y_cuentas(self):
         pagina = self.client.get(self.url_pagina())
         self.assertEqual(pagina.status_code, 200)
-        self.assertContains(pagina, 'Pendiente de pago')
+        self.assertContains(pagina, 'Recibido')  # Tienda T4b
         self.assertContains(pagina, 'Pan de yuca')
         self.assertContains(pagina, '$5.75')
         self.assertContains(pagina, 'Banco Pichincha')

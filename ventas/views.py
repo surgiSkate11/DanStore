@@ -8,6 +8,7 @@ from collections import defaultdict
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.db import IntegrityError, transaction
 from django.db.models import Sum, Count, Q
 from django.http import HttpResponse, JsonResponse
@@ -20,11 +21,16 @@ from django.views.decorators.http import require_GET
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from productos.models import Producto, normalizar_busqueda
 from .forms import PorcentajeIvaForm, leer_gastos
-from .models import ESTADOS_COBRADOS, Venta, DetalleVenta, ConfiguracionFactura
+from .auditoria import auditar
+from .models import (
+    CONSUMIDOR_FINAL_SRI, ESTADOS_COBRADOS, ConfiguracionFactura, DetalleVenta, Venta, es_consumidor_final,
+    validar_tope_consumidor_final,
+)
+from .pedidos import _bloquear_productos, _devolver_stock, _unidades_del_pedido
 from clientes.models import Cliente
 from empresas.mixins import requiere_modulo
 
-RUC_CONSUMIDOR_FINAL = '9999999999'
+from .models import RUC_CONSUMIDOR_FINAL, RUCS_CONSUMIDOR_FINAL  # noqa: E402,F401 - se reexportan
 LIMITE_BUSQUEDA_PRODUCTOS = 20
 PRODUCTOS_INICIALES_VENTA = 24
 
@@ -146,7 +152,7 @@ def _registrar_venta(request, empresa, config, token):
 
     if factura_sin_datos:
         cliente_nombre = (config.texto_consumidor_final or 'CONSUMIDOR FINAL').strip() or 'CONSUMIDOR FINAL'
-        cliente_ruc = (request.POST.get('ruc_cliente') or config.id_consumidor_final or '9999999999').strip() or '9999999999'
+        cliente_ruc = (request.POST.get('ruc_cliente') or config.id_consumidor_final or CONSUMIDOR_FINAL_SRI).strip() or CONSUMIDOR_FINAL_SRI
         # El RUC viene del POST: solo se reutiliza un cliente ya ligado a esta empresa.
         # El RUC genérico de consumidor final es el único que se comparte entre empresas.
         cliente = Cliente.objects.filter(ruc_cedula=cliente_ruc, empresas=empresa).first()
@@ -157,7 +163,7 @@ def _registrar_venta(request, empresa, config, token):
                     ruc_cedula=cliente_ruc, nombre=cliente_nombre,
                     telefono='', direccion='', email=None,
                 )
-            elif cliente_ruc == RUC_CONSUMIDOR_FINAL:
+            elif es_consumidor_final(cliente_ruc):
                 cliente = existente
             else:
                 raise VentaRechazada('Ya existe un cliente con ese RUC/Cédula en otra empresa y sus datos no están disponibles.')
@@ -165,7 +171,7 @@ def _registrar_venta(request, empresa, config, token):
         # cada venta guarda su propio nombre. Los demás clientes solo se renombran si son
         # exclusivos de esta empresa.
         if (
-            cliente.ruc_cedula != RUC_CONSUMIDOR_FINAL
+            not es_consumidor_final(cliente.ruc_cedula)
             and cliente.nombre != cliente_nombre
             and cliente.empresas.exclude(pk=getattr(empresa, 'pk', None)).count() == 0
         ):
@@ -264,7 +270,24 @@ def _registrar_venta(request, empresa, config, token):
         producto.save(update_fields=['estado', 'stock', 'vendido_a', 'actualizado_en'])
 
     venta.calcular_total()
+    validar_tope_consumidor_final(venta)  # Tienda T5 (S7, S8): misma regla que el pedido de la tienda
+    # Lote 3c (S4): constancia de la venta, en la misma transacción que la crea.
+    auditar(empresa, request.user, 'venta_creada', venta, f'Venta {venta.numero_factura} creada',
+            {'total': str(venta.total), 'unidades': len(productos_a_vender), 'metodo_pago': venta.metodo_pago})
     return venta
+
+
+# Lote 3c (S2): qué ventas se pueden editar.
+MENSAJE_NO_EDITABLE = 'Esta venta ya no se puede editar: está anulada o es un pedido ya cobrado.'
+MENSAJE_METODO_PAGO = 'Elige un método de pago válido.'
+CAMPOS_AUDITADOS_EDICION = ('descuento', 'envio', 'otros_gastos', 'metodo_pago', 'total')
+
+
+def _venta_editable(venta):
+    if venta.estado == 'anulada':
+        return False
+    es_pedido = getattr(venta, 'canal', 'mostrador') != 'mostrador'
+    return not (es_pedido and venta.estado in ESTADOS_COBRADOS)
 
 
 @login_required
@@ -379,7 +402,7 @@ def crear_venta(request):
     empresa = getattr(request, 'empresa', None)
     config = ConfiguracionFactura.obtener_configuracion(empresa.id) if empresa else None
     # El consumidor final es compartido entre empresas: no se ofrece como cliente.
-    clientes_bd = Cliente.objects.filter(empresas=empresa).exclude(ruc_cedula=RUC_CONSUMIDOR_FINAL).annotate(
+    clientes_bd = Cliente.objects.filter(empresas=empresa).exclude(ruc_cedula__in=RUCS_CONSUMIDOR_FINAL).annotate(
         num_compras=Count('ventas', filter=Q(ventas__empresa=empresa) & Q(ventas__estado__in=ESTADOS_COBRADOS))
     )
     
@@ -475,6 +498,9 @@ def api_buscar_productos(request):
 def editar_venta(request, venta_id):
     """Edita una venta existente"""
     venta = get_object_or_404(Venta, pk=venta_id, empresa=request.empresa)
+    if not _venta_editable(venta):
+        messages.error(request, MENSAJE_NO_EDITABLE)
+        return redirect('detalle_venta', venta_id=venta.id)
     
     # Filosofía SaaS: Permitimos la edición para máxima flexibilidad, 
     # solo informamos al usuario si la factura es externa para que sea consciente.
@@ -486,6 +512,12 @@ def editar_venta(request, venta_id):
             with transaction.atomic():
                 # La venta queda bloqueada mientras se recalcula: dos ediciones a la vez no se pisan.
                 venta = get_object_or_404(Venta.objects.select_for_update(), pk=venta_id, empresa=request.empresa)
+                if not _venta_editable(venta):
+                    raise ValidationError(MENSAJE_NO_EDITABLE)
+                antes = {c: str(getattr(venta, c)) for c in CAMPOS_AUDITADOS_EDICION}
+                metodo_pago = request.POST.get('metodo_pago', venta.metodo_pago)
+                if metodo_pago not in dict(Venta.METODO_PAGO):
+                    raise ValidationError(MENSAJE_METODO_PAGO)
                 gastos = leer_gastos(request.POST, venta.detalles.aggregate(s=Sum('precio_unitario'))['s'])
 
                 venta.descuento = gastos['descuento']
@@ -493,15 +525,19 @@ def editar_venta(request, venta_id):
                 venta.otros_gastos = gastos['otros_gastos']
                 venta.descripcion_otros = request.POST.get('descripcion_otros', '')
                 venta.notas = request.POST.get('notas', '')
-                venta.metodo_pago = request.POST.get('metodo_pago', venta.metodo_pago)
+                venta.metodo_pago = metodo_pago
 
                 # La edición de facturas ahora solo permite ajustar gastos adicionales y descuentos.
                 # El listado de productos de la factura se mantiene intacto.
 
+                venta.full_clean(validate_unique=False)
                 venta.calcular_total()
                 venta.save()
+                despues = {c: str(getattr(venta, c)) for c in CAMPOS_AUDITADOS_EDICION}
+                auditar(request.empresa, request.user, 'venta_editada', venta,
+                        f'Venta {venta.numero_factura} editada', {'antes': antes, 'despues': despues})
         except ValidationError as error:
-            messages.error(request, error.message)
+            messages.error(request, ' '.join(error.messages))
             return redirect('editar_venta', venta_id=venta_id)
 
         # CORRECTO: numero_factura es campo, sin paréntesis
@@ -522,6 +558,43 @@ def editar_venta(request, venta_id):
     return render(request, 'ventas/crear_venta.html', context)
 
 
+MENSAJE_SOLO_MOSTRADOR = 'Solo se anulan ventas de mostrador completadas. Los pedidos se cancelan desde el panel de pedidos.'
+
+
+@login_required
+@requiere_modulo('ventas', accion='editar')
+def anular_venta(request, venta_id):
+    """Lote 3c (S3): anula una venta de mostrador y devuelve su stock una sola vez.
+
+    GET muestra la confirmación; POST anula. Bloquea primero los productos y después la venta
+    (el mismo orden que el mostrador y el panel de pedidos), todo en una transacción.
+    """
+    venta = get_object_or_404(Venta, pk=venta_id, empresa=request.empresa)
+    if request.method != 'POST':
+        return render(request, 'ventas/confirmar_anular_venta.html', {'venta': venta})
+    try:
+        with transaction.atomic():
+            unidades = _unidades_del_pedido(venta)
+            productos = _bloquear_productos(venta, unidades)
+            venta = Venta.objects.select_for_update().get(pk=venta.pk, empresa=request.empresa)
+            if venta.estado == 'anulada':
+                raise ValidationError('Esta venta ya estaba anulada.')
+            if (getattr(venta, 'canal', 'mostrador') != 'mostrador' or venta.estado != 'completada'
+                    or venta.origen == 'sheets'):  # las de Sheets nunca descontaron stock aquí
+                raise ValidationError(MENSAJE_SOLO_MOSTRADOR)
+            _devolver_stock(productos, unidades)
+            venta.estado = 'anulada'
+            venta.save(update_fields=['estado', 'actualizado_en'])
+            auditar(request.empresa, request.user, 'venta_anulada', venta,
+                    f'Venta {venta.numero_factura} anulada',
+                    {'total': str(venta.total), 'unidades_devueltas': sum(unidades.values())})
+    except ValidationError as error:
+        messages.error(request, ' '.join(error.messages))
+        return redirect('detalle_venta', venta_id=venta.id)
+    messages.success(request, f'Venta {venta.numero_factura} anulada. El stock de sus productos volvió al inventario.')
+    return redirect('detalle_venta', venta_id=venta.id)
+
+
 @login_required
 @requiere_modulo('ventas', accion='ver')
 def detalle_venta(request, venta_id):
@@ -537,6 +610,9 @@ def detalle_venta(request, venta_id):
         'venta': venta,
         # Solo recién guardada (crear_venta redirige con ?nueva=1): muestra el panel de acciones rápidas.
         'es_venta_nueva': request.GET.get('nueva') == '1',
+        # Revisión GGA: el consumidor final no tiene ficha propia (se excluye de Clientes): sin enlace roto.
+        'cliente_con_ficha': venta.cliente.empresas.filter(pk=request.empresa.pk).exists()
+                             and not es_consumidor_final(venta.cliente.ruc_cedula),
     })
 
 
@@ -664,10 +740,30 @@ def configuracion_facturas(request):
         config.mensaje_deuda = request.POST.get('mensaje_deuda', '')
         config.porcentaje_iva = form_iva.cleaned_data['porcentaje_iva']
         config.texto_consumidor_final = request.POST.get('texto_consumidor_final', config.texto_consumidor_final or 'CONSUMIDOR FINAL')
-        config.id_consumidor_final = request.POST.get('id_consumidor_final', config.id_consumidor_final or '9999999999')
+        config.id_consumidor_final = request.POST.get('id_consumidor_final', config.id_consumidor_final or CONSUMIDOR_FINAL_SRI)
 
         config.save()
         messages.success(request, 'Configuración actualizada correctamente')
         return redirect('configuracion_facturas')
 
     return render(request, 'ventas/configuracion_facturas.html', {'config': config})
+
+@login_required
+@requiere_modulo('ventas', accion='editar')
+@require_POST
+def reenviar_factura(request, venta_id):
+    """Tienda T5 (S7): reenvía la factura al correo del cliente. Solo ventas de la empresa del usuario."""
+    from .factura_correo import enviar_factura
+    venta = get_object_or_404(Venta.objects.select_related('empresa', 'cliente', 'cuenta_cliente'),
+                              pk=venta_id, empresa=request.empresa)
+    if venta.estado in ('pendiente_pago', 'anulada'):
+        messages.warning(request, 'Esta venta todavía no está confirmada o fue anulada: no tiene factura para enviar.')
+        return redirect('detalle_venta', venta_id=venta.id)
+    destino = enviar_factura(venta)
+    if destino:
+        messages.success(request, f'Factura reenviada a {destino}.')
+    elif venta.cuenta_cliente_id:
+        messages.error(request, 'No se pudo enviar el correo. Intenta de nuevo en unos minutos.')
+    else:
+        messages.warning(request, 'Esta venta no tiene correo del cliente: descarga la factura e imprímela o envíala tú.')
+    return redirect('detalle_venta', venta_id=venta.id)

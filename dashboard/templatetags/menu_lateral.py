@@ -46,6 +46,11 @@ PAGINAS = {
     'crear_sorteo': ('sorteos', 'crear_sorteo'),
     # Tienda en línea
     'configuracion_tienda': ('tienda', 'configuracion_tienda'),
+    # Tienda en línea: pantallas del módulo (Tienda T1/T3/T7)
+    'diseno_tienda': ('tienda', 'diseno_tienda'),
+    'entrega_tienda': ('tienda', 'entrega_tienda'),
+    'horarios_tienda': ('tienda', 'horarios_tienda'),
+    'cuentas_bancarias': ('tienda', 'cuentas_bancarias'),
     # Administración del software (superadmin)
     'dashboard_saas': ('saas', 'dashboard_saas'),
     'saas_empresas': ('saas', 'saas_empresas'),
@@ -60,6 +65,7 @@ SUBPAGINAS = {
     'top_clientes': ('general', 'tenant_reportes'),
     # Productos
     'editar_producto': ('productos', 'lista_productos'),
+    'ajustes_inventario': ('productos', 'lista_productos'),  # Tienda T1
     'eliminar_producto': ('productos', 'lista_productos'),
     'descargar_plantilla': ('productos', 'importar_excel'),
     # Catálogo

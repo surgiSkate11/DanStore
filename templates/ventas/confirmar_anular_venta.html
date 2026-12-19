@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block title %}Anular venta {{ venta.numero_factura }} | {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
+
+{% block content %}
+<div class="container py-5" style="max-width: 720px;">
+    <a href="{% url 'detalle_venta' venta.id %}" class="btn btn-light border rounded-pill fw-bold shadow-sm mb-4">
+        <i class="bi bi-arrow-left me-2"></i> Volver a la venta
+    </a>
+
+    <div class="card border-0 shadow-sm" style="border-radius: 20px;">
+        <div class="card-body p-4 p-md-5">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-danger bg-opacity-10 text-danger" style="width: 52px; height: 52px;">
+                    <i class="bi bi-x-octagon fs-4"></i>
+                </span>
+                <div>
+                    <h1 class="h4 fw-bold mb-0">Anular la venta {{ venta.numero_factura }}</h1>
+                    <p class="text-muted mb-0">{{ venta.nombre_cliente|default:venta.cliente.nombre }} · {{ venta.fecha|date:"d/m/Y H:i" }}</p>
+                </div>
+            </div>
+
+            <dl class="row mb-4">
+                <dt class="col-sm-4 text-muted">Total</dt>
+                <dd class="col-sm-8 fw-semibold">${{ venta.total }}</dd>
+                <dt class="col-sm-4 text-muted">Productos</dt>
+                <dd class="col-sm-8 fw-semibold">{{ venta.detalles.count }}</dd>
+            </dl>
+
+            {% if venta.estado == 'anulada' %}
+            <div class="alert alert-info mb-0">Esta venta ya está anulada.</div>
+            {% else %}
+            <div class="alert alert-warning">
+                <strong>¿Qué pasa al anular?</strong> La venta queda anulada y deja de contar en los ingresos. Sus productos
+                vuelven al inventario. La factura no se borra y esta acción no se puede deshacer.
+            </div>
+
+            <form method="post" action="{% url 'anular_venta' venta.id %}" class="d-flex flex-wrap gap-2 justify-content-end">
+                {% csrf_token %}
+                <a href="{% url 'detalle_venta' venta.id %}" class="btn btn-light border rounded-pill px-4 fw-bold">Volver</a>
+                <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">
+                    <i class="bi bi-x-octagon me-2"></i> Confirmar anulación
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

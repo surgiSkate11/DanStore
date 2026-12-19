@@ -12,3 +12,10 @@ La vista saas_renovar_suscripcion solo acepta POST de superadmin (S5) y vuelve a
     </button>
 </form>
 {% endif %}
+{% if suscripcion %}{% if suscripcion.esta_cancelada %}
+<span class="badge bg-danger-subtle text-danger border ms-1" title="No se renueva; sigue activa hasta su vencimiento">Cancelada</span>
+{% else %}
+<a href="{% url 'saas_cancelar_suscripcion' suscripcion.id %}?next={{ request.path|urlencode }}" class="btn btn-sm btn-light text-danger shadow-sm border ms-1" title="Cancelar suscripción">
+    <i class="bi bi-x-octagon"></i>{% if etiqueta %} Cancelar{% endif %}
+</a>
+{% endif %}{% endif %}

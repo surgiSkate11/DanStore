@@ -9,7 +9,7 @@ from django.contrib import messages
 from django.db.models import Sum, Count, Q
 from django.utils import timezone
 from ventas.models import ESTADOS_COBRADOS, Venta, DetalleVenta
-from ventas.views import RUC_CONSUMIDOR_FINAL
+from ventas.models import RUCS_CONSUMIDOR_FINAL
 from productos.models import Producto
 from .models import Cliente
 from .forms import ClienteForm
@@ -24,7 +24,7 @@ def clientes_de_empresa(empresa):
     if not empresa:
         # filter(empresas=None) devolvería los clientes sin empresa.
         return Cliente.objects.none()
-    return Cliente.objects.filter(empresas=empresa).exclude(ruc_cedula=RUC_CONSUMIDOR_FINAL)
+    return Cliente.objects.filter(empresas=empresa).exclude(ruc_cedula__in=RUCS_CONSUMIDOR_FINAL)
 
 
 @login_required

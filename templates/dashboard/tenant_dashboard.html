@@ -353,7 +353,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var estados = DS.data('estados-data');
     var colorEstado = {
         completada: DS.color.profit, pagado: DS.color.brand, pendiente_pago: DS.color.warning,
-        en_preparacion: DS.color.sky, listo: DS.color.violet, anulada: DS.color.danger
+        en_preparacion: DS.color.sky, listo: DS.color.violet, en_camino: '#14b8a6', anulada: DS.color.danger
     };
     DS.render('#estadosChart', {
         chart: { type: 'donut', height: 300 },

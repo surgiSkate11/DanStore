@@ -28,6 +28,9 @@ from ventas.views import crear_venta
 class VentaFlowTests(TestCase):
     def setUp(self):
         self.empresa = Empresa.objects.create(nombre='Mi Tienda', slug='mi-tienda')
+        # Lote 3a: el plan manda; esta empresa necesita el módulo de ventas en su plan.
+        from empresas.testing import dar_plan_completo
+        dar_plan_completo(self.empresa)
         # Dueño real de la empresa: un superadmin ya no opera ventas (va a dashboard_saas).
         self.user = get_user_model().objects.create_user(
             username='admin',
@@ -100,7 +103,31 @@ class VentaFlowTests(TestCase):
         self.assertEqual(self.producto.stock, 0)  # Empezó con 3, se vendieron 3
         self.assertEqual(self.producto.estado, 'vendido')
 
+    def _vender_como_consumidor_final(self):
+        factory = RequestFactory()
+        request = factory.post(reverse('crear_venta'), {
+            'factura_sin_datos': '1', 'productos': [str(self.producto.id)], 'descuento': '0', 'envio': '0',
+            'otros_gastos': '0', 'metodo_pago': 'efectivo', 'ruc_cliente': '',
+        })
+        SessionMiddleware(lambda req: None).process_request(request)
+        request.session.save()
+        request._messages = FallbackStorage(request)
+        request.user = self.user
+        request.empresa = self.empresa
+        return request, crear_venta(request)
+
+    def test_mas_de_50_como_consumidor_final_no_se_vende_y_avisa(self):
+        # Tienda T5 (SRI): $100 + IVA sin identificar al cliente se rechaza; no queda venta ni cambia el stock.
+        request, response = self._vender_como_consumidor_final()
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Venta.objects.exists())
+        self.assertEqual(Producto.objects.get(pk=self.producto.pk).stock, 3)
+        self.assertIn('Para compras de más de $50 se necesita la cédula o el RUC del cliente.',
+                      [str(m) for m in request._messages])
+
     def test_crear_venta_con_factura_sin_datos_usa_cliente_default(self):
+        # Tienda T5: por debajo del tope de $50 del consumidor final (antes $100).
+        Producto.objects.filter(pk=self.producto.pk).update(precio=Decimal('40.00'))
         factory = RequestFactory()
         request = factory.post(
             reverse('crear_venta'),
@@ -488,7 +515,7 @@ class ConsumidorFinalCompartidoTests(TestCase):
             texto_consumidor_final='Otro nombre de Beto',
         )
         self.vender_sin_datos(self.dueno_b, self.producto_b)
-        compartido = Cliente.objects.get(ruc_cedula='9999999999')
+        compartido = Cliente.objects.get(ruc_cedula='9999999999999')  # Tienda T5: 13 nueves del SRI
         self.assertEqual(compartido.nombre, 'Consumidor Final Cafeteria Beto')
 
     def test_lista_y_detalle_de_a_no_muestran_el_nombre_que_puso_b(self):
@@ -1160,6 +1187,7 @@ class IntegridadVentaTests(GastosVentaBase):
         casos = {'sin token': {}, 'vacío': {'token_envio': ''}, 'texto': {'token_envio': 'no-es-uuid'}}
         for nombre, extra in casos.items():
             with self.subTest(caso=nombre):
+                Venta.objects.update(origen='sheets')  # limpieza entre casos: solo se borran las de Sheets
                 Venta.objects.all().delete()
                 Producto.objects.filter(pk=self.producto.pk).update(stock=3, estado='disponible')
                 with self.assertLogs('ventas.views', level='WARNING') as registro:

@@ -27,7 +27,7 @@ from ventas.pedidos import (
 from ventas.tests_comprobante import ComprobanteBase, archivo
 
 CLAVE = 'Clave-prueba-123'
-ACCIONES = ('confirmar_pago', 'rechazar_pago', 'aceptar_efectivo', 'avanzar', 'cancelar')
+ACCIONES = ('confirmar_pago', 'rechazar_pago', 'aceptar_efectivo', 'avanzar', 'despachar', 'cancelar')
 
 
 class PanelBase(ComprobanteBase):
@@ -75,6 +75,8 @@ class PanelBase(ComprobanteBase):
     def pedido_de_otra_empresa(self):
         """Pedido por transferencia de otra empresa, con su comprobante pendiente."""
         otra, dueno_otra = crear_empresa_con_dueno('rival')
+        from empresas.models import AjustesTienda
+        AjustesTienda.objects.create(empresa=otra, exige_cuenta=False)  # pedido sin cuenta (Tienda T4a)
         producto = self.crear_producto(otra, 'Torta rival', '7.00', stock=4)
         url = reverse('pedido_crear', args=[otra.slug])
         respuesta = Client().post(url, self.datos(producto=producto), REMOTE_ADDR='203.0.113.99')
@@ -427,13 +429,14 @@ class AvanzarTests(PanelBase):
         self.assertEqual(
             {(a, e): t.hasta for (a, e), t in TRANSICIONES_PEDIDO.items() if a == 'avanzar'},
             {('avanzar', 'pagado'): 'en_preparacion', ('avanzar', 'en_preparacion'): 'listo',
-             ('avanzar', 'listo'): 'completada'},
+             ('avanzar', 'listo'): 'completada', ('avanzar', 'en_camino'): 'completada'},  # Tienda T4b
         )
         self.assertEqual(
             sorted(e for (a, e) in TRANSICIONES_PEDIDO if a == 'cancelar'),
-            ['en_preparacion', 'listo', 'pagado', 'pendiente_pago'],
+            ['en_camino', 'en_preparacion', 'listo', 'pagado', 'pendiente_pago'],
         )
-        self.assertEqual(set(ESTADOS_CON_STOCK_RETENIDO), {'pagado', 'en_preparacion', 'listo', 'completada'})
+        self.assertEqual(set(ESTADOS_CON_STOCK_RETENIDO),
+                         {'pagado', 'en_preparacion', 'listo', 'en_camino', 'completada'})
 
     def test_las_acciones_que_ofrece_el_panel_salen_de_la_misma_tabla(self):
         comprobante = self.venta.comprobantes.get()
@@ -600,19 +603,18 @@ class EstadoSoloPorElPanelTests(PanelBase):
     def test_el_admin_de_venta_muestra_el_estado_solo_de_lectura(self):
         self.assertIn('estado', admin.site._registry[Venta].readonly_fields)
 
-    def test_el_editor_generico_de_venta_no_tiene_el_campo_estado_y_no_lo_acepta(self):
+    def test_el_editor_generico_no_edita_ventas_ni_su_estado(self):
+        # Lote 3c (S5): las facturas son de solo lectura en el CRUD genérico (antes se editaban sin el estado).
         cliente = self._superadmin()
         url = reverse('saas_editar_registro', args=['ventas', 'venta', self.venta.pk])
+        lista = reverse('saas_listar_registros', args=['ventas', 'venta'])
         respuesta = cliente.get(url)
-        self.assertEqual(respuesta.status_code, 200)
-        formulario = respuesta.context['form']
-        self.assertNotIn('estado', formulario.fields)
-        self.assertIn('notas', formulario.fields)
-        datos = {campo: formulario.initial.get(campo) for campo in formulario.fields}
-        datos = {campo: ('' if valor is None else valor) for campo, valor in datos.items()}
-        datos.update({'estado': 'listo', 'notas': 'cambio de prueba'})
-        cliente.post(url, datos)
-        self.assertEqual(Venta.objects.get(pk=self.venta.pk).notas, 'cambio de prueba')  # la edición sí se guardó
+        self.assertRedirects(respuesta, lista, fetch_redirect_response=False)
+        notas_antes = Venta.objects.get(pk=self.venta.pk).notas
+        respuesta = cliente.post(url, {'estado': 'listo', 'notas': 'cambio de prueba'}, follow=True)
+        self.assertIn('Las facturas no se editan ni se borran desde aquí',
+                      ' '.join(str(m) for m in respuesta.context['messages']))
+        self.assertEqual(Venta.objects.get(pk=self.venta.pk).notas, notas_antes)
         self.assertEqual(self.estado(), 'pendiente_pago')
 
     def test_otro_modelo_sigue_editandose_con_todos_sus_campos(self):
@@ -627,8 +629,8 @@ class EstadoSoloPorElPanelTests(PanelBase):
 class MatrizDeTransicionesTests(PanelBase):
     """Matriz completa estado × acción × método de pago contra una especificación escrita aparte de la tabla."""
 
-    ESTADOS = ('pendiente_pago', 'pagado', 'en_preparacion', 'listo', 'completada', 'anulada')
-    RETIENEN = ('pagado', 'en_preparacion', 'listo', 'completada')
+    ESTADOS = ('pendiente_pago', 'pagado', 'en_preparacion', 'listo', 'en_camino', 'completada', 'anulada')
+    RETIENEN = ('pagado', 'en_preparacion', 'listo', 'en_camino', 'completada')
     VALIDAS = {
         ('pendiente_pago', 'confirmar_pago', 'transferencia'): 'pagado',
         ('pendiente_pago', 'rechazar_pago', 'transferencia'): 'pendiente_pago',
@@ -638,7 +640,8 @@ class MatrizDeTransicionesTests(PanelBase):
         VALIDAS[('pagado', 'avanzar', _metodo)] = 'en_preparacion'
         VALIDAS[('en_preparacion', 'avanzar', _metodo)] = 'listo'
         VALIDAS[('listo', 'avanzar', _metodo)] = 'completada'
-        for _estado in ('pendiente_pago', 'pagado', 'en_preparacion', 'listo'):
+        VALIDAS[('en_camino', 'avanzar', _metodo)] = 'completada'  # Tienda T4b
+        for _estado in ('pendiente_pago', 'pagado', 'en_preparacion', 'listo', 'en_camino'):
             VALIDAS[(_estado, 'cancelar', _metodo)] = 'anulada'
 
     def preparar(self, estado, metodo):
@@ -654,7 +657,10 @@ class MatrizDeTransicionesTests(PanelBase):
                     with self.subTest(estado=estado, accion=accion, metodo=metodo):
                         self.preparar(estado, metodo)
                         self.accion(accion)
-                        esperado = self.VALIDAS.get((estado, accion, metodo), estado)
+                        validas = dict(self.VALIDAS)
+                        if self.venta.tipo_entrega == 'domicilio':  # Tienda T4b: despachar solo a domicilio
+                            validas[('listo', 'despachar', metodo)] = 'en_camino'
+                        esperado = validas.get((estado, accion, metodo), estado)
                         self.assertEqual(self.estado(), esperado)
                         retenido = 1 if esperado in self.RETIENEN else 0
                         self.assertEqual(self.stock(), 10 - retenido)
@@ -828,3 +834,42 @@ class PreservacionTests(PanelBase):
 
     def test_la_lista_de_ventas_sigue_mostrando_el_pedido(self):
         self.assertEqual(self.client.get(reverse('lista_ventas')).status_code, 200)
+
+
+class EnCaminoTests(PanelBase):
+    """Tienda T4b (S5): «en camino» para pedidos a domicilio; el stock sigue descontado; se entrega o se cancela."""
+
+    def a_domicilio_listo(self):
+        Venta.objects.filter(pk=self.venta.pk).update(
+            tipo_entrega='domicilio', direccion_entrega='Av. 1 y Calle 2', metodo_pago='transferencia', estado='listo')
+        Producto.objects.filter(pk=self.pan.pk).update(stock=9)
+
+    def test_un_pedido_a_domicilio_listo_pasa_a_en_camino_y_luego_a_entregado(self):
+        self.a_domicilio_listo()
+        self.accion('despachar')
+        self.assertEqual((self.estado(), self.stock()), ('en_camino', 9))
+        self.accion('avanzar')
+        self.assertEqual((self.estado(), self.stock()), ('completada', 9))
+
+    def test_cancelar_en_camino_devuelve_el_stock(self):
+        self.a_domicilio_listo()
+        self.accion('despachar')
+        self.accion('cancelar')
+        self.assertEqual((self.estado(), self.stock()), ('anulada', 10))
+
+    def test_un_pedido_para_retirar_no_se_despacha(self):
+        Venta.objects.filter(pk=self.venta.pk).update(tipo_entrega='retiro', estado='listo')
+        self.accion('despachar')
+        self.assertEqual(self.estado(), 'listo')
+
+    def test_el_cliente_ve_nombres_claros_del_estado(self):
+        from .pedidos import estado_para_cliente
+        casos = {('pendiente_pago', 'retiro'): 'Recibido', ('pagado', 'retiro'): 'Confirmado',
+                 ('en_preparacion', 'retiro'): 'Preparando', ('listo', 'retiro'): 'Listo para retirar',
+                 ('listo', 'domicilio'): 'Listo para enviar', ('en_camino', 'domicilio'): 'En camino',
+                 ('completada', 'retiro'): 'Entregado', ('anulada', 'domicilio'): 'Cancelado'}
+        for (estado, entrega), texto in casos.items():
+            with self.subTest(estado=estado, entrega=entrega):
+                self.assertEqual(estado_para_cliente(Venta(estado=estado, tipo_entrega=entrega)), texto)
+        respuesta = self.client.get(reverse('pedido_publico', args=[self.venta.empresa.slug, self.venta.token]))
+        self.assertContains(respuesta, estado_para_cliente(self.venta))

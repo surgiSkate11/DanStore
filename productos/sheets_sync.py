@@ -393,7 +393,9 @@ def sincronizar_sheets(request):
                             # eliminar las ventas/facturas asociadas
                             if producto_existente.estado == 'vendido' and estado != 'vendido':
                                 # Buscar detalles de venta asociados a este producto
+                                # Lote 3c (S5): solo facturas creadas por la sincronización; las del sistema se anulan.
                                 detalles = DetalleVenta.objects.filter(
+                                    venta__origen='sheets',
                                     producto=producto_existente,
                                     venta__empresa=request.empresa,
                                 )
@@ -527,6 +529,7 @@ def sincronizar_sheets(request):
             
             # Buscar detalles de venta de estos productos
             detalles_inconsistentes = DetalleVenta.objects.filter(
+                venta__origen='sheets',  # Lote 3c (S5): las facturas del sistema no se borran
                 producto_id__in=productos_no_vendidos,
                 venta__empresa=request.empresa,
             )
