@@ -1083,6 +1083,36 @@
             to { opacity: 1; transform: translateY(0); }
         }
 
+        /* ============================================================
+           Tienda T7 (S10): temas, tipografía y variantes por tienda (solo CSS: sin costo de rendimiento)
+        ============================================================ */
+        .tema-moderno .product-card { border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,.08); }
+        .tema-minimal .product-card { border-radius: 4px; box-shadow: none; border: 1px solid var(--border); }
+        .tema-minimal .hero-grain, .tema-minimal .hero-overlay { display: none; }
+        .tema-minimal .hero-section { min-height: 320px; }
+        .tema-calido { --surface: color-mix(in srgb, #f3e3cf 45%, var(--surface)); }
+        .tema-calido .product-card { border-radius: 14px; }
+        body.letra-moderna { --font-display: 'DM Sans', system-ui, sans-serif; }
+        body.letra-redondeada { --font-display: ui-rounded, 'Nunito', system-ui, sans-serif;
+                                --font-body: ui-rounded, 'Nunito', system-ui, sans-serif; }
+        .tarjetas-compacta .product-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+        .tarjetas-lista .product-grid { grid-template-columns: 1fr; }
+        .tarjetas-lista .product-card { display: grid; grid-template-columns: 104px 1fr; align-items: center; }
+        .tarjetas-lista .product-img-wrap { aspect-ratio: 1; height: 100%; }
+        .hero-banner-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        /* Aparición al hacer scroll (la activa el JS solo si el cliente acepta movimiento) */
+        .reveal { opacity: 0; transform: translateY(16px); transition: opacity .5s ease, transform .5s ease; }
+        .reveal.visible { opacity: 1; transform: none; }
+        /* Reducir movimiento: lo pide el cliente en su sistema o lo apaga la tienda */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+                                     transition-duration: .01ms !important; scroll-behavior: auto !important; }
+            .reveal { opacity: 1 !important; transform: none !important; }
+        }
+        body.sin-animaciones *, body.sin-animaciones *::before, body.sin-animaciones *::after {
+            animation: none !important; transition: none !important; }
+        body.sin-animaciones .reveal { opacity: 1; transform: none; }
+
         /* Pulse animation for cart badge */
         @keyframes pulse {
             0%, 100% { transform: scale(1); }
@@ -1113,7 +1143,7 @@
         document.documentElement.style.setProperty('--brand-ink', getContrastColor('{{ empresa.color_primario|color_marca_seguro }}'));
     </script>
 </head>
-<body>
+<body class="tema-{{ ajustes_tienda.tema }} letra-{{ ajustes_tienda.tipografia }} tarjetas-{{ ajustes_tienda.tarjetas }} portada-{{ ajustes_tienda.portada }}{% if not ajustes_tienda.animaciones %} sin-animaciones{% endif %}">
 
 {% if suspendida %}
 <!-- ===================== SUSPENDED STATE ===================== -->
@@ -1190,6 +1220,7 @@
 
 <!-- HERO -->
 <section class="hero-section">
+    {% if ajustes_tienda.portada == 'banner' and empresa.hero_image %}<img class="hero-banner-img" src="{{ empresa.hero_image.url }}" alt="" fetchpriority="high">{% endif %}
     <div class="hero-grain"></div>
     <div class="hero-overlay"></div>
     <div class="hero-content">
@@ -1483,6 +1514,20 @@
             if (Object.hasOwn(productsMap, id) && qty > 0 && qty < 100) state.cart[id] = { ...productsMap[id], qty };
         }
         if (Object.keys(state.cart).length) renderCart();
+    });
+
+    // Tienda T7: aparición al hacer scroll, solo si la tienda la tiene activa y el cliente no pidió reducir movimiento.
+    window.addEventListener('DOMContentLoaded', () => {
+        const animar = !document.body.classList.contains('sin-animaciones')
+            && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window;
+        if (!animar) return;
+        const observador = new IntersectionObserver((entradas) => {
+            for (const e of entradas) if (e.isIntersecting) { e.target.classList.add('visible'); observador.unobserve(e.target); }
+        }, { rootMargin: '0px 0px -40px 0px' });
+        document.querySelectorAll('.product-card:nth-child(n+9), .hero-content, footer').forEach((el) => {
+            el.classList.add('reveal');
+            observador.observe(el);
+        });
     });
 
     // Build product data from DOM

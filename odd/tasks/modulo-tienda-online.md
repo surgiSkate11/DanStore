@@ -15,6 +15,9 @@ Fuentes: pedido de Fases 1-4 y objetivo "sin IA de pago" (L1-L4). Diagnóstico d
 - S8 (un solo motor): "Ambos canales usan el mismo motor de facturación, inventario y numeración. No dupliques lógica." "La confirmación y la facturación son atómicas e idempotentes".
 - S9 (pruebas): "Implementación con pruebas automatizadas de ambos flujos: venta presencial, y pedido online con total, envío, factura y correo."
 
+- S10 (Fase 4, temas): "Plantillas o temas base distintos. Colores, tipografías, logo, banner e imágenes. Variantes de diseño para el catálogo, las tarjetas de producto y la portada. Transiciones y animaciones suaves y modernas (aparición al hacer scroll, hover en productos, carrito animado), sin afectar el rendimiento. Respeta la opción de "reducir movimiento" del usuario. Diseño responsive, con prioridad en celular."
+- S11 (Fase 4, dominio): "Por ahora NO implementar dominios propios por empresa. [...] Deja el campo del dominio personalizado preparado en el modelo para el futuro y dime qué implicaría hacerlo (DNS, certificados SSL, costo, hosting en Render)." Entregable: "propuesta de qué se puede personalizar, con cuáles plantillas, y lo que corresponde a cada plan."
+
 ## Tasks
 
 - T1 · S1, S2 · horarios al módulo, umbral de stock fuera de la tienda, guía inicial solo con módulos del plan · commit: ver T3 (mismo commit)
@@ -23,6 +26,8 @@ Fuentes: pedido de Fases 1-4 y objetivo "sin IA de pago" (L1-L4). Diagnóstico d
 - T4 · S4, S5 · checkout de una pantalla con total y envío, estados legibles + en camino, enlace wa.me · commit: este commit (T4a: cuenta, zona, total con envío, wa.me con total; T4b "en camino" pendiente)
 - T5 · S7, S8 · factura por correo al confirmar, reenviar, consumidor final SRI, motor único de stock · commit: este commit (factura por correo, reenviar, consumidor final 13 nueves y tope $50 en ambos canales; motor único de stock pendiente)
 - T6 · S9 · pruebas de punta a punta de ambos canales y verificación independiente · commit: pendiente
+
+- T7 · S10, S11 · temas, tipografía y variantes en el módulo; animaciones con reducir movimiento; campo de dominio sin activar; documento de propuesta por plan · commit: este commit
 
 ## Log
 
@@ -37,3 +42,4 @@ Fuentes: pedido de Fases 1-4 y objetivo "sin IA de pago" (L1-L4). Diagnóstico d
 - L12 (observaciones GGA de 68f8bb4): la factura sale por enviar_correo_saas (SMTP del panel); reenviar rechaza pendientes y anuladas; «Ver cliente» oculto para consumidor final; RUCS_CONSUMIDOR_FINAL en ventas/models. Pendiente anotado: los sorteos no filtran por ventas cobradas (previo). 618 OK.
 - L13: T4b «en camino» (solo domicilio, cuenta como cobrado y retiene stock; cancelar devuelve el stock) y nombres para el cliente (Recibido, Confirmado, Preparando, Listo para retirar/enviar, En camino, Entregado, Cancelado). Pruebas que fijaban las listas de estados actualizadas. 633 OK.
 - L14 (T6, verificación independiente): sin bloqueadores de aislamiento ni de sesión. Corregidos: en camino en el tablero de hoy; los nueves del consumidor final no crean ni renombran su ficha; zona con dígitos no ASCII o gigantes da 400; el correo de la factura nunca da 500 tras el commit; cédulas de puros nueves no evaden el tope de $50; JS: redirección sin '//' y Object.hasOwn. Pendientes de decisión del dueño: exige_cuenta por defecto en tiendas existentes; nombre del negocio en el perfil. Anotados (bajos): validate_password, límite por cuenta, verificar correo, recuperar contraseña, SMTP síncrono. 638 OK.
+- L15: T7 Fase 4: temas (4), tipografías (3), tarjetas (3), portada (2), animaciones con reducir movimiento (antes no se respetaba), dominio propio validado y único sin enrutar; menú del grupo Tienda con Diseño/Entrega/Horarios/Cuentas. Prueba del asistente ajustada: confirmar deja el envío de la factura en on_commit, pero no avisa por WhatsApp. Suite completa: 1258 OK.
