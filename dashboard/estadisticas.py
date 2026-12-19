@@ -37,6 +37,7 @@ COLUMNAS_PEDIDOS_HOY = (
     ('pagado', 'Pagado'),
     ('en_preparacion', 'En preparación'),
     ('listo', 'Listo'),
+    ('en_camino', 'En camino'),  # Tienda T4b
 )
 # Tarjetas visibles por columna; el resto se cuenta ("y N más") y se ve en el panel de pedidos.
 MAX_TARJETAS_POR_COLUMNA = 8
