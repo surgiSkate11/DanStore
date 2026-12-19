@@ -16,7 +16,7 @@ class InicioSinRepetidosTests(TestCase):
         # Con un plan que incluye ventas, productos, clientes y reportes: es lo que antes
         # llenaba el Inicio de accesos repetidos.
         plan = Plan.objects.create(nombre='Plan completo')
-        for codigo in ('ventas', 'productos', 'clientes', 'reportes'):
+        for codigo in ('ventas', 'productos', 'clientes', 'reportes', 'tienda'):  # con tienda: la guía tiene pasos
             modulo, _ = ModuloSaaS.objects.get_or_create(codigo=codigo, defaults={'nombre': codigo.title()})
             plan.modulos.add(modulo)
         cls.empresa.suscripcion.plan = plan
