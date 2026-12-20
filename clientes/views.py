@@ -147,7 +147,14 @@ def crear_cliente(request):
             # Asociar la empresa (multitenancy)
             if hasattr(request, 'empresa') and request.empresa:
                 cliente.empresas.add(request.empresa)
-            
+                # Tienda T10: su cuenta de la tienda se crea sola; la clave temporal sale en su próxima factura.
+                from clientes.cuentas import asegurar_acceso_tienda
+                from ventas.auditoria import auditar
+                cuenta, codigo = asegurar_acceso_tienda(request.empresa, cliente)
+                if codigo:
+                    auditar(request.empresa, request.user, 'acceso_tienda', cuenta,
+                            f'Clave temporal de la tienda para {cliente.nombre}', {'origen': 'automatico'})
+
             return redirect('lista_clientes')
         else:
             form_errors_to_messages(request, form)

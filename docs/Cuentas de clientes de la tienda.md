@@ -6,23 +6,34 @@ Cada tienda (empresa) tiene sus propias cuentas de clientes. Una cuenta de clien
 
 El personal (`User` + `UserProfile.empresa`) y los clientes (`CuentaCliente.empresa`) son modelos distintos.
 
-## Quién crea la cuenta: solo el personal
+## Quién crea la cuenta: el sistema, automáticamente
 
-**No hay registro libre en la tienda.** La cuenta la crea el personal autorizado desde el sistema:
+**No hay registro libre en la tienda** y el cajero **no tiene que hacer nada extra**:
 
-1. **Registrar al cliente.** El cajero registra al cliente como siempre, en **Clientes → Nuevo cliente**, o desde la venta. La cédula es única en todo el sistema.
-2. **Dar acceso a la tienda.** En la ficha del cliente, o en el detalle de una venta, toca **Dar acceso a la tienda**.
-   - **Qué se crea:** la cuenta con la **cédula** como usuario y una **clave temporal** aleatoria.
-   - **Quién puede hacerlo:** quien tiene permiso para crear clientes, y solo si el plan incluye la tienda.
-3. **Sin duplicados.** La base de datos exige **una sola cuenta por cédula** y una por correo en cada tienda.
-   - La cédula se normaliza: mayúsculas, sin espacios ni guiones.
-   - Si el cliente ya tiene cuenta, se reutiliza; nunca se crea otra.
-4. **Entrega.** La factura impresa trae las instrucciones:
+1. **Cuándo se crea.** La cuenta del cliente en la tienda se crea **sola** en dos momentos:
+   - cuando el cajero registra un cliente con cédula, en **Clientes → Nuevo cliente**;
+   - cuando le vende a un cliente con cédula, incluso si lo crea en ese momento desde la venta.
+
+   Solo pasa si el plan incluye la tienda y no es consumidor final. El usuario es la **cédula**.
+2. **Sin duplicados.** La base de datos exige **una sola cuenta por cédula** y una por correo en cada tienda. La cédula se normaliza: mayúsculas, sin espacios ni guiones.
+3. **Entrega.** La factura trae las instrucciones:
    - "Ingresa en `<tienda>/ingresar/`";
    - "Usuario: tu número de cédula";
    - "Clave temporal: `K7QM-2XPA`".
-5. **Primer acceso.** El cliente ingresa con su cédula y la clave temporal. El sistema **no lo deja entrar todavía**: le pide **crear su propia contraseña**, dos veces. Recién ahí queda dentro.
-6. **Accesos siguientes.** Entra con su **cédula o correo** y su contraseña. Solo ve los productos, precios y promociones de esa tienda.
+4. **Primer acceso.** El cliente entra con su cédula y la clave temporal, y el sistema le pide **crear su propia contraseña** antes de dejarlo pasar.
+5. **Accesos siguientes.** Entra con su **cédula o correo** y su contraseña. El login es solo el formulario. Solo ve los productos, precios y promociones de esa tienda.
+
+### Cuándo se genera una clave temporal (y cuándo no)
+
+| Situación de la cuenta | Al registrar o venderle |
+| --- | --- |
+| No tiene cuenta | Se crea la cuenta con una clave temporal |
+| Pendiente, clave vigente | Se reutiliza **la misma** clave: todas sus facturas de esa semana muestran la misma |
+| Pendiente, clave vencida | Se genera una nueva |
+| **Activa** (ya creó su contraseña) | **Nunca** se genera una clave. La factura no trae nada |
+| Desactivada | No se toca |
+
+Si el cliente entra con su contraseña y tenía pendiente una clave de recuperación, esa clave **se anula sola**.
 
 ## Por qué una clave temporal y no una contraseña impresa
 
@@ -46,7 +57,7 @@ La ficha del cliente muestra el estado de su cuenta y las acciones disponibles:
 
 | Estado | Acciones |
 | --- | --- |
-| Sin cuenta en la tienda | **Dar acceso a la tienda** |
+| Sin cuenta (clientes anteriores a esta función) | **Crear acceso a la tienda** |
 | Pendiente de activar (o con la clave vencida) | **Clave temporal nueva** (anula la anterior) |
 | Cuenta activa | **Clave temporal nueva**, para recuperar el acceso |
 | Cualquier estado con cuenta | **Desactivar / Reactivar acceso** |

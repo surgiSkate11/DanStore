@@ -13,7 +13,7 @@ from empresas.models import Empresa
 from empresas.modulos import tienda_abierta
 
 from .cuentas import (
-    autenticar, cerrar_sesion, cuenta_en_primer_acceso, establecer_contrasena, iniciar_sesion,
+    autenticar, cerrar_sesion, cuenta_en_primer_acceso, descartar_clave_temporal, establecer_contrasena, iniciar_sesion,
     marcar_primer_acceso, verificar_clave_temporal,
 )
 from .forms_tienda import CrearContrasenaForm, IngresoClienteForm
@@ -44,6 +44,7 @@ def tienda_ingresar(request, slug):
         usuario, clave = form.cleaned_data['usuario'], form.cleaned_data['password']
         cuenta = autenticar(empresa, usuario, clave)
         if cuenta is not None:
+            descartar_clave_temporal(cuenta)
             iniciar_sesion(request, cuenta)
             return _destino(empresa)
         temporal = verificar_clave_temporal(empresa, usuario, clave)

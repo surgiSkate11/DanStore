@@ -33,6 +33,7 @@ Fuentes: pedido de Fases 1-4 y objetivo "sin IA de pago" (L1-L4). Diagnóstico d
 - T7 · S10, S11 · temas, tipografía y variantes en el módulo; animaciones con reducir movimiento; campo de dominio sin activar; documento de propuesta por plan · commit: este commit
 - T8 · S12, S13 · alta por el cajero con cédula y código de activación en la factura; activación; registro sin duplicados; ingreso con cédula o correo · commit: este commit (en integracion/entrega-final)
 - T9 · S14 · sin registro libre; primer acceso con cédula + clave temporal en el ingreso; gestión en la ficha (estado, clave nueva, desactivar); recuperación por clave temporal sin bloquear la contraseña actual · commit: este commit (en integracion/entrega-final)
+- T10 · S14 · alta automática al registrar o venderle; reglas para no generar claves de más; login solo el formulario; entrar con la contraseña anula una clave de recuperación · commit: este commit (en integracion/entrega-final)
 
 ## Log
 
@@ -50,3 +51,4 @@ Fuentes: pedido de Fases 1-4 y objetivo "sin IA de pago" (L1-L4). Diagnóstico d
 - L15: T7 Fase 4: temas (4), tipografías (3), tarjetas (3), portada (2), animaciones con reducir movimiento (antes no se respetaba), dominio propio validado y único sin enrutar; menú del grupo Tienda con Diseño/Entrega/Horarios/Cuentas. Prueba del asistente ajustada: confirmar deja el envío de la factura en on_commit, pero no avisa por WhatsApp. Suite completa: 1258 OK.
 - L16 (T8): el cajero da acceso con la cédula; código de activación de un solo uso (7 días, cifrado, 5 intentos) en la factura en lugar de contraseña (OWASP ASVS 2.5.1); activación crea la contraseña; cédula única por empresa y obligatoria en el registro (sin duplicados entre los dos caminos); ingreso con cédula o correo; la cédula de la cuenta se usa en el pedido si no la escribe. Doc: docs/Cuentas de clientes de la tienda.md.
 - L17 (T9): registro libre eliminado; el ingreso acepta la clave temporal y lleva a «Crea tu contraseña» (15 min, ligado a la clave vigente); recuperación por el personal; desactivar/reactivar; verificación de T8: D1 (500 con acentos), D3 (cédula normalizada), D4 (alta simultánea) corregidos; D2/D5 dejan de aplicar sin registro libre.
+- L18 (pedido del dueño, 2026-12-19): "no quiero el mensaje pidela en caja, simplemente el login, hay q tener precaucion al ingresar ya q qué pasa cuando usuario se logea se le seguirá creando claves temporales o qué?, hay coasas q se pueden automatizar como el acceso a la tienda". Resuelto en T10.

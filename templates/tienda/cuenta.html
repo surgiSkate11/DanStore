@@ -46,7 +46,6 @@
         <p class="sub">Tu clave temporal es correcta. Elige una contraseña propia para entrar a {{ empresa.nombre }}.</p>
     {% else %}
         <h1>Ingresa a tu cuenta</h1>
-        <p class="sub">Usa tu cédula o tu correo. La primera vez, usa la clave temporal de tu factura.</p>
     {% endif %}
 
     {% if error %}<p class="aviso" role="alert">{{ error }}</p>{% endif %}
@@ -61,9 +60,6 @@
         <button type="submit">{% if modo == 'activacion' %}Guardar y entrar{% else %}Ingresar{% endif %}</button>
     </form>
 
-    {% if modo != 'activacion' %}
-    <p class="alterna">¿No tienes cuenta o olvidaste tu contraseña? Pídela en caja de {{ empresa.nombre }}: te dan una clave temporal.</p>
-    {% endif %}
 </main>
 </body>
 </html>

@@ -106,18 +106,50 @@ def dar_acceso_desde_caja(empresa, cliente):
     if not cedula or es_consumidor_final(cedula) or solo_nueves(cedula):
         raise AccesoRechazado('El consumidor final no puede tener cuenta.')
     with transaction.atomic():
-        cuenta = CuentaCliente.objects.select_for_update().filter(empresa=empresa, cedula=cedula).first()
-        if cuenta is None:
-            try:
-                with transaction.atomic():
-                    # El correo de la ficha Cliente NO se copia: la ficha se comparte entre empresas (aislamiento).
-                    cuenta = CuentaCliente.objects.create(
-                        empresa=empresa, nombre=cliente.nombre[:120], telefono=(cliente.telefono or '')[:25],
-                        cedula=cedula, origen='cajero', password=make_password(None), cliente=cliente)
-            except IntegrityError:  # otra caja la creó en el mismo instante: se usa esa
-                cuenta = CuentaCliente.objects.select_for_update().get(empresa=empresa, cedula=cedula)
+        cuenta = _cuenta_bloqueada_o_nueva(empresa, cliente, cedula)
         restablecida = cuenta.tiene_contrasena
         return cuenta, generar_codigo(cuenta), restablecida
+
+
+def _cuenta_bloqueada_o_nueva(empresa, cliente, cedula):
+    cuenta = CuentaCliente.objects.select_for_update().filter(empresa=empresa, cedula=cedula).first()
+    if cuenta is not None:
+        return cuenta
+    try:
+        with transaction.atomic():
+            # El correo de la ficha Cliente NO se copia: la ficha se comparte entre empresas (aislamiento).
+            return CuentaCliente.objects.create(
+                empresa=empresa, nombre=cliente.nombre[:120], telefono=(cliente.telefono or '')[:25],
+                cedula=cedula, origen='cajero', password=make_password(None), cliente=cliente)
+    except IntegrityError:  # otra caja la creó en el mismo instante: se usa esa
+        return CuentaCliente.objects.select_for_update().get(empresa=empresa, cedula=cedula)
+
+
+def asegurar_acceso_tienda(empresa, cliente):
+    """Tienda T10: al registrar al cliente o venderle, su cuenta de la tienda se crea sola.
+
+    Reglas para no generar claves de más: una cuenta activa (ya creó su contraseña) o desactivada no se toca;
+    una pendiente con clave vigente conserva LA MISMA clave; solo si venció se emite otra. Devuelve
+    (cuenta, codigo_nuevo) o (None, None) si no corresponde (sin módulo tienda, consumidor final, sin cédula).
+    """
+    from empresas.modulos import empresa_tiene_modulo
+    from ventas.models import es_consumidor_final, solo_nueves
+    cedula = normalizar_cedula(getattr(cliente, 'ruc_cedula', ''))
+    if (cliente is None or not cedula or es_consumidor_final(cedula) or solo_nueves(cedula)
+            or not empresa_tiene_modulo(empresa, 'tienda')):
+        return None, None
+    with transaction.atomic():
+        cuenta = _cuenta_bloqueada_o_nueva(empresa, cliente, cedula)
+        if not cuenta.activa or cuenta.tiene_contrasena or codigo_vigente(cuenta):
+            return cuenta, None
+        return cuenta, generar_codigo(cuenta)
+
+
+def descartar_clave_temporal(cuenta):
+    """Al entrar con su contraseña, una clave de recuperación pendiente ya no hace falta: se anula."""
+    if cuenta.codigo_activacion:
+        CuentaCliente.objects.filter(pk=cuenta.pk).update(codigo_activacion='', codigo_vence=None,
+                                                          intentos_activacion=0)
 
 
 def verificar_clave_temporal(empresa, usuario, codigo):

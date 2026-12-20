@@ -11,7 +11,7 @@ MENSAJE_OBLIGATORIO = 'Este dato es obligatorio.'
 class IngresoClienteForm(forms.Form):
     usuario = forms.CharField(label='Cédula o correo', max_length=254,
                               error_messages={'required': MENSAJE_OBLIGATORIO})
-    password = forms.CharField(label='Contraseña o clave temporal', widget=forms.PasswordInput,
+    password = forms.CharField(label='Contraseña', widget=forms.PasswordInput,
                                error_messages={'required': MENSAJE_OBLIGATORIO})
 
 

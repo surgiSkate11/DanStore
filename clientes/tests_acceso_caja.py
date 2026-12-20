@@ -133,7 +133,7 @@ class GestionPorElCajeroTests(Base):
         respuesta = self.dar_acceso()
         self.assertTrue(any(m.startswith('Clave temporal nueva lista.') for m in self.mensajes(respuesta)))
         temporal = self.cuenta().codigo_activacion
-        self.assertEqual(self.ingresar(CLAVE).status_code, 302)  # su contraseña sigue sirviendo hasta usar la nueva
+        self.assertTrue(self.cuenta().tiene_contrasena)  # la clave temporal no borra su contraseña actual
         self.primer_acceso(temporal, clave='Nueva-clave-789')
         self.assertContains(self.ingresar(CLAVE), ERROR_INGRESO)
         self.assertEqual(self.ingresar('Nueva-clave-789').status_code, 302)
@@ -285,3 +285,94 @@ class RegresionesDeLaVerificacionTests(Base):
             crear_cuenta(self.empresa, 'Otra', '', '', CLAVE, cedula='AB 12345')
         respuesta = self.ingresar(cuenta.codigo_activacion, usuario='ab12345')
         self.assertRedirects(respuesta, reverse('tienda_activar', args=[self.empresa.slug]), fetch_redirect_response=False)
+
+
+class AccesoAutomaticoTests(Base):
+    """Tienda T10: la cuenta se crea sola al registrar al cliente o al venderle; nunca se regeneran claves de más."""
+
+    def vender(self, cliente=None, sin_datos=False):
+        import uuid
+        from productos.models import Producto, TipoProducto
+        tipo, _ = TipoProducto.objects.get_or_create(empresa=self.empresa, nombre='Pan')
+        producto = Producto.objects.create(empresa=self.empresa, nombre=f'Pan {uuid.uuid4().hex[:6]}',
+                                           tipo_producto=tipo, precio=Decimal('2.00'), stock=5, estado='disponible')
+        datos = {'descuento': '0', 'envio': '0', 'otros_gastos': '0', 'descripcion_otros': '', 'notas': '',
+                 'metodo_pago': 'efectivo', 'ruc_cliente': '', 'productos': [str(producto.pk)],
+                 'token_envio': str(uuid.uuid4())}
+        if sin_datos:
+            datos['factura_sin_datos'] = '1'
+        else:
+            datos['cliente_id'] = str((cliente or self.cliente).pk)
+        self.client.force_login(self.dueno)
+        self.client.post(reverse('crear_venta'), datos)
+        return Venta.objects.filter(empresa=self.empresa).latest('id')
+
+    def factura(self, venta):
+        self.client.force_login(self.dueno)
+        return self.client.get(reverse('factura_pdf', args=[venta.pk]), {'html': '1'}).content.decode()
+
+    def test_venderle_a_un_cliente_sin_cuenta_la_crea_y_la_factura_trae_la_clave(self):
+        venta = self.vender()
+        cuenta = self.cuenta()
+        self.assertFalse(cuenta.tiene_contrasena)
+        self.assertIn(formatear_codigo(cuenta.codigo_activacion), self.factura(venta))
+
+    def test_una_segunda_venta_reusa_la_misma_clave_mientras_esta_vigente(self):
+        self.vender()
+        primera = self.cuenta().codigo_activacion
+        venta = self.vender()
+        self.assertEqual(self.cuenta().codigo_activacion, primera)
+        self.assertIn(formatear_codigo(primera), self.factura(venta))
+
+    def test_si_la_clave_vencio_sin_usarse_la_proxima_venta_trae_una_nueva(self):
+        self.vender()
+        vieja = self.cuenta().codigo_activacion
+        CuentaCliente.objects.filter(pk=self.cuenta().pk).update(codigo_vence=timezone.now() - timedelta(minutes=1))
+        self.vender()
+        self.assertNotEqual(self.cuenta().codigo_activacion, vieja)
+
+    def test_con_la_cuenta_activa_las_ventas_no_generan_claves(self):
+        self.vender()
+        self.primer_acceso(self.cuenta().codigo_activacion)
+        venta = self.vender()
+        self.assertEqual(self.cuenta().codigo_activacion, '')
+        self.assertNotIn('Clave temporal', self.factura(venta))
+
+    def test_una_cuenta_desactivada_no_recibe_clave_al_comprar(self):
+        self.vender()
+        CuentaCliente.objects.filter(pk=self.cuenta().pk).update(activa=False, codigo_activacion='')
+        self.vender()
+        self.assertEqual(self.cuenta().codigo_activacion, '')
+
+    def test_el_consumidor_final_y_un_plan_sin_tienda_no_crean_cuentas(self):
+        self.vender(sin_datos=True)
+        empresa, dueno = crear_empresa_con_dueno('auto-sin', plan=plan_con_modulos('clientes', 'ventas', 'productos'))
+        self.empresa, self.dueno = empresa, dueno
+        self.cliente.empresas.add(empresa)
+        self.vender()
+        self.assertEqual(CuentaCliente.objects.count(), 0)
+
+    def test_registrar_al_cliente_en_el_modulo_clientes_crea_su_cuenta(self):
+        self.client.post(reverse('crear_cliente'), {'nombre': 'Carla Ruiz', 'ruc_cedula': '1714616123',
+                                                    'telefono': '0998887777', 'email': '', 'direccion': ''})
+        cuenta = CuentaCliente.objects.get(empresa=self.empresa, cedula='1714616123')
+        self.assertTrue(cuenta.codigo_activacion)
+
+    def test_entrar_con_su_contrasena_anula_una_clave_de_recuperacion_pendiente(self):
+        self.vender()
+        self.primer_acceso(self.cuenta().codigo_activacion)
+        self.client.force_login(self.dueno)
+        self.dar_acceso()  # el personal emite una clave de recuperación
+        temporal = self.cuenta().codigo_activacion
+        self.assertTrue(temporal)
+        self.assertEqual(self.ingresar(CLAVE).status_code, 302)
+        self.assertEqual(self.cuenta().codigo_activacion, '')
+        self.assertContains(self.ingresar(temporal), ERROR_INGRESO)
+
+    def test_el_login_es_solo_el_formulario(self):
+        respuesta = self.client.get(reverse('tienda_ingresar', args=[self.empresa.slug]))
+        self.assertNotContains(respuesta, 'Pídela en caja')
+        self.assertNotContains(respuesta, 'olvidaste tu contraseña')
+        self.assertNotContains(respuesta, 'Crea tu cuenta')
+        self.assertContains(respuesta, 'name="usuario"')
+        self.assertContains(respuesta, 'name="password"')

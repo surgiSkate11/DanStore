@@ -271,6 +271,8 @@ def _registrar_venta(request, empresa, config, token):
 
     venta.calcular_total()
     validar_tope_consumidor_final(venta)  # Tienda T5 (S7, S8): misma regla que el pedido de la tienda
+    # Tienda T10: si el cliente aún no tiene cuenta en la tienda, se crea sola; su clave temporal sale en esta factura.
+    _acceso_tienda_automatico(empresa, request.user, venta.cliente)
     # Lote 3c (S4): constancia de la venta, en la misma transacción que la crea.
     auditar(empresa, request.user, 'venta_creada', venta, f'Venta {venta.numero_factura} creada',
             {'total': str(venta.total), 'unidades': len(productos_a_vender), 'metodo_pago': venta.metodo_pago})
@@ -617,6 +619,15 @@ def detalle_venta(request, venta_id):
 
 
 # ── PDF CON WEASYPRINT (vía template HTML) ────────────────────────────────────
+
+def _acceso_tienda_automatico(empresa, usuario, cliente):
+    """Tienda T10: crea la cuenta de la tienda (o renueva su clave vencida) y lo deja en la auditoría."""
+    from clientes.cuentas import asegurar_acceso_tienda
+    cuenta, codigo = asegurar_acceso_tienda(empresa, cliente)
+    if codigo:
+        auditar(empresa, usuario, 'acceso_tienda', cuenta, f'Clave temporal de la tienda para {cliente.nombre}',
+                {'origen': 'automatico'})  # nunca se registra la clave
+
 
 def _acceso_tienda_para_factura(request, venta):
     """Tienda T8: datos para activar la cuenta creada en caja (código de un solo uso, nunca una contraseña)."""
