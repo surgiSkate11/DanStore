@@ -35,6 +35,7 @@ urlpatterns = [
     path('tienda/<slug:slug>/registrarse/', views_tienda_clientes.tienda_registro, name='tienda_registro'),
     path('tienda/<slug:slug>/ingresar/', views_tienda_clientes.tienda_ingresar, name='tienda_ingresar'),
     path('tienda/<slug:slug>/salir/', views_tienda_clientes.tienda_salir, name='tienda_salir'),
+    path('tienda/<slug:slug>/activar/', views_tienda_clientes.tienda_activar, name='tienda_activar'),
     # Pedidos de la tienda pública (Sprint 1, T3): crear (POST) y página del pedido por token UUID.
     path('tienda/<slug:slug>/pedido/', views_pedidos.pedido_crear, name='pedido_crear'),
     path('tienda/<slug:slug>/pedido/<uuid:token>/', views_pedidos.pedido_publico, name='pedido_publico'),

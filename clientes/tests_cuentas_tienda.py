@@ -23,12 +23,12 @@ class Base(TestCase):
 
     def registrar(self, empresa=None, **extra):
         datos = {'nombre': 'Ana Pérez', 'telefono': '0991234567', 'email': 'ana@example.com',
-                 'password': CLAVE}
+                 'cedula': '0102030405', 'password': CLAVE}  # T8: la cédula es obligatoria
         datos.update(extra)
         return self.client.post(self.url('tienda_registro', empresa), datos)
 
     def ingresar(self, empresa=None, email='ana@example.com', password=CLAVE):
-        return self.client.post(self.url('tienda_ingresar', empresa), {'email': email, 'password': password})
+        return self.client.post(self.url('tienda_ingresar', empresa), {'usuario': email, 'password': password})  # T8: cédula o correo
 
 
 class RegistroTests(Base):
@@ -83,12 +83,12 @@ class IngresoTests(Base):
             with self.subTest(email=email):
                 respuesta = self.ingresar(email=email, password=clave)
                 self.assertEqual(respuesta.status_code, 200)
-                self.assertContains(respuesta, 'Correo o contraseña incorrectos.')
+                self.assertContains(respuesta, 'Usuario o contraseña incorrectos.')
                 self.assertNotIn(f'tienda_cliente_{self.tienda_a.pk}', self.client.session)
 
     def test_la_cuenta_de_una_tienda_no_sirve_en_otra(self):
         respuesta = self.ingresar(empresa=self.tienda_b)
-        self.assertContains(respuesta, 'Correo o contraseña incorrectos.')
+        self.assertContains(respuesta, 'Usuario o contraseña incorrectos.')
 
     def test_salir_cierra_solo_la_sesion_de_la_tienda(self):
         self.ingresar()
@@ -102,7 +102,7 @@ class IngresoTests(Base):
 
     def test_una_cuenta_desactivada_no_ingresa(self):
         CuentaCliente.objects.update(activa=False)
-        self.assertContains(self.ingresar(), 'Correo o contraseña incorrectos.')
+        self.assertContains(self.ingresar(), 'Usuario o contraseña incorrectos.')
 
 
 class AislamientoTests(Base):

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
-    <title>{% if modo == 'registro' %}Crear cuenta{% else %}Ingresar{% endif %} | {{ empresa.nombre }}</title>
+    <title>{% if modo == 'registro' %}Crear cuenta{% elif modo == 'activacion' %}Activar cuenta{% else %}Ingresar{% endif %} | {{ empresa.nombre }}</title>
     <style>
         :root {
             --brand: {{ empresa.color_primario|color_marca_seguro }};
@@ -44,6 +44,9 @@
     {% if modo == 'registro' %}
         <h1>Crea tu cuenta</h1>
         <p class="sub">Solo para comprar en {{ empresa.nombre }}.</p>
+    {% elif modo == 'activacion' %}
+        <h1>Activa tu cuenta</h1>
+        <p class="sub">Usa tu cédula y el código que está en tu factura de {{ empresa.nombre }}. El código sirve una sola vez.</p>
     {% else %}
         <h1>Ingresa a tu cuenta</h1>
         <p class="sub">Para ver y seguir tus pedidos en {{ empresa.nombre }}.</p>
@@ -58,16 +61,21 @@
             {{ campo }}
             {% for e in campo.errors %}<div class="error">{{ e }}</div>{% endfor %}
         {% endfor %}
-        <button type="submit">{% if modo == 'registro' %}Crear cuenta{% else %}Ingresar{% endif %}</button>
+        <button type="submit">{% if modo == 'registro' %}Crear cuenta{% elif modo == 'activacion' %}Activar y entrar{% else %}Ingresar{% endif %}</button>
     </form>
 
     <p class="alterna">
         {% if modo == 'registro' %}
             ¿Ya tienes cuenta? <a href="{% url 'tienda_ingresar' empresa.slug %}">Ingresa</a>
+        {% elif modo == 'activacion' %}
+            ¿Ya la activaste? <a href="{% url 'tienda_ingresar' empresa.slug %}">Ingresa</a>
         {% else %}
             ¿Primera vez? <a href="{% url 'tienda_registro' empresa.slug %}">Crea tu cuenta</a>
         {% endif %}
     </p>
+    {% if modo != 'activacion' %}
+    <p class="alterna">¿Te dieron un código en caja? <a href="{% url 'tienda_activar' empresa.slug %}">Activa tu cuenta</a></p>
+    {% endif %}
 </main>
 </body>
 </html>

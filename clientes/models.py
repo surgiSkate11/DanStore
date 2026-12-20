@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models.functions import Lower
+from empresas.fields import EncryptedTextField
 from empresas.models import Empresa
 
 class Cliente(models.Model):
@@ -53,9 +54,18 @@ class CuentaCliente(models.Model):
     empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='cuentas_clientes',
                                 verbose_name='Empresa')
     nombre = models.CharField('Nombre', max_length=120)
-    telefono = models.CharField('Teléfono', max_length=25)
-    email = models.EmailField('Correo')
+    telefono = models.CharField('Teléfono', max_length=25, blank=True, default='')
+    # Tienda T8: el cajero puede crear la cuenta solo con la cédula; el correo lo agrega el cliente si quiere.
+    email = models.EmailField('Correo', blank=True, default='')
+    cedula = models.CharField('Cédula', max_length=20, blank=True, default='')
+    ORIGEN_CHOICES = [('tienda', 'Registro en la tienda'), ('cajero', 'Creada en caja')]
+    origen = models.CharField('Origen', max_length=10, choices=ORIGEN_CHOICES, default='tienda')
+    # Contraseña cifrada; vacía o inutilizable mientras una cuenta creada en caja no se activa.
     password = models.CharField('Contraseña (cifrada)', max_length=128)
+    # Código de activación: un solo uso, vence, se guarda cifrado y se anula tras 5 intentos fallidos.
+    codigo_activacion = EncryptedTextField('Código de activación', blank=True, default='')
+    codigo_vence = models.DateTimeField('El código vence', null=True, blank=True)
+    intentos_activacion = models.PositiveSmallIntegerField('Intentos fallidos de activación', default=0)
     activa = models.BooleanField('Activa', default=True)
     cliente = models.ForeignKey('clientes.Cliente', on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name='cuentas_tienda', verbose_name='Cliente para facturar')
@@ -66,8 +76,11 @@ class CuentaCliente(models.Model):
         verbose_name = 'cuenta de cliente de la tienda'
         verbose_name_plural = 'cuentas de clientes de la tienda'
         constraints = [
-            models.UniqueConstraint(Lower('email'), 'empresa',
+            models.UniqueConstraint(Lower('email'), 'empresa', condition=~models.Q(email=''),
                                     name='clientes_cuenta_email_unico_por_empresa'),
+            # Tienda T8: una sola cuenta por cédula en cada tienda (cajero y registro usan la misma regla).
+            models.UniqueConstraint(fields=['empresa', 'cedula'], condition=~models.Q(cedula=''),
+                                    name='clientes_cuenta_cedula_unica_por_empresa'),
         ]
 
     def __str__(self):
@@ -75,4 +88,10 @@ class CuentaCliente(models.Model):
 
     def save(self, *args, **kwargs):
         self.email = (self.email or '').strip().lower()
+        self.cedula = (self.cedula or '').strip()
         super().save(*args, **kwargs)
+
+    @property
+    def tiene_contrasena(self):
+        from django.contrib.auth.hashers import is_password_usable
+        return bool(self.password) and is_password_usable(self.password)

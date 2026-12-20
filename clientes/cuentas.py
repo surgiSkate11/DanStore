@@ -4,7 +4,11 @@ Cada tienda guarda su propia clave de sesión (`tienda_cliente_<empresa_id>`): i
 tienda A no abre la B. La cuenta se busca SIEMPRE junto con la empresa, así un id copiado de
 otra tienda no sirve. No toca `request.user`: un cliente nunca queda logueado en el panel.
 """
+import secrets
+from datetime import timedelta
+
 from django.contrib.auth.hashers import check_password, make_password
+from django.db import transaction
 from django.utils import timezone
 
 from .models import CuentaCliente
@@ -34,14 +38,109 @@ def cerrar_sesion(request, empresa):
     request.session.pop(clave_sesion(empresa), None)
 
 
-def autenticar(empresa, email, password):
-    cuenta = CuentaCliente.objects.filter(empresa=empresa, email__iexact=(email or '').strip(), activa=True).first()
-    if cuenta is None:
+def autenticar(empresa, usuario, password):
+    """Tienda T8: `usuario` es la cédula o el correo. Mismo mensaje y mismo costo si no existe (no delata cuentas)."""
+    usuario = (usuario or '').strip()
+    cuentas = CuentaCliente.objects.filter(empresa=empresa, activa=True)
+    if '@' in usuario:
+        cuenta = cuentas.filter(email__iexact=usuario).first()
+    else:
+        cuenta = cuentas.filter(cedula=usuario).first() if usuario else None
+    if cuenta is None or not cuenta.tiene_contrasena:
         check_password(password or '', _HASH_FALSO)
         return None
     return cuenta if check_password(password or '', cuenta.password) else None
 
 
-def crear_cuenta(empresa, nombre, telefono, email, password):
+def crear_cuenta(empresa, nombre, telefono, email, password, cedula=''):
     return CuentaCliente.objects.create(empresa=empresa, nombre=nombre, telefono=telefono, email=email,
-                                        password=make_password(password))
+                                        cedula=cedula, password=make_password(password))
+
+
+# ── Tienda T8 (S12, S13): alta en caja con código de activación ─────────────────────────────────────────
+# Sin 0/O ni 1/I/L para que no se confundan al leerlo impreso.
+ALFABETO_CODIGO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+LARGO_CODIGO = 8
+DIAS_CODIGO = 7
+MAX_INTENTOS_CODIGO = 5
+
+
+def normalizar_codigo(texto):
+    return ''.join(c for c in (texto or '').upper() if c.isalnum())
+
+
+def formatear_codigo(codigo):
+    return f'{codigo[:4]}-{codigo[4:]}' if codigo else ''
+
+
+def generar_codigo(cuenta):
+    """Código nuevo (anula el anterior). Se guarda cifrado; se devuelve para mostrarlo e imprimirlo."""
+    codigo = ''.join(secrets.choice(ALFABETO_CODIGO) for _ in range(LARGO_CODIGO))
+    cuenta.codigo_activacion = codigo
+    cuenta.codigo_vence = timezone.now() + timedelta(days=DIAS_CODIGO)
+    cuenta.intentos_activacion = 0
+    cuenta.save(update_fields=['codigo_activacion', 'codigo_vence', 'intentos_activacion'])
+    return codigo
+
+
+def codigo_vigente(cuenta):
+    return bool(cuenta.codigo_activacion and not cuenta.tiene_contrasena and cuenta.codigo_vence
+                and cuenta.codigo_vence > timezone.now() and cuenta.intentos_activacion < MAX_INTENTOS_CODIGO)
+
+
+class AccesoRechazado(Exception):
+    """El cajero no puede dar acceso a este cliente; el mensaje es para el toast."""
+
+
+@transaction.atomic
+def dar_acceso_desde_caja(empresa, cliente):
+    """Crea (o reutiliza) la cuenta de la tienda del cliente con su cédula y le da un código de activación.
+
+    Devuelve (cuenta, codigo). Nunca cambia la contraseña de una cuenta ya activa: eso sería tomarla.
+    """
+    from ventas.models import es_consumidor_final, solo_nueves
+    cedula = (cliente.ruc_cedula or '').strip()
+    if not cedula or es_consumidor_final(cedula) or solo_nueves(cedula):
+        raise AccesoRechazado('El consumidor final no puede tener cuenta.')
+    cuenta = CuentaCliente.objects.select_for_update().filter(empresa=empresa, cedula=cedula).first()
+    if cuenta is not None and cuenta.tiene_contrasena:
+        raise AccesoRechazado('Este cliente ya tiene una cuenta activa en la tienda.')
+    if cuenta is None:
+        # El correo de la ficha Cliente NO se copia: la ficha se comparte entre empresas (aislamiento).
+        cuenta = CuentaCliente.objects.create(
+            empresa=empresa, nombre=cliente.nombre[:120], telefono=(cliente.telefono or '')[:25], cedula=cedula,
+            origen='cajero', password=make_password(None), cliente=cliente)
+    return cuenta, generar_codigo(cuenta)
+
+
+MENSAJE_ACTIVACION_INVALIDA = 'La cédula o el código no son correctos, o el código venció.'
+
+
+@transaction.atomic
+def activar_cuenta(empresa, cedula, codigo, password):
+    """Crea la contraseña de una cuenta de caja. Devuelve la cuenta o None (mensaje genérico, sin pistas)."""
+    cuenta = CuentaCliente.objects.select_for_update().filter(
+        empresa=empresa, cedula=(cedula or '').strip(), activa=True).first()
+    if cuenta is None or not codigo_vigente(cuenta):
+        return None
+    if not secrets.compare_digest(normalizar_codigo(codigo), cuenta.codigo_activacion):
+        cuenta.intentos_activacion += 1
+        if cuenta.intentos_activacion >= MAX_INTENTOS_CODIGO:
+            cuenta.codigo_activacion = ''  # anulado: hay que pedir otro en caja
+        cuenta.save(update_fields=['intentos_activacion', 'codigo_activacion'])
+        return None
+    cuenta.password = make_password(password)
+    cuenta.codigo_activacion = ''
+    cuenta.codigo_vence = None
+    cuenta.intentos_activacion = 0
+    cuenta.save(update_fields=['password', 'codigo_activacion', 'codigo_vence', 'intentos_activacion'])
+    return cuenta
+
+
+def acceso_pendiente_de_venta(venta):
+    """Cuenta de caja sin activar del cliente de esta venta (misma empresa), con código vigente, o None."""
+    cedula = (venta.ruc_cliente or getattr(venta.cliente, 'ruc_cedula', '') or '').strip()
+    if not cedula:
+        return None
+    cuenta = CuentaCliente.objects.filter(empresa=venta.empresa_id, cedula=cedula, activa=True).first()
+    return cuenta if cuenta is not None and codigo_vigente(cuenta) else None
