@@ -27,6 +27,11 @@
                 if (guardado === 'iconos' || guardado === 'oculto') { modo = guardado; }
             } catch (e) { /* sin localStorage: se queda abierto */ }
             document.documentElement.setAttribute('data-menu', modo);
+            /* Sin animaciones mientras carga la página: interfaz.js quita la clase tras el primer cuadro.
+               El plazo es solo un respaldo por si el script no llegara a ejecutarse. */
+            var html = document.documentElement;
+            html.classList.add('ds-sin-animacion');
+            window.setTimeout(function () { html.classList.remove('ds-sin-animacion'); }, 1500);
         })();
     </script>
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
