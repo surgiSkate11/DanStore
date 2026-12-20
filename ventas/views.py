@@ -625,7 +625,7 @@ def _acceso_tienda_para_factura(request, venta):
     if cuenta is None:
         return None
     return {
-        'url': request.build_absolute_uri(reverse('tienda_activar', args=[venta.empresa.slug])),
+        'url': request.build_absolute_uri(reverse('tienda_ingresar', args=[venta.empresa.slug])),
         'codigo': formatear_codigo(cuenta.codigo_activacion),
         'vence': cuenta.codigo_vence,
     }

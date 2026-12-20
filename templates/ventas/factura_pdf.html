@@ -186,13 +186,13 @@
     <div class="divider-solid"></div>
     
     {% if acceso_tienda %}
-    {# Tienda T8: código de activación de un solo uso; no es una contraseña y deja de servir al usarse o vencer #}
+    {# Tienda T8/T9: clave temporal de un solo uso; no es la contraseña del cliente y deja de servir al usarse o vencer #}
     <div class="acceso-tienda" style="border: 1px dashed #999; padding: 6px; margin: 6px 0; font-size: 11px;">
         <p style="margin: 0 0 2px; font-weight: bold;">Tu cuenta en nuestra tienda en línea</p>
-        <p style="margin: 0;">Actívala en: {{ acceso_tienda.url }}</p>
+        <p style="margin: 0;">Ingresa en: {{ acceso_tienda.url }}</p>
         <p style="margin: 0;">Usuario: tu número de cédula</p>
-        <p style="margin: 0;">Código de activación: <strong>{{ acceso_tienda.codigo }}</strong> (vence el {{ acceso_tienda.vence|date:'d/m/Y' }}, un solo uso)</p>
-        <p style="margin: 0;">Con el código creas tu propia contraseña.</p>
+        <p style="margin: 0;">Clave temporal: <strong>{{ acceso_tienda.codigo }}</strong> (un solo uso, vence el {{ acceso_tienda.vence|date:'d/m/Y' }})</p>
+        <p style="margin: 0;">Al ingresar creas tu propia contraseña.</p>
     </div>
     {% endif %}
 

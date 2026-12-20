@@ -201,6 +201,13 @@ def detalle_cliente(request, cliente_id):
         'fecha_fin': fecha_fin,
         'today': today,
     }
+    # Tienda T9: estado de la cuenta de la tienda de este cliente en ESTA empresa (sin cuenta, pendiente o activa).
+    from clientes.cuentas import codigo_vigente, normalizar_cedula
+    from clientes.models import CuentaCliente
+    cuenta_tienda = CuentaCliente.objects.filter(empresa=empresa, cedula=normalizar_cedula(cliente.ruc_cedula)).first()
+    context['cuenta_tienda'] = cuenta_tienda
+    context['cuenta_tienda_pendiente'] = bool(cuenta_tienda and not cuenta_tienda.tiene_contrasena)
+    context['cuenta_tienda_codigo_vigente'] = bool(cuenta_tienda and codigo_vigente(cuenta_tienda))
     return render(request, 'clientes/detalle_cliente.html', context)
 
 @login_required
@@ -293,14 +300,22 @@ def exportar_clientes_csv(request):
         
     return response
 
+def _volver_a(request, empresa, cliente):
+    """Al detalle de la venta (si es de esta empresa) o a la ficha del cliente. Nunca a una URL externa."""
+    venta_id = request.POST.get('venta_id', '')
+    if venta_id.isascii() and venta_id.isdecimal() and Venta.objects.filter(pk=int(venta_id), empresa=empresa).exists():
+        return redirect('detalle_venta', venta_id=int(venta_id))
+    return redirect('detalle_cliente', cliente_id=cliente.pk)
+
+
 @login_required
 @requiere_modulo('clientes', accion='crear')
 @require_POST
 def dar_acceso_tienda(request, cliente_id):
-    """Tienda T8 (S12, S13): el cajero da acceso a la tienda en línea con la cédula del cliente.
+    """Tienda T8/T9 (S12-S14): el personal da acceso a la tienda en línea (o lo recupera) con la cédula del cliente.
 
-    No se entrega ninguna contraseña: se genera un código de activación de un solo uso (vence en 7 días) que
-    sale en la factura; con él el cliente crea su propia contraseña. Todo queda en la empresa del usuario.
+    No se entrega ninguna contraseña: se genera una clave temporal de un solo uso (vence en 7 días) que sale en la
+    factura; con ella el cliente entra y crea su propia contraseña. Todo queda en la empresa del usuario.
     """
     from clientes.cuentas import AccesoRechazado, dar_acceso_desde_caja, formatear_codigo
     from empresas.modulos import empresa_tiene_modulo
@@ -308,21 +323,41 @@ def dar_acceso_tienda(request, cliente_id):
 
     empresa = request.empresa
     cliente = get_object_or_404(Cliente.objects.filter(empresas=empresa), pk=cliente_id)
-    venta_id = request.POST.get('venta_id', '')
-    volver = (redirect('detalle_venta', venta_id=int(venta_id)) if venta_id.isascii() and venta_id.isdecimal()
-              and Venta.objects.filter(pk=int(venta_id), empresa=empresa).exists()
-              else redirect('detalle_cliente', cliente_id=cliente.pk))
+    volver = _volver_a(request, empresa, cliente)
     if not empresa_tiene_modulo(empresa, 'tienda'):
         messages.warning(request, 'Tu plan no incluye la tienda en línea.')
         return volver
     try:
-        cuenta, codigo = dar_acceso_desde_caja(empresa, cliente)
+        cuenta, codigo, restablecida = dar_acceso_desde_caja(empresa, cliente)
     except AccesoRechazado as error:
         messages.warning(request, str(error))
         return volver
-    auditar(empresa, request.user, 'acceso_tienda', cuenta, f'Acceso a la tienda para la cédula de {cliente.nombre}',
-            {'origen': cuenta.origen})  # nunca se registra el código
+    accion = 'acceso_tienda_restablecido' if restablecida else 'acceso_tienda'
+    auditar(empresa, request.user, accion, cuenta, f'Clave temporal de la tienda para {cliente.nombre}',
+            {'origen': cuenta.origen})  # nunca se registra la clave
     vence = timezone.localtime(cuenta.codigo_vence).strftime('%d/%m/%Y')
-    messages.success(request, f'Acceso a la tienda listo. Usuario: la cédula del cliente. Código: '
-                              f'{formatear_codigo(codigo)} (vence el {vence}). Sale impreso en su factura.')
+    inicio = 'Clave temporal nueva lista.' if restablecida else 'Acceso a la tienda listo.'
+    messages.success(request, f'{inicio} Usuario: la cédula del cliente. Clave temporal: {formatear_codigo(codigo)} '
+                              f'(vence el {vence}). Sale impresa en su factura.')
     return volver
+
+
+@login_required
+@requiere_modulo('clientes', accion='editar')
+@require_POST
+def estado_acceso_tienda(request, cliente_id):
+    """Tienda T9: desactivar o reactivar la cuenta de la tienda de un cliente de ESTA empresa."""
+    from clientes.cuentas import normalizar_cedula
+    from clientes.models import CuentaCliente
+    from ventas.auditoria import auditar
+
+    empresa = request.empresa
+    cliente = get_object_or_404(Cliente.objects.filter(empresas=empresa), pk=cliente_id)
+    cuenta = get_object_or_404(CuentaCliente, empresa=empresa, cedula=normalizar_cedula(cliente.ruc_cedula))
+    cuenta.activa = request.POST.get('activa') == '1'
+    cuenta.save(update_fields=['activa'])
+    auditar(empresa, request.user, 'acceso_tienda_' + ('reactivado' if cuenta.activa else 'desactivado'), cuenta,
+            f'Cuenta de la tienda de {cliente.nombre}', {})
+    messages.success(request, 'Acceso a la tienda reactivado.' if cuenta.activa else
+                     'Acceso a la tienda desactivado: el cliente ya no puede ingresar.')
+    return _volver_a(request, empresa, cliente)

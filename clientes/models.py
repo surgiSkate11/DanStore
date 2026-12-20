@@ -44,6 +44,11 @@ class Cliente(models.Model):
             cliente=self, empresa=empresa, estado__in=ESTADOS_COBRADOS,
         ).aggregate(total=Sum('total'))['total'] or 0
 
+def normalizar_cedula(valor):
+    """Cédula, RUC o pasaporte sin espacios ni guiones y en mayúsculas: una sola forma para no duplicar cuentas."""
+    return ''.join(c for c in (valor or '').upper() if c.isalnum())
+
+
 class CuentaCliente(models.Model):
     """Cuenta de un comprador en la tienda online de UNA empresa (tienda T2, S3).
 
@@ -88,7 +93,7 @@ class CuentaCliente(models.Model):
 
     def save(self, *args, **kwargs):
         self.email = (self.email or '').strip().lower()
-        self.cedula = (self.cedula or '').strip()
+        self.cedula = normalizar_cedula(self.cedula)
         super().save(*args, **kwargs)
 
     @property

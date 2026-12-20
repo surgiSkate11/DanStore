@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from empresas.testing import crear_empresa_con_dueno, plan_con_modulos
 
-from .cuentas import cuenta_de_la_sesion
+from .cuentas import crear_cuenta, cuenta_de_la_sesion
 from .models import CuentaCliente
 
 CLAVE = 'Clave-segura-123'
@@ -21,48 +21,40 @@ class Base(TestCase):
     def url(self, nombre, empresa=None):
         return reverse(nombre, args=[(empresa or self.tienda_a).slug])
 
-    def registrar(self, empresa=None, **extra):
-        datos = {'nombre': 'Ana Pérez', 'telefono': '0991234567', 'email': 'ana@example.com',
-                 'cedula': '0102030405', 'password': CLAVE}  # T8: la cédula es obligatoria
-        datos.update(extra)
-        return self.client.post(self.url('tienda_registro', empresa), datos)
+    def registrar(self, empresa=None):
+        """Tienda T9: ya no hay registro libre; la cuenta la crea el sistema (el cajero) y el cliente ingresa."""
+        crear_cuenta(empresa or self.tienda_a, 'Ana Pérez', '0991234567', 'ana@example.com', CLAVE,
+                     cedula='0102030405')
+        return self.ingresar(empresa)
 
     def ingresar(self, empresa=None, email='ana@example.com', password=CLAVE):
-        return self.client.post(self.url('tienda_ingresar', empresa), {'usuario': email, 'password': password})  # T8: cédula o correo
+        return self.client.post(self.url('tienda_ingresar', empresa), {'usuario': email, 'password': password})
 
 
-class RegistroTests(Base):
-    def test_registrarse_crea_la_cuenta_de_esa_tienda_con_la_clave_cifrada_y_deja_la_sesion_abierta(self):
-        respuesta = self.registrar()
-        self.assertRedirects(respuesta, reverse('tienda_publica', args=['tienda-a']), fetch_redirect_response=False)
-        cuenta = CuentaCliente.objects.get()
-        self.assertEqual((cuenta.empresa, cuenta.email, cuenta.nombre), (self.tienda_a, 'ana@example.com', 'Ana Pérez'))
+class SinRegistroLibreTests(Base):
+    """Tienda T9 (S14): el cliente no se registra solo; la cuenta la crea el personal desde el sistema."""
+
+    def test_la_ruta_de_registro_no_existe(self):
+        for metodo in ('get', 'post'):
+            with self.subTest(metodo=metodo):
+                respuesta = getattr(self.client, metodo)('/tienda/tienda-a/registrarse/', {
+                    'nombre': 'Intruso', 'telefono': '0990000000', 'cedula': '0102030405',
+                    'email': 'x@example.com', 'password': CLAVE})
+                self.assertEqual(respuesta.status_code, 404)
+        self.assertFalse(CuentaCliente.objects.exists())
+
+    def test_el_ingreso_no_ofrece_crear_cuenta_y_explica_a_quien_pedirla(self):
+        respuesta = self.client.get(self.url('tienda_ingresar'))
+        self.assertNotContains(respuesta, 'Crea tu cuenta')
+        self.assertNotContains(respuesta, 'registrarse')
+        self.assertContains(respuesta, '¿No tienes cuenta o olvidaste tu contraseña?')
+
+    def test_la_clave_se_guarda_cifrada_y_el_correo_sin_mayusculas(self):
+        cuenta = crear_cuenta(self.tienda_a, 'Ana', '099', 'ANA@Example.com', CLAVE, cedula='0102030405')
+        self.assertEqual(cuenta.email, 'ana@example.com')
         self.assertNotEqual(cuenta.password, CLAVE)
         self.assertTrue(check_password(CLAVE, cuenta.password))
-        self.assertEqual(self.client.session[f'tienda_cliente_{self.tienda_a.pk}'], cuenta.pk)
-
-    def test_el_mismo_correo_en_la_misma_tienda_se_rechaza_sin_importar_mayusculas(self):
-        self.registrar()
-        self.client.logout()
-        respuesta = self.registrar(email='ANA@Example.com')
-        self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, 'Ya existe una cuenta con este correo en esta tienda.')
-        self.assertEqual(CuentaCliente.objects.count(), 1)
-
-    def test_el_mismo_correo_en_otra_tienda_es_otra_cuenta(self):
-        self.registrar()
-        self.registrar(empresa=self.tienda_b)
-        self.assertEqual(CuentaCliente.objects.filter(email='ana@example.com').count(), 2)
-        self.assertEqual(set(CuentaCliente.objects.values_list('empresa__slug', flat=True)), {'tienda-a', 'tienda-b'})
-
-    def test_datos_minimos_obligatorios_y_clave_corta(self):
-        for campo in ('nombre', 'telefono', 'email', 'password'):
-            with self.subTest(campo=campo):
-                respuesta = self.registrar(**{campo: ''})
-                self.assertEqual(respuesta.status_code, 200)
-        respuesta = self.registrar(password='corta')
-        self.assertContains(respuesta, 'La contraseña debe tener al menos 8 caracteres.')
-        self.assertFalse(CuentaCliente.objects.exists())
+        self.assertEqual(self.ingresar(email='Ana@EXAMPLE.com').status_code, 302)
 
 
 class IngresoTests(Base):
@@ -123,13 +115,10 @@ class AislamientoTests(Base):
         respuesta = self.client.get(self.url('tienda_publica'))
         self.assertIsNone(cuenta_de_la_sesion(respuesta.wsgi_request, self.tienda_a))
 
-    def test_sin_el_modulo_tienda_no_hay_registro_ni_ingreso(self):
+    def test_sin_el_modulo_tienda_no_hay_ingreso_ni_primer_acceso(self):
         cerrada, _ = crear_empresa_con_dueno('cerrada', plan=plan_con_modulos('ventas'))
-        for nombre in ('tienda_registro', 'tienda_ingresar'):
-            with self.subTest(vista=nombre):
-                self.assertEqual(self.client.get(self.url(nombre, cerrada)).status_code, 404)
-        self.registrar(empresa=cerrada)
-        self.assertFalse(CuentaCliente.objects.filter(empresa=cerrada).exists())
+        self.assertEqual(self.client.get(self.url('tienda_ingresar', cerrada)).status_code, 404)
+        self.assertEqual(self.client.get(self.url('tienda_activar', cerrada)).status_code, 404)
 
 
 class CabeceraDeLaTiendaTests(Base):

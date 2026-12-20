@@ -8,10 +8,10 @@ import secrets
 from datetime import timedelta
 
 from django.contrib.auth.hashers import check_password, make_password
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from .models import CuentaCliente
+from .models import CuentaCliente, normalizar_cedula
 
 # Hash con el que se compara cuando el correo no existe: el tiempo de respuesta no delata cuentas.
 _HASH_FALSO = make_password('cuenta-que-no-existe')
@@ -45,7 +45,8 @@ def autenticar(empresa, usuario, password):
     if '@' in usuario:
         cuenta = cuentas.filter(email__iexact=usuario).first()
     else:
-        cuenta = cuentas.filter(cedula=usuario).first() if usuario else None
+        cedula = normalizar_cedula(usuario)
+        cuenta = cuentas.filter(cedula=cedula).first() if cedula else None
     if cuenta is None or not cuenta.tiene_contrasena:
         check_password(password or '', _HASH_FALSO)
         return None
@@ -57,16 +58,18 @@ def crear_cuenta(empresa, nombre, telefono, email, password, cedula=''):
                                         cedula=cedula, password=make_password(password))
 
 
-# ── Tienda T8 (S12, S13): alta en caja con código de activación ─────────────────────────────────────────
-# Sin 0/O ni 1/I/L para que no se confundan al leerlo impreso.
+# ── Tienda T8/T9 (S12-S14): el personal crea la cuenta; el cliente entra con su cédula y una clave temporal ──
+# Sin 0/O ni 1/I/L para que no se confundan al leerla impresa.
 ALFABETO_CODIGO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 LARGO_CODIGO = 8
 DIAS_CODIGO = 7
 MAX_INTENTOS_CODIGO = 5
+MINUTOS_PRIMER_ACCESO = 15
 
 
 def normalizar_codigo(texto):
-    return ''.join(c for c in (texto or '').upper() if c.isalnum())
+    """Solo los símbolos del alfabeto (cualquier otro carácter, acentos incluidos, se descarta)."""
+    return ''.join(c for c in (texto or '').upper() if c in ALFABETO_CODIGO)
 
 
 def formatear_codigo(codigo):
@@ -74,7 +77,7 @@ def formatear_codigo(codigo):
 
 
 def generar_codigo(cuenta):
-    """Código nuevo (anula el anterior). Se guarda cifrado; se devuelve para mostrarlo e imprimirlo."""
+    """Clave temporal nueva (anula la anterior). Se guarda cifrada; se devuelve para mostrarla e imprimirla."""
     codigo = ''.join(secrets.choice(ALFABETO_CODIGO) for _ in range(LARGO_CODIGO))
     cuenta.codigo_activacion = codigo
     cuenta.codigo_vence = timezone.now() + timedelta(days=DIAS_CODIGO)
@@ -84,62 +87,102 @@ def generar_codigo(cuenta):
 
 
 def codigo_vigente(cuenta):
-    return bool(cuenta.codigo_activacion and not cuenta.tiene_contrasena and cuenta.codigo_vence
-                and cuenta.codigo_vence > timezone.now() and cuenta.intentos_activacion < MAX_INTENTOS_CODIGO)
+    return bool(cuenta.codigo_activacion and cuenta.codigo_vence and cuenta.codigo_vence > timezone.now()
+                and cuenta.intentos_activacion < MAX_INTENTOS_CODIGO)
 
 
 class AccesoRechazado(Exception):
-    """El cajero no puede dar acceso a este cliente; el mensaje es para el toast."""
+    """El personal no puede dar acceso a este cliente; el mensaje es para el toast."""
 
 
-@transaction.atomic
 def dar_acceso_desde_caja(empresa, cliente):
-    """Crea (o reutiliza) la cuenta de la tienda del cliente con su cédula y le da un código de activación.
+    """Crea (o reutiliza) la cuenta del cliente con su cédula y le da una clave temporal.
 
-    Devuelve (cuenta, codigo). Nunca cambia la contraseña de una cuenta ya activa: eso sería tomarla.
+    Devuelve (cuenta, codigo, restablecida). Si la cuenta ya estaba activa, la clave temporal sirve para recuperar
+    el acceso: su contraseña actual sigue valiendo hasta que la use (nadie puede dejarlo afuera).
     """
     from ventas.models import es_consumidor_final, solo_nueves
-    cedula = (cliente.ruc_cedula or '').strip()
+    cedula = normalizar_cedula(cliente.ruc_cedula)
     if not cedula or es_consumidor_final(cedula) or solo_nueves(cedula):
         raise AccesoRechazado('El consumidor final no puede tener cuenta.')
-    cuenta = CuentaCliente.objects.select_for_update().filter(empresa=empresa, cedula=cedula).first()
-    if cuenta is not None and cuenta.tiene_contrasena:
-        raise AccesoRechazado('Este cliente ya tiene una cuenta activa en la tienda.')
-    if cuenta is None:
-        # El correo de la ficha Cliente NO se copia: la ficha se comparte entre empresas (aislamiento).
-        cuenta = CuentaCliente.objects.create(
-            empresa=empresa, nombre=cliente.nombre[:120], telefono=(cliente.telefono or '')[:25], cedula=cedula,
-            origen='cajero', password=make_password(None), cliente=cliente)
-    return cuenta, generar_codigo(cuenta)
+    with transaction.atomic():
+        cuenta = CuentaCliente.objects.select_for_update().filter(empresa=empresa, cedula=cedula).first()
+        if cuenta is None:
+            try:
+                with transaction.atomic():
+                    # El correo de la ficha Cliente NO se copia: la ficha se comparte entre empresas (aislamiento).
+                    cuenta = CuentaCliente.objects.create(
+                        empresa=empresa, nombre=cliente.nombre[:120], telefono=(cliente.telefono or '')[:25],
+                        cedula=cedula, origen='cajero', password=make_password(None), cliente=cliente)
+            except IntegrityError:  # otra caja la creó en el mismo instante: se usa esa
+                cuenta = CuentaCliente.objects.select_for_update().get(empresa=empresa, cedula=cedula)
+        restablecida = cuenta.tiene_contrasena
+        return cuenta, generar_codigo(cuenta), restablecida
 
 
-MENSAJE_ACTIVACION_INVALIDA = 'La cédula o el código no son correctos, o el código venció.'
+def verificar_clave_temporal(empresa, usuario, codigo):
+    """Cuenta cuya clave temporal coincide (mismo empresa, vigente) o None. Cada fallo cuenta; 5 la anulan."""
+    cedula = normalizar_cedula(usuario) if '@' not in (usuario or '') else ''
+    with transaction.atomic():
+        cuenta = CuentaCliente.objects.select_for_update().filter(empresa=empresa, cedula=cedula, activa=True).first() \
+            if cedula else None
+        if cuenta is None or not codigo_vigente(cuenta):
+            return None
+        if not secrets.compare_digest(normalizar_codigo(codigo).encode(), cuenta.codigo_activacion.encode()):
+            cuenta.intentos_activacion += 1
+            if cuenta.intentos_activacion >= MAX_INTENTOS_CODIGO:
+                cuenta.codigo_activacion = ''  # anulada: hay que pedir otra en caja
+            cuenta.save(update_fields=['intentos_activacion', 'codigo_activacion'])
+            return None
+        return cuenta
+
+
+def _clave_primer_acceso(empresa):
+    return f'tienda_primer_acceso_{empresa.pk}'
+
+
+def marcar_primer_acceso(request, cuenta):
+    """Tras validar la clave temporal: todavía NO entra; puede crear su contraseña durante 15 minutos."""
+    request.session.cycle_key()
+    request.session[_clave_primer_acceso(cuenta.empresa)] = {
+        'cuenta': cuenta.pk, 'vence': cuenta.codigo_vence.isoformat(),
+        'hasta': (timezone.now() + timedelta(minutes=MINUTOS_PRIMER_ACCESO)).isoformat()}
+
+
+def cuenta_en_primer_acceso(request, empresa):
+    """La cuenta que validó su clave temporal en esta sesión, si esa clave sigue siendo la vigente."""
+    from datetime import datetime
+    datos = request.session.get(_clave_primer_acceso(empresa)) or {}
+    try:
+        hasta = datetime.fromisoformat(datos['hasta'])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if hasta < timezone.now():
+        return None
+    cuenta = CuentaCliente.objects.filter(pk=datos.get('cuenta'), empresa=empresa, activa=True).first()
+    if cuenta is None or not codigo_vigente(cuenta) or cuenta.codigo_vence.isoformat() != datos.get('vence'):
+        return None  # la clave se usó, venció o el cajero emitió otra
+    return cuenta
 
 
 @transaction.atomic
-def activar_cuenta(empresa, cedula, codigo, password):
-    """Crea la contraseña de una cuenta de caja. Devuelve la cuenta o None (mensaje genérico, sin pistas)."""
-    cuenta = CuentaCliente.objects.select_for_update().filter(
-        empresa=empresa, cedula=(cedula or '').strip(), activa=True).first()
-    if cuenta is None or not codigo_vigente(cuenta):
+def establecer_contrasena(request, empresa, password):
+    cuenta = cuenta_en_primer_acceso(request, empresa)
+    if cuenta is None:
         return None
-    if not secrets.compare_digest(normalizar_codigo(codigo), cuenta.codigo_activacion):
-        cuenta.intentos_activacion += 1
-        if cuenta.intentos_activacion >= MAX_INTENTOS_CODIGO:
-            cuenta.codigo_activacion = ''  # anulado: hay que pedir otro en caja
-        cuenta.save(update_fields=['intentos_activacion', 'codigo_activacion'])
-        return None
+    cuenta = CuentaCliente.objects.select_for_update().get(pk=cuenta.pk)
     cuenta.password = make_password(password)
     cuenta.codigo_activacion = ''
     cuenta.codigo_vence = None
     cuenta.intentos_activacion = 0
     cuenta.save(update_fields=['password', 'codigo_activacion', 'codigo_vence', 'intentos_activacion'])
+    request.session.pop(_clave_primer_acceso(empresa), None)
     return cuenta
 
 
 def acceso_pendiente_de_venta(venta):
-    """Cuenta de caja sin activar del cliente de esta venta (misma empresa), con código vigente, o None."""
-    cedula = (venta.ruc_cliente or getattr(venta.cliente, 'ruc_cedula', '') or '').strip()
+    """Cuenta de la misma empresa con la cédula de esta venta y una clave temporal vigente, o None."""
+    cedula = normalizar_cedula(venta.ruc_cliente or getattr(venta.cliente, 'ruc_cedula', ''))
     if not cedula:
         return None
     cuenta = CuentaCliente.objects.filter(empresa=venta.empresa_id, cedula=cedula, activa=True).first()
