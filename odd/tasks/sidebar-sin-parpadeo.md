@@ -10,7 +10,7 @@ Rama `fix/sidebar-sin-parpadeo` desde `integracion/entrega-final`.
 
 ## Tasks
 
-- T1 · S1-S3 · diagnosticar la causa y corregirla con pruebas · commit: COMMIT_PENDIENTE
+- T1 · S1-S3 · diagnosticar la causa y corregirla con pruebas · commit: 4062c93
 
 ## Log
 
