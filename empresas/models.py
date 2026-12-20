@@ -976,3 +976,30 @@ class ZonaEnvio(models.Model):
     @classmethod
     def activas_de(cls, empresa):
         return cls.objects.filter(empresa=empresa, activa=True)
+
+
+class PlantillaCorreo(models.Model):
+    """Referidos R0a (S10): textos de los correos transaccionales, administrados por el superadmin.
+
+    El cuerpo es texto con variables entre llaves ({nombre}, {tienda}, {codigo}, {premio}, {vence},
+    {formas_canje}). No admite HTML ni etiquetas de plantilla: el sistema lo escapa y lo pone en un diseño
+    fijo, sin imágenes, con un botón opcional. Sin plantilla guardada se usa la de fábrica.
+    """
+    CLAVE_CHOICES = [
+        ('verificacion_correo', 'Verificación del correo'),
+        ('premio_ganado', 'Premio ganado'),
+        ('recordatorio_premio', 'Recordatorio de premio sin canjear'),
+    ]
+    clave = models.CharField('Correo', max_length=40, choices=CLAVE_CHOICES, unique=True)
+    asunto = models.CharField('Asunto', max_length=150)
+    cuerpo = models.TextField('Texto del correo', max_length=4000)
+    texto_boton = models.CharField('Texto del botón', max_length=40, blank=True, default='')
+    color = models.CharField('Color del botón', max_length=7, default='#4F46E5', validators=[validar_color_hex])
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'plantilla de correo'
+        verbose_name_plural = 'plantillas de correo'
+
+    def __str__(self):
+        return self.get_clave_display()
