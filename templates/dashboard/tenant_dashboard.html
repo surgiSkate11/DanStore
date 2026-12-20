@@ -182,6 +182,7 @@
     </div>
 
     <!-- KPIs con comparación contra el período anterior -->
+    {% if resumen %}{# sin Ventas en el plan no hay cifras de ventas: no se muestran tarjetas vacías #}
     <div class="row g-3 g-xl-4 mb-4 inicio-kpis">
         <div class="col-sm-6 col-xl-3">
             <div class="ds-card ds-kpi inicio-kpi inicio-kpi--hoy">
@@ -236,7 +237,10 @@
         </div>
     </div>
 
+    {% endif %}
+
     {% if puede_ver_pedidos %}
+
     <!-- Pedidos de hoy por estado (tienda y WhatsApp); cada tarjeta lleva al panel de pedidos -->
     <section class="mb-4" aria-labelledby="tableroPedidosTitulo">
         <div class="ds-card-head">

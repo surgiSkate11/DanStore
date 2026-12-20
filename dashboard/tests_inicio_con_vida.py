@@ -75,3 +75,20 @@ class InicioConVidaTests(TestCase):
         for palabra in ('animation', 'transition', 'transform'):
             with self.subTest(palabra=palabra):
                 self.assertNotIn(palabra, fuera)
+
+
+class DetallesFinalesTests(TestCase):
+    def test_sin_ventas_en_el_plan_no_hay_tarjetas_de_ventas_vacias(self):
+        from empresas.testing import crear_empresa_con_dueno, plan_con_modulos
+        _, dueno = crear_empresa_con_dueno('inicio-sin-ventas', plan=plan_con_modulos('productos', 'clientes'))
+        dueno.profile.onboarding_completado = True
+        dueno.profile.save(update_fields=['onboarding_completado'])
+        self.client.force_login(dueno)
+        html = self.client.get(reverse('dashboard_tenant')).content.decode()
+        self.assertNotIn('inicio-kpis', html)
+        self.assertNotIn('Vendido hoy', html)
+
+    def test_la_variacion_se_lee_tambien_sin_ver_el_color(self):
+        from django.template.loader import render_to_string
+        self.assertIn('visually-hidden">Sube', render_to_string('dashboard/_delta.html', {'v': 12.5}))
+        self.assertIn('visually-hidden">Baja', render_to_string('dashboard/_delta.html', {'v': -3}))
