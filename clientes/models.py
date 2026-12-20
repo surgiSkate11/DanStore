@@ -71,6 +71,11 @@ class CuentaCliente(models.Model):
     codigo_activacion = EncryptedTextField('Código de activación', blank=True, default='')
     codigo_vence = models.DateTimeField('El código vence', null=True, blank=True)
     intentos_activacion = models.PositiveSmallIntegerField('Intentos fallidos de activación', default=0)
+    # Referidos R0a: el cliente verifica su correo con un código de 6 dígitos (cifrado, vence, 5 intentos).
+    email_verificado_en = models.DateTimeField('Correo verificado', null=True, blank=True)
+    codigo_verificacion = EncryptedTextField('Código de verificación del correo', blank=True, default='')
+    codigo_verificacion_vence = models.DateTimeField('El código de verificación vence', null=True, blank=True)
+    intentos_verificacion = models.PositiveSmallIntegerField('Intentos fallidos de verificación', default=0)
     activa = models.BooleanField('Activa', default=True)
     cliente = models.ForeignKey('clientes.Cliente', on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name='cuentas_tienda', verbose_name='Cliente para facturar')

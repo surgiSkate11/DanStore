@@ -3,6 +3,7 @@
 Las cuentas las crea el personal desde el sistema (no hay registro libre). Solo funcionan si la empresa tiene la
 tienda abierta (módulo `tienda` en el plan y acceso vigente); si no, 404. La empresa sale de la URL (slug).
 """
+from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
@@ -13,9 +14,10 @@ from empresas.models import Empresa
 from empresas.modulos import tienda_abierta
 
 from .cuentas import (
-    autenticar, cerrar_sesion, cuenta_en_primer_acceso, descartar_clave_temporal, establecer_contrasena, iniciar_sesion,
+    autenticar, cerrar_sesion, cuenta_de_la_sesion, cuenta_en_primer_acceso, descartar_clave_temporal, establecer_contrasena, iniciar_sesion,
     marcar_primer_acceso, verificar_clave_temporal,
 )
+from . import verificacion
 from .forms_tienda import CrearContrasenaForm, IngresoClienteForm
 
 LIMITE_INGRESOS_POR_IP = '10/m'
@@ -78,3 +80,36 @@ def tienda_salir(request, slug):
     empresa = get_object_or_404(Empresa, slug=slug)
     cerrar_sesion(request, empresa)
     return _destino(empresa)
+
+
+_MENSAJES_ENVIO = {
+    'duplicado': 'Ese correo ya lo usa otra cuenta de esta tienda.',
+    'fallo': 'No pudimos enviar el código. Intenta de nuevo en unos minutos.',
+    'invalido': 'Ingresa un correo válido.',
+}
+
+
+@never_cache
+@ratelimit(group='clientes.tienda_mi_cuenta', key='ip', rate=LIMITE_INGRESOS_POR_IP, method='POST', block=True)
+def tienda_mi_cuenta(request, slug):
+    """Referidos R0a: el cliente agrega su correo y lo verifica con el código de 6 dígitos que le llega."""
+    empresa = _tienda(slug)
+    cuenta = cuenta_de_la_sesion(request, empresa)
+    if cuenta is None:
+        return redirect('tienda_ingresar', slug=empresa.slug)
+    if request.method == 'POST':
+        accion = request.POST.get('accion')
+        if accion == 'enviar_codigo':
+            email = (request.POST.get('email') or '').strip().lower()
+            resultado = verificacion.enviar_codigo(cuenta, email)
+            if resultado == 'enviado':
+                messages.success(request, f'Te enviamos un código a {email}.')
+            else:
+                messages.error(request, _MENSAJES_ENVIO[resultado])
+        elif accion == 'verificar':
+            if verificacion.verificar(cuenta, request.POST.get('codigo')):
+                messages.success(request, 'Tu correo quedó verificado.')
+            else:
+                messages.error(request, 'El código no es correcto o venció. Pide uno nuevo.')
+        return redirect('tienda_mi_cuenta', slug=empresa.slug)
+    return render(request, 'tienda/mi_cuenta.html', {'empresa': empresa, 'cuenta': cuenta})

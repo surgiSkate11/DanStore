@@ -1196,6 +1196,7 @@
             <div class="header-cuenta">
                 {% if cuenta_cliente %}
                 <span class="header-cuenta-nombre"><i class="bi bi-person-circle" aria-hidden="true"></i> {{ cuenta_cliente.nombre|truncatechars:18 }}</span>
+                <a class="header-cuenta-link" href="{% url 'tienda_mi_cuenta' empresa.slug %}">Mi cuenta</a>
                 <form method="post" action="{% url 'tienda_salir' empresa.slug %}" style="display:inline;">
                     {% csrf_token %}<button type="submit" class="header-cuenta-link">Salir</button>
                 </form>
