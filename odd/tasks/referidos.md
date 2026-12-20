@@ -20,7 +20,7 @@ Pedido completo del dueño en L1. Decisiones en L2.
 
 ## Tasks
 
-- R0a · S9, S10, S12 · correo verificado con código en la cuenta + plantillas de correo del superadmin · commit: pendiente
+- R0a · S9, S10, S12 · correo verificado con código en la cuenta + plantillas de correo del superadmin · commit: 21c469f, 77330ef
 - R0b · S9, S12 · módulo Cupones: cupón genérico, token firmado + código corto, canje en caja atómico, cupón manual desde la ficha · commit: pendiente
 - R1 · S2-S7 · programa y niveles (configuración del dueño), código y enlace de referido, registro por invitación y alta en caja con código, eventos y emisión idempotente con copia de reglas · commit: pendiente
 - R2 · S9, S10 · Mis referidos / Mis premios, canje online al carrito y QR en el local, avisos en la página y correo de premio · commit: pendiente
@@ -31,3 +31,4 @@ Pedido completo del dueño en L1. Decisiones en L2.
 - L1: pedido completo del dueño del 2026-12-19 («Módulo de Referidos por niveles, con premios canjeables y cupones QR»), en la conversación; specs citadas arriba.
 - L2 (decisiones del dueño, 2026-12-19): alta del referido por las dos vías ("podemos hacer q funcionen ambas formas"): caja con código del referidor y registro SOLO por invitación con verificación por correo; QR con librerías JS libres alojadas en static (qrcodejs MIT, html5-qrcode Apache-2.0); recordatorios con un comando `procesar_premios` para cron (futuro hosting Hostinger) y respaldo perezoso al usar el sistema mientras siga en Render; subir la integración antes de empezar.
 - L3: el push de integracion/entrega-final falló por red (sin conexión a github.com:443 desde este entorno); lo sube el dueño.
+- L4: R0a hecha (21c469f plantillas de correo; 77330ef verificación del correo con código y página Mi cuenta). `clientes` + `empresas.tests_correos_transaccionales`: 85 pruebas OK; el chequeo de carrera por correo repetido devuelve «duplicado» en vez de 500.
