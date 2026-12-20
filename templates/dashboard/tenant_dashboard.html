@@ -147,10 +147,11 @@
 
 </style>
 <link rel="stylesheet" href="{% static 'css/analytics.css' %}">
+<link rel="stylesheet" href="{% static 'css/inicio.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="ui-v2 ds container-fluid py-4 px-xl-5">
+<div class="ui-v2 ds inicio container-fluid py-4 px-xl-5">
 
     {% if configuracion %}
     <!-- Aviso del asistente de configuración (solo el dueño, mientras falte algo obligatorio) -->
@@ -164,8 +165,14 @@
     {% endif %}
 
     <!-- Encabezado: título, negocio y la acción principal (las demás están en el menú) -->
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    {% now "G" as hora_actual %}
+    {% now "l j \d\e F" as fecha_hoy %}
+    <div class="inicio-hero mb-4">
         <div>
+            <p class="inicio-eyebrow">
+                <span>{% if hora_actual|add:0 < 12 %}Buenos días{% elif hora_actual|add:0 < 19 %}Buenas tardes{% else %}Buenas noches{% endif %}{% if user.first_name %}, {{ user.first_name }}{% endif %}</span>
+                <span class="inicio-fecha"><i class="bi bi-calendar3" aria-hidden="true"></i> {{ fecha_hoy|capfirst }}</span>
+            </p>
             <h1 class="h3 fw-bold mb-1">Inicio</h1>
             <p class="text-muted mb-0">Así va <strong>{{ empresa.nombre|default:"tu negocio" }}</strong> hoy</p>
         </div>
@@ -175,12 +182,12 @@
     </div>
 
     <!-- KPIs con comparación contra el período anterior -->
-    <div class="row g-3 g-xl-4 mb-4">
+    <div class="row g-3 g-xl-4 mb-4 inicio-kpis">
         <div class="col-sm-6 col-xl-3">
-            <div class="ds-card ds-kpi">
+            <div class="ds-card ds-kpi inicio-kpi inicio-kpi--hoy">
                 <div class="ds-kpi-top">
                     <span class="ds-kpi-label">Vendido hoy</span>
-                    <span class="ds-kpi-icon ic-brand"><i class="bi bi-cash-coin"></i></span>
+                    <span class="ds-kpi-icon ic-brand"><i class="bi bi-cash-coin" aria-hidden="true"></i></span>
                 </div>
                 <div class="ds-kpi-value">${{ resumen.hoy.ingresos|floatformat:"2g" }}</div>
                 <div class="ds-kpi-foot">
@@ -190,10 +197,10 @@
             </div>
         </div>
         <div class="col-sm-6 col-xl-3">
-            <div class="ds-card ds-kpi">
+            <div class="ds-card ds-kpi inicio-kpi inicio-kpi--mes">
                 <div class="ds-kpi-top">
                     <span class="ds-kpi-label">Vendido este mes</span>
-                    <span class="ds-kpi-icon ic-profit"><i class="bi bi-graph-up-arrow"></i></span>
+                    <span class="ds-kpi-icon ic-profit"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span>
                 </div>
                 <div class="ds-kpi-value">${{ resumen.mes.ingresos|floatformat:"2g" }}</div>
                 <div class="ds-kpi-foot">
@@ -203,10 +210,10 @@
             </div>
         </div>
         <div class="col-sm-6 col-xl-3">
-            <div class="ds-card ds-kpi">
+            <div class="ds-card ds-kpi inicio-kpi inicio-kpi--ticket">
                 <div class="ds-kpi-top">
                     <span class="ds-kpi-label">Ticket promedio</span>
-                    <span class="ds-kpi-icon ic-sky"><i class="bi bi-receipt"></i></span>
+                    <span class="ds-kpi-icon ic-sky"><i class="bi bi-receipt" aria-hidden="true"></i></span>
                 </div>
                 <div class="ds-kpi-value">${{ resumen.mes.ticket|floatformat:"2g" }}</div>
                 <div class="ds-kpi-foot">
@@ -216,10 +223,10 @@
             </div>
         </div>
         <div class="col-sm-6 col-xl-3">
-            <div class="ds-card ds-kpi">
+            <div class="ds-card ds-kpi inicio-kpi inicio-kpi--cobrar">
                 <div class="ds-kpi-top">
                     <span class="ds-kpi-label">Por cobrar</span>
-                    <span class="ds-kpi-icon ic-warning"><i class="bi bi-hourglass-split"></i></span>
+                    <span class="ds-kpi-icon ic-warning"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
                 </div>
                 <div class="ds-kpi-value">${{ resumen.por_cobrar.monto|floatformat:"2g" }}</div>
                 <div class="ds-kpi-foot">
@@ -254,7 +261,7 @@
                     {% if t.entrega %}<span class="ds-board-card-entrega"><i class="bi bi-clock"></i> Entrega {{ t.entrega|date:"d/m H:i" }}</span>{% endif %}
                 </a>
                 {% empty %}
-                <div class="ds-board-empty">Sin pedidos</div>
+                <div class="ds-board-empty"><i class="bi bi-inbox" aria-hidden="true"></i> Sin pedidos</div>
                 {% endfor %}
                 {% if col.restantes %}<a href="{{ col.url }}" class="ds-board-more">y {{ col.restantes }} más</a>{% endif %}
             </div>
@@ -265,6 +272,7 @@
 
     {% if es_dueno %}
     <div class="ds-insight mb-4">
+        <i class="bi bi-piggy-bank" aria-hidden="true"></i>
         <div>
             Utilidad estimada del mes: <strong>${{ utilidad_mes|default:0|floatformat:"2g" }}</strong>.
             Tienes <strong>{{ productos_activos }}</strong> producto{{ productos_activos|pluralize }} disponible{{ productos_activos|pluralize }}
@@ -273,7 +281,7 @@
     </div>
     {% endif %}
 
-    <div class="row g-3 g-xl-4 mb-4">
+    <div class="row g-3 g-xl-4 mb-4 inicio-fila">
         <div class="col-xl-8">
             <div class="ds-card">
                 <div class="ds-card-head">
@@ -298,7 +306,7 @@
         </div>
     </div>
 
-    <div class="row g-3 g-xl-4 mb-5">
+    <div class="row g-3 g-xl-4 mb-5 inicio-fila">
         <div class="col-12">
             <div class="ds-card">
                 <div class="ds-card-head">
@@ -318,7 +326,7 @@
                     {% endfor %}
                 </ul>
                 {% else %}
-                <div class="ds-empty" style="min-height:140px"><i class="bi bi-check2-circle"></i><span>Todo el inventario tiene stock suficiente</span></div>
+                <div class="ds-empty ds-empty--ok inicio-stock-vacio"><i class="bi bi-check2-circle" aria-hidden="true"></i><span>Todo el inventario tiene stock suficiente</span><small>Aquí aparecerán los productos que se estén acabando.</small></div>
                 {% endif %}
             </div>
         </div>
@@ -356,7 +364,7 @@ document.addEventListener('DOMContentLoaded', function () {
         en_preparacion: DS.color.sky, listo: DS.color.violet, en_camino: '#14b8a6', anulada: DS.color.danger
     };
     DS.render('#estadosChart', {
-        chart: { type: 'donut', height: 300 },
+        chart: { type: 'donut', height: 320 },
         series: estados.map(function (e) { return e.cantidad; }),
         labels: estados.map(function (e) { return e.label; }),
         colors: estados.map(function (e) { return colorEstado[e.estado] || DS.color.slate; }),

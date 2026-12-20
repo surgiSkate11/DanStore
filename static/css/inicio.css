@@ -1,0 +1,241 @@
+/*
+ * Inicio del dueño: pulido visual sobre analytics.css (odd/tasks/inicio-con-vida.md, T1).
+ * Solo apariencia: no toca datos ni estructura. Se carga después de analytics.css y se
+ * limita a `.inicio` para no afectar Reportes ni el panel SaaS.
+ * Móvil primero: lo base es para pantallas chicas y los @media min-width amplían.
+ */
+
+/* Íconos con contraste suficiente sobre su fondo suave (el color base de analytics.css es muy claro). */
+.ds.inicio {
+    --inicio-brand: #4338ca;
+    --inicio-profit: #047857;
+    --inicio-warning: #b45309;
+    --inicio-sky: #0369a1;
+    --inicio-danger: #be123c;
+    --inicio-radius: 16px;
+    --inicio-shadow-hover: 0 12px 28px -14px rgba(15, 23, 42, .28);
+}
+
+/* ---------- Encabezado con saludo ---------- */
+.inicio .inicio-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem 1rem;
+    padding: 1.1rem 1.15rem;
+    border: 1px solid var(--ds-border);
+    border-radius: var(--inicio-radius);
+    background: linear-gradient(120deg, var(--ds-brand-soft) 0%, #fff 62%);
+}
+.inicio .inicio-eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .6rem;
+    margin: 0 0 .25rem;
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--inicio-brand);
+}
+.inicio .inicio-fecha {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .1rem .55rem;
+    border-radius: 999px;
+    background: #fff;
+    border: 1px solid var(--ds-border);
+    color: var(--ds-muted);
+    font-weight: 600;
+}
+.inicio .inicio-hero h1 { letter-spacing: -.02em; }
+.inicio .inicio-hero .btn { min-height: 44px; display: inline-flex; align-items: center; gap: .4rem; }
+
+/* ---------- Tarjetas ---------- */
+.inicio .ds-card {
+    padding: 1.1rem;
+    border-radius: var(--inicio-radius);
+}
+
+/* KPIs: barra de color arriba, ícono en chip, cifra grande y pie con la variación */
+.inicio .inicio-kpi {
+    position: relative;
+    overflow: hidden;
+    gap: .55rem;
+    --kpi-color: var(--ds-brand);
+}
+.inicio .inicio-kpi::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: var(--kpi-color);
+    opacity: .85;
+}
+.inicio .inicio-kpi--hoy { --kpi-color: var(--ds-brand); }
+.inicio .inicio-kpi--mes { --kpi-color: var(--ds-profit); }
+.inicio .inicio-kpi--ticket { --kpi-color: var(--ds-sky); }
+.inicio .inicio-kpi--cobrar { --kpi-color: var(--ds-warning); }
+
+.inicio .ds-kpi-label { font-size: .75rem; letter-spacing: .06em; }
+.inicio .ds-kpi-icon { width: 44px; height: 44px; border-radius: 14px; font-size: 1.25rem; }
+.inicio .ds-kpi-value { font-size: 1.75rem; font-weight: 800; letter-spacing: -.03em; }
+.inicio .ds-kpi-foot { line-height: 1.35; }
+.inicio .ds-kpi-foot > span:not(.ds-delta) { color: var(--ds-muted); }
+
+/* Íconos y chips con color de texto legible (≥ 4.5:1 sobre su fondo suave) */
+.inicio .ic-brand { color: var(--inicio-brand); }
+.inicio .ic-profit { color: var(--inicio-profit); }
+.inicio .ic-warning { color: var(--inicio-warning); }
+.inicio .ic-sky { color: var(--inicio-sky); }
+.inicio .ic-danger { color: var(--inicio-danger); }
+
+/* Variación: la flecha y el signo acompañan al color, no dependen de él */
+.inicio .ds-delta { padding: .2rem .55rem; font-size: .78rem; font-variant-numeric: tabular-nums; }
+
+/* Resumen de utilidad */
+.inicio .ds-insight {
+    align-items: center;
+    padding: .9rem 1.1rem;
+    border: 1px solid #dfe3fb;
+    border-radius: var(--inicio-radius);
+    line-height: 1.5;
+}
+.inicio .ds-insight > i {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin: 0;
+    border-radius: 12px;
+    background: #fff;
+    color: var(--inicio-brand);
+}
+
+/* Títulos de sección: ícono en chip suave */
+.inicio .ds-section > i.bi {
+    flex: 0 0 auto;
+    display: inline-grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 10px;
+    font-size: 1rem;
+    background: var(--ds-brand-soft);
+    color: var(--inicio-brand) !important;
+}
+.inicio .ds-section > i.bi.text-warning {
+    background: var(--ds-warning-soft);
+    color: var(--inicio-warning) !important;
+}
+.inicio .ds-card-head { align-items: center; }
+
+/* Gráficas: misma altura mínima para que las dos tarjetas queden parejas */
+.inicio #acumuladoChart,
+.inicio #estadosChart { min-height: 320px; }
+
+/* Estados vacíos (incluye los de las gráficas): ícono en círculo + una línea */
+.inicio .ds-empty { min-height: 200px; gap: .6rem; color: var(--ds-muted); padding: 1rem; }
+.inicio .ds-empty i {
+    display: grid;
+    place-items: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    border-radius: 50%;
+    background: var(--ds-brand-soft);
+    color: var(--inicio-brand);
+    font-size: 1.5rem;
+    opacity: 1;
+}
+.inicio .ds-empty--ok i { background: var(--ds-profit-soft); color: var(--inicio-profit); }
+.inicio .ds-empty strong { color: var(--ds-text); font-weight: 600; }
+.inicio .ds-empty small { color: var(--ds-muted); font-size: .8rem; }
+.inicio .inicio-stock-vacio { min-height: 150px; }
+
+/* Lista de stock */
+.inicio .ds-list li { padding: .7rem 0; }
+
+/* Tablero de pedidos de hoy: una franja de color por estado */
+.inicio .ds-board-col { position: relative; overflow: hidden; }
+.inicio .ds-board-col::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: var(--ds-brand);
+    opacity: .7;
+}
+.inicio .ds-board-pendiente_pago::before { background: var(--ds-warning); }
+.inicio .ds-board-pagado::before { background: var(--ds-brand); }
+.inicio .ds-board-en_preparacion::before { background: var(--ds-sky); }
+.inicio .ds-board-listo::before { background: var(--ds-profit); }
+.inicio .ds-board-en_camino::before { background: #14b8a6; }
+.inicio .ds-board-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    padding: 1rem 0;
+    color: var(--ds-muted);
+}
+.inicio .ds-board-card { min-height: 44px; }
+
+/* Botones secundarios: objetivo táctil cómodo */
+.inicio .ds-btn { min-height: 40px; }
+
+/* Foco visible en lo que se puede pulsar */
+.inicio .ds-btn:focus-visible,
+.inicio .ds-board-card:focus-visible,
+.inicio .ds-board-more:focus-visible {
+    outline: 2px solid var(--inicio-brand);
+    outline-offset: 2px;
+}
+
+/* ---------- Pantallas medianas y grandes ---------- */
+@media (min-width: 576px) {
+    .inicio .ds-card { padding: 1.4rem 1.5rem; }
+    .inicio .inicio-hero { padding: 1.35rem 1.6rem; }
+    .inicio .ds-kpi-value { font-size: 1.95rem; }
+}
+@media (min-width: 1200px) {
+    .inicio .ds-kpi-value { font-size: 2.1rem; }
+}
+
+/* ---------- Movimiento: solo si la persona no pidió reducirlo ---------- */
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes inicio-subir {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: none; }
+    }
+
+    .inicio .inicio-hero,
+    .inicio .ds-setup-banner,
+    .inicio .inicio-kpis > div,
+    .inicio > section,
+    .inicio .ds-insight,
+    .inicio .inicio-fila {
+        animation: inicio-subir .5s cubic-bezier(.2, .7, .2, 1) both;
+    }
+    .inicio .inicio-hero { animation-delay: .02s; }
+    .inicio .inicio-kpis > div:nth-child(1) { animation-delay: .08s; }
+    .inicio .inicio-kpis > div:nth-child(2) { animation-delay: .14s; }
+    .inicio .inicio-kpis > div:nth-child(3) { animation-delay: .20s; }
+    .inicio .inicio-kpis > div:nth-child(4) { animation-delay: .26s; }
+    .inicio > section { animation-delay: .30s; }
+    .inicio .ds-insight { animation-delay: .34s; }
+    .inicio .inicio-fila { animation-delay: .38s; }
+    .inicio .inicio-fila + .inicio-fila { animation-delay: .46s; }
+
+    .inicio .inicio-kpi,
+    .inicio .ds-board-card,
+    .inicio .ds-btn {
+        transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+    }
+    .inicio .inicio-kpi:hover { transform: translateY(-3px); }
+    .inicio .ds-board-card:hover { transform: translateY(-1px); }
+}
+
+/* La elevación al pasar el cursor también se ve sin movimiento (solo sombra) */
+.inicio .inicio-kpi:hover { box-shadow: var(--inicio-shadow-hover); border-color: #d7def0; }
