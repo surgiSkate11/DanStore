@@ -215,6 +215,13 @@ def detalle_cliente(request, cliente_id):
     context['cuenta_tienda'] = cuenta_tienda
     context['cuenta_tienda_pendiente'] = bool(cuenta_tienda and not cuenta_tienda.tiene_contrasena)
     context['cuenta_tienda_codigo_vigente'] = bool(cuenta_tienda and codigo_vigente(cuenta_tienda))
+    # Referidos R0b: cupones de esta cuenta en ESTA empresa (el estado vencido se calcula; el código nunca se muestra).
+    if cuenta_tienda:
+        from cupones.models import Cupon
+        context['cupones'] = list(Cupon.objects.filter(empresa=empresa, cuenta=cuenta_tienda)
+                                  .prefetch_related('productos')[:50])
+        context['productos_para_cupon'] = Producto.objects.filter(
+            empresa=empresa, estado='disponible', stock__gt=0).order_by('nombre').only('id', 'nombre', 'stock')[:300]
     return render(request, 'clientes/detalle_cliente.html', context)
 
 @login_required
@@ -368,3 +375,91 @@ def estado_acceso_tienda(request, cliente_id):
     messages.success(request, 'Acceso a la tienda reactivado.' if cuenta.activa else
                      'Acceso a la tienda desactivado: el cliente ya no puede ingresar.')
     return _volver_a(request, empresa, cliente)
+
+
+def _numero_entero(texto, maximo=10 ** 9):
+    """Entero positivo escrito en ASCII (sin signo ni letras) o None. Evita desbordes y entradas raras."""
+    texto = (texto or '').strip()
+    if texto.isascii() and texto.isdecimal() and len(texto) <= 12 and 0 < int(texto) <= maximo:
+        return int(texto)
+    return None
+
+
+def _datos_cupon_manual(request, empresa):
+    """(argumentos para `emitir`, None) o (None, mensaje de error) a partir del formulario de la ficha."""
+    from decimal import Decimal, InvalidOperation
+    post = request.POST
+    tipo = post.get('tipo', '')
+    dias = (post.get('dias') or '30').strip()
+    if not (dias.isascii() and dias.isdecimal()):
+        return None, 'La vigencia debe ser un número de días.'
+    datos = {'tipo': tipo, 'descripcion': post.get('descripcion', ''), 'dias': int(dias) if len(dias) < 9 else 10 ** 9}
+    if tipo == 'productos':
+        cantidad = _numero_entero(post.get('cantidad') or '1', 10000)
+        if cantidad is None:
+            return None, 'La cantidad debe ser un número.'
+        ids = {_numero_entero(i) for i in post.getlist('productos')}
+        encontrados = list(Producto.objects.filter(empresa=empresa, pk__in=ids - {None}).order_by('pk'))
+        if None in ids or len(encontrados) != len(ids):
+            return None, 'Alguno de los productos ya no está en tu catálogo. Actualiza la página e inténtalo de nuevo.'
+        datos['productos'] = [(p, cantidad) for p in encontrados]
+    elif tipo in ('descuento_fijo', 'descuento_pct'):
+        try:
+            valor = Decimal((post.get('valor') or '').strip().replace(',', '.'))
+        except InvalidOperation:
+            valor = None
+        if valor is None or not valor.is_finite():
+            return None, 'El valor del descuento debe ser un número.'
+        datos['valor'] = valor
+    return datos, None
+
+
+@login_required
+@requiere_modulo('clientes', accion='editar')
+@require_POST
+def otorgar_cupon(request, cliente_id):
+    """Referidos R0b (S9): el negocio le otorga un cupón manual a un cliente de SU empresa que tiene cuenta en la tienda."""
+    from clientes.cuentas import normalizar_cedula
+    from clientes.models import CuentaCliente
+    from cupones.servicio import CuponError, emitir
+    from ventas.auditoria import auditar
+
+    empresa = request.empresa
+    cliente = get_object_or_404(clientes_de_empresa(empresa), pk=cliente_id)
+    volver = redirect('detalle_cliente', cliente_id=cliente.pk)
+    cuenta = CuentaCliente.objects.filter(empresa=empresa, cedula=normalizar_cedula(cliente.ruc_cedula)).first()
+    if cuenta is None:
+        messages.warning(request, 'Este cliente aún no tiene cuenta en la tienda. Dale acceso primero.')
+        return volver
+    datos, error = _datos_cupon_manual(request, empresa)
+    if error is None:
+        try:
+            cupon, _ = emitir(empresa, cuenta, origen='manual', creado_por=request.user, **datos)
+        except CuponError as e:
+            error = str(e)
+    if error:
+        messages.error(request, error)
+        return volver
+    auditar(empresa, request.user, 'cupon_otorgado', cupon, f'Cupón manual para {cliente.nombre}',
+            {'tipo': cupon.tipo, 'valor': str(cupon.valor)})  # nunca el token ni el código
+    messages.success(request, f'Cupón otorgado a {cliente.nombre}. '
+                              f'Vence el {timezone.localtime(cupon.vence_en):%d/%m/%Y}.')
+    return volver
+
+
+@login_required
+@requiere_modulo('clientes', accion='editar')
+@require_POST
+def anular_cupon(request, cliente_id, cupon_id):
+    """Referidos R0b: anula un cupón disponible de este cliente (de la empresa del usuario)."""
+    from cupones.servicio import CuponError, anular
+
+    empresa = request.empresa
+    cliente = get_object_or_404(clientes_de_empresa(empresa), pk=cliente_id)
+    try:
+        anular(empresa, cupon_id, request.POST.get('motivo', ''), request.user)  # el servicio filtra por empresa
+    except CuponError as e:
+        messages.error(request, str(e))
+    else:
+        messages.success(request, 'Cupón anulado.')
+    return redirect('detalle_cliente', cliente_id=cliente.pk)
