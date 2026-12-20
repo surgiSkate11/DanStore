@@ -206,6 +206,13 @@
                 <i class="bi bi-person-circle" aria-hidden="true"></i> Ver cliente
             </a>
             {% endif %}
+            {% if cliente_con_ficha and 'tienda' in modulos_permitidos and 'crear' in permisos.clientes %}
+            {# Tienda T8: el cajero da acceso con la cédula; el código de activación sale en la factura #}
+            <form method="post" action="{% url 'dar_acceso_tienda' venta.cliente.id %}" class="d-inline">
+                {% csrf_token %}<input type="hidden" name="venta_id" value="{{ venta.id }}">
+                <button type="submit" class="btn btn-light border fw-semibold rounded-pill px-3"><i class="bi bi-person-badge" aria-hidden="true"></i> Dar acceso a la tienda</button>
+            </form>
+            {% endif %}
             {% if venta.origen != 'sheets' %}
             {% if venta.estado != 'anulada' %}
             <a href="{% url 'editar_venta' venta.id %}" class="btn btn-action-edit fw-semibold rounded-pill px-3">

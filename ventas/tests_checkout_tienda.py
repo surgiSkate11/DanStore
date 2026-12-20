@@ -37,7 +37,7 @@ class Base(TestCase):
 
     def ingresar(self, empresa=None):
         self.client.post(reverse('tienda_ingresar', args=[(empresa or self.empresa).slug]),
-                         {'email': 'ana@example.com', 'password': CLAVE})
+                         {'usuario': 'ana@example.com', 'password': CLAVE})
 
     def datos(self, **extra):
         datos = {f'cantidad_{self.pan.pk}': '2', 'nombre': 'Ana Pérez', 'telefono': '0991234567', 'cedula': '',
@@ -162,3 +162,14 @@ class DefectosDeLaVerificacionTests(Base):
                 respuesta = self.pedir(cedula=cedula)
                 self.assertEqual(respuesta.status_code, 400)
         self.assertFalse(Venta.objects.exists())
+
+
+class CedulaDeLaCuentaTests(Base):
+    def test_si_no_escribe_la_cedula_se_usa_la_de_su_cuenta(self):
+        from clientes.models import CuentaCliente
+        CuentaCliente.objects.filter(pk=self.cuenta.pk).update(cedula='0102030405')
+        self.ingresar()
+        self.pan.precio = Decimal('30.00')  # más de $50: sin cédula se rechazaría
+        self.pan.save(update_fields=['precio'])
+        self.assertEqual(self.pedir(cedula='').status_code, 201)
+        self.assertEqual(Venta.objects.get().ruc_cliente, '0102030405')

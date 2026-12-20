@@ -4,6 +4,7 @@ import logging
 from datetime import timedelta
 from django.http import JsonResponse, HttpResponse
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.db.models import Sum, Count, Q
@@ -291,3 +292,37 @@ def exportar_clientes_csv(request):
         writer.writerow([c.nombre, c.ruc_cedula, c.telefono, c.email, total_gastado, c.creado_en.strftime("%Y-%m-%d")])
         
     return response
+
+@login_required
+@requiere_modulo('clientes', accion='crear')
+@require_POST
+def dar_acceso_tienda(request, cliente_id):
+    """Tienda T8 (S12, S13): el cajero da acceso a la tienda en línea con la cédula del cliente.
+
+    No se entrega ninguna contraseña: se genera un código de activación de un solo uso (vence en 7 días) que
+    sale en la factura; con él el cliente crea su propia contraseña. Todo queda en la empresa del usuario.
+    """
+    from clientes.cuentas import AccesoRechazado, dar_acceso_desde_caja, formatear_codigo
+    from empresas.modulos import empresa_tiene_modulo
+    from ventas.auditoria import auditar
+
+    empresa = request.empresa
+    cliente = get_object_or_404(Cliente.objects.filter(empresas=empresa), pk=cliente_id)
+    venta_id = request.POST.get('venta_id', '')
+    volver = (redirect('detalle_venta', venta_id=int(venta_id)) if venta_id.isascii() and venta_id.isdecimal()
+              and Venta.objects.filter(pk=int(venta_id), empresa=empresa).exists()
+              else redirect('detalle_cliente', cliente_id=cliente.pk))
+    if not empresa_tiene_modulo(empresa, 'tienda'):
+        messages.warning(request, 'Tu plan no incluye la tienda en línea.')
+        return volver
+    try:
+        cuenta, codigo = dar_acceso_desde_caja(empresa, cliente)
+    except AccesoRechazado as error:
+        messages.warning(request, str(error))
+        return volver
+    auditar(empresa, request.user, 'acceso_tienda', cuenta, f'Acceso a la tienda para la cédula de {cliente.nombre}',
+            {'origen': cuenta.origen})  # nunca se registra el código
+    vence = timezone.localtime(cuenta.codigo_vence).strftime('%d/%m/%Y')
+    messages.success(request, f'Acceso a la tienda listo. Usuario: la cédula del cliente. Código: '
+                              f'{formatear_codigo(codigo)} (vence el {vence}). Sale impreso en su factura.')
+    return volver

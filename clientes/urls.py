@@ -7,4 +7,5 @@ urlpatterns = [
     path('exportar/csv/', views.exportar_clientes_csv, name='exportar_clientes_csv'),
     path('<int:cliente_id>/', views.detalle_cliente, name='detalle_cliente'),
     path('<int:cliente_id>/editar/', views.editar_cliente, name='editar_cliente'),
+    path('<int:cliente_id>/acceso-tienda/', views.dar_acceso_tienda, name='dar_acceso_tienda'),
 ]

@@ -618,6 +618,19 @@ def detalle_venta(request, venta_id):
 
 # ── PDF CON WEASYPRINT (vía template HTML) ────────────────────────────────────
 
+def _acceso_tienda_para_factura(request, venta):
+    """Tienda T8: datos para activar la cuenta creada en caja (código de un solo uso, nunca una contraseña)."""
+    from clientes.cuentas import acceso_pendiente_de_venta, formatear_codigo
+    cuenta = acceso_pendiente_de_venta(venta)
+    if cuenta is None:
+        return None
+    return {
+        'url': request.build_absolute_uri(reverse('tienda_activar', args=[venta.empresa.slug])),
+        'codigo': formatear_codigo(cuenta.codigo_activacion),
+        'vence': cuenta.codigo_vence,
+    }
+
+
 @login_required
 @requiere_modulo('ventas', accion='ver')
 # El panel posterior a la venta carga ?html=1 en un iframe oculto para imprimir sin abrir otra pestaña.
@@ -638,6 +651,8 @@ def factura_pdf(request, venta_id):
     html_string = render_to_string('ventas/factura_pdf.html', {
         'venta': venta,
         'config': config,
+        # Tienda T8: código de activación de la cuenta creada en caja (nunca una contraseña); None si no hay.
+        'acceso_tienda': _acceso_tienda_para_factura(request, venta),
     })
 
     # Si la petición incluye ?html=1, devolvemos el HTML crudo para que el navegador ejecute window.print()

@@ -17,6 +17,8 @@ Fuentes: pedido de Fases 1-4 y objetivo "sin IA de pago" (L1-L4). Diagnóstico d
 
 - S10 (Fase 4, temas): "Plantillas o temas base distintos. Colores, tipografías, logo, banner e imágenes. Variantes de diseño para el catálogo, las tarjetas de producto y la portada. Transiciones y animaciones suaves y modernas (aparición al hacer scroll, hover en productos, carrito animado), sin afectar el rendimiento. Respeta la opción de "reducir movimiento" del usuario. Diseño responsive, con prioridad en celular."
 - S11 (Fase 4, dominio): "Por ahora NO implementar dominios propios por empresa. [...] Deja el campo del dominio personalizado preparado en el modelo para el futuro y dime qué implicaría hacerlo (DNS, certificados SSL, costo, hosting en Render)." Entregable: "propuesta de qué se puede personalizar, con cuáles plantillas, y lo que corresponde a cada plan."
+- S12 (dos formas de crear cuentas): "1. Registro por parte del cliente: El propio cliente puede crear su cuenta desde la tienda, siguiendo el proceso de registro habitual. 2. Registro manual por parte del cajero: El cajero puede crear una cuenta directamente desde el sistema, sin que el cliente tenga que registrarse por su cuenta ni acceder previamente a la tienda." "Garantices que ambos mecanismos de registro funcionen correctamente y que no generen cuentas duplicadas."
+- S13 (entrega segura): decisión del dueño (2026-12-19): "Código de activación en la factura" (un solo uso, vence en 7 días, solo sirve para crear su propia contraseña) en lugar de una contraseña impresa; ingreso con "Cédula o correo, cualquiera".
 
 ## Tasks
 
@@ -28,6 +30,7 @@ Fuentes: pedido de Fases 1-4 y objetivo "sin IA de pago" (L1-L4). Diagnóstico d
 - T6 · S9 · pruebas de punta a punta de ambos canales y verificación independiente · commit: pendiente
 
 - T7 · S10, S11 · temas, tipografía y variantes en el módulo; animaciones con reducir movimiento; campo de dominio sin activar; documento de propuesta por plan · commit: este commit
+- T8 · S12, S13 · alta por el cajero con cédula y código de activación en la factura; activación; registro sin duplicados; ingreso con cédula o correo · commit: este commit (en integracion/entrega-final)
 
 ## Log
 
@@ -43,3 +46,4 @@ Fuentes: pedido de Fases 1-4 y objetivo "sin IA de pago" (L1-L4). Diagnóstico d
 - L13: T4b «en camino» (solo domicilio, cuenta como cobrado y retiene stock; cancelar devuelve el stock) y nombres para el cliente (Recibido, Confirmado, Preparando, Listo para retirar/enviar, En camino, Entregado, Cancelado). Pruebas que fijaban las listas de estados actualizadas. 633 OK.
 - L14 (T6, verificación independiente): sin bloqueadores de aislamiento ni de sesión. Corregidos: en camino en el tablero de hoy; los nueves del consumidor final no crean ni renombran su ficha; zona con dígitos no ASCII o gigantes da 400; el correo de la factura nunca da 500 tras el commit; cédulas de puros nueves no evaden el tope de $50; JS: redirección sin '//' y Object.hasOwn. Pendientes de decisión del dueño: exige_cuenta por defecto en tiendas existentes; nombre del negocio en el perfil. Anotados (bajos): validate_password, límite por cuenta, verificar correo, recuperar contraseña, SMTP síncrono. 638 OK.
 - L15: T7 Fase 4: temas (4), tipografías (3), tarjetas (3), portada (2), animaciones con reducir movimiento (antes no se respetaba), dominio propio validado y único sin enrutar; menú del grupo Tienda con Diseño/Entrega/Horarios/Cuentas. Prueba del asistente ajustada: confirmar deja el envío de la factura en on_commit, pero no avisa por WhatsApp. Suite completa: 1258 OK.
+- L16 (T8): el cajero da acceso con la cédula; código de activación de un solo uso (7 días, cifrado, 5 intentos) en la factura en lugar de contraseña (OWASP ASVS 2.5.1); activación crea la contraseña; cédula única por empresa y obligatoria en el registro (sin duplicados entre los dos caminos); ingreso con cédula o correo; la cédula de la cuenta se usa en el pedido si no la escribe. Doc: docs/Cuentas de clientes de la tienda.md.

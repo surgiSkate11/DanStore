@@ -93,6 +93,8 @@ def pedido_crear(request, slug):
         return _rechazo(errores)
 
     datos = dict(formulario.cleaned_data, cuenta_cliente=cuenta)
+    if cuenta is not None and not datos.get('cedula') and cuenta.cedula:
+        datos['cedula'] = cuenta.cedula  # Tienda T8: la cédula de su cuenta de ESTA tienda
     errores_entrega = _validar_entrega(empresa, ajustes, datos, request.POST.get('zona', ''))
     if errores_entrega:
         return _rechazo(errores_entrega)
