@@ -124,10 +124,10 @@
                         {% elif not cuenta_tienda.activa %}Acceso desactivado
                         {% elif cuenta_tienda_pendiente %}Pendiente de activar{% if not cuenta_tienda_codigo_vigente %} (la clave temporal venció){% endif %}
                         {% else %}Cuenta activa{% endif %}</span>
-                        {% if 'crear' in permisos.clientes %}
+                        {% if cuenta_tienda and 'crear' in permisos.clientes %}
                         <form method="post" action="{% url 'dar_acceso_tienda' cliente.id %}" class="d-inline">
                             {% csrf_token %}
-                            <button type="submit" class="btn btn-sm btn-light">{% if cuenta_tienda %}Clave temporal nueva{% else %}Crear acceso a la tienda{% endif %}</button>
+                            <button type="submit" class="btn btn-sm btn-light">Clave temporal nueva</button>
                         </form>
                         {% endif %}
                         {% if cuenta_tienda and 'editar' in permisos.clientes %}

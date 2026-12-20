@@ -376,3 +376,12 @@ class AccesoAutomaticoTests(Base):
         self.assertNotContains(respuesta, 'Crea tu cuenta')
         self.assertContains(respuesta, 'name="usuario"')
         self.assertContains(respuesta, 'name="password"')
+
+
+class FichaSinBotonDeAltaManualTests(Base):
+    def test_sin_cuenta_la_ficha_no_ofrece_crearla_a_mano(self):
+        # La cuenta se crea sola al registrar o vender (T10): no hay botón de alta manual.
+        respuesta = self.client.get(reverse('detalle_cliente', args=[self.cliente.pk]))
+        self.assertContains(respuesta, 'Sin cuenta en la tienda')
+        self.assertNotContains(respuesta, reverse('dar_acceso_tienda', args=[self.cliente.pk]))
+        self.assertNotContains(respuesta, 'Crear acceso a la tienda')

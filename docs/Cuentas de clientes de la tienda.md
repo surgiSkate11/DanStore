@@ -57,7 +57,6 @@ La ficha del cliente muestra el estado de su cuenta y las acciones disponibles:
 
 | Estado | Acciones |
 | --- | --- |
-| Sin cuenta (clientes anteriores a esta función) | **Crear acceso a la tienda** |
 | Pendiente de activar (o con la clave vencida) | **Clave temporal nueva** (anula la anterior) |
 | Cuenta activa | **Clave temporal nueva**, para recuperar el acceso |
 | Cualquier estado con cuenta | **Desactivar / Reactivar acceso** |
