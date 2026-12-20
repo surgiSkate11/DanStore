@@ -43,11 +43,11 @@ class SinRegistroLibreTests(Base):
                 self.assertEqual(respuesta.status_code, 404)
         self.assertFalse(CuentaCliente.objects.exists())
 
-    def test_el_ingreso_no_ofrece_crear_cuenta_y_explica_a_quien_pedirla(self):
+    def test_el_ingreso_es_solo_el_formulario_sin_ofrecer_registro(self):
         respuesta = self.client.get(self.url('tienda_ingresar'))
         self.assertNotContains(respuesta, 'Crea tu cuenta')
         self.assertNotContains(respuesta, 'registrarse')
-        self.assertContains(respuesta, '¿No tienes cuenta o olvidaste tu contraseña?')
+        self.assertNotContains(respuesta, 'olvidaste tu contraseña')  # T10: login limpio
 
     def test_la_clave_se_guarda_cifrada_y_el_correo_sin_mayusculas(self):
         cuenta = crear_cuenta(self.tienda_a, 'Ana', '099', 'ANA@Example.com', CLAVE, cedula='0102030405')
