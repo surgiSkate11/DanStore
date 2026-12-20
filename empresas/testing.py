@@ -12,7 +12,9 @@ from usuarios.models import ModuloSaaS, UserProfile
 def plan_con_modulos(*codigos, nombre=None):
     """Plan con los módulos indicados (todos si no se indica ninguno). Lote 3a: el plan manda."""
     codigos = codigos or CODIGOS_MODULOS
-    plan = Plan.objects.create(nombre=nombre or f"Plan {'+'.join(codigos)}"[:100])
+    # Plan.nombre es varchar(50): PostgreSQL rechaza más (SQLite no lo valida). Se corta el nombre ya elegido.
+    nombre_plan = nombre or f"Plan {'+'.join(codigos)}"
+    plan = Plan.objects.create(nombre=nombre_plan[:50])
     plan.modulos.set([ModuloSaaS.objects.get_or_create(codigo=c, defaults={'nombre': c.title()})[0] for c in codigos])
     return plan
 

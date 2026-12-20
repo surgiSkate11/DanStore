@@ -14,8 +14,9 @@ class TimeoutCloudinaryTests(SimpleTestCase):
         self.storage = storages.create_storage(settings.STORAGES['default'])
 
     def test_la_subida_tiene_timeout(self):
-        respuesta = mock.Mock(status=200, data=b'{"public_id": "productos/foto"}')
-        with mock.patch('cloudinary.uploader._http.request', return_value=respuesta) as subir, \
+        # Sin salir a internet ni depender de credenciales (en el CI no hay api_key de Cloudinary).
+        respuesta = {'public_id': 'productos/foto', 'version': 1, 'format': 'png'}
+        with mock.patch('cloudinary.uploader.upload', return_value=respuesta) as subir, \
                 mock.patch('requests.head', return_value=mock.Mock(status_code=404)):
             nombre = self.storage.save('productos/foto.png', ContentFile(b'png'))
         self.assertEqual(nombre, 'productos/foto')
