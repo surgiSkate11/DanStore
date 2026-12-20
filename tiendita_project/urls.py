@@ -49,6 +49,7 @@ urlpatterns = [
     path('ventas/', include('ventas.urls')),
     path('sorteos/', include('sorteos.urls')),
     path('empresa/', include('empresas.urls')),
+    path('asistente/', include('asistente.urls')),  # Fase 2: el webhook da 404 sin ASISTENTE_ACTIVO
 ]
 
 # Servir archivos media en desarrollo

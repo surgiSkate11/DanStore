@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ titulo }} - Tiendita{% endblock %}
+{% block title %}{{ titulo }} - {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
 
 {% block extra_css %}
 <!-- Bootstrap 5 Select2 theme CSS -->
@@ -259,7 +259,7 @@
     <div class="modal-content" style="border:none; border-radius:16px;">
       <div class="modal-header d-flex border-bottom-0 pb-0">
         <h5 class="modal-title fw-bold" id="modalNuevoTipoLabel"><i class="bi bi-plus-circle text-primary me-2"></i>Nuevo Tipo de Producto</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
       <div class="modal-body">
         <form id="formNuevoTipo">
@@ -284,7 +284,7 @@
     <div class="modal-content" style="border:none; border-radius:16px;">
       <div class="modal-header d-flex border-bottom-0 pb-0">
         <h5 class="modal-title fw-bold" id="modalNuevaCategoriaLabel"><i class="bi bi-tags text-primary me-2"></i>Nueva Categoría</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
       <div class="modal-body">
         <form id="formNuevaCategoria">
@@ -396,7 +396,7 @@
                 },
                 body: JSON.stringify({ nombre: nombre })
             })
-            .then(response => response.json())
+            .then(leerRespuestaJSON)
             .then(data => {
                 if (data.success) {
                     // Crear el nuevo Option para el Select

@@ -658,8 +658,19 @@ class ListaProductosDisenoTests(TestCase):
         self.assertIn('data-product-name="Camisa lino"', html)
 
     def test_sin_permiso_de_eliminar_no_hay_boton_de_eliminar(self):
-        self.assertNotIn('data-delete-url=', self.html())
-        self.assertIn('abrirModalFoto(', self.html())
+        # Lote 3a: el plan manda sobre el dueño, así que "ve productos pero no borra" es un empleado
+        # cuyo cargo solo puede ver (antes se simulaba con un plan sin el módulo).
+        from usuarios.models import RolEmpresa, UserProfile
+        cargo = RolEmpresa.objects.create(empresa=self.empresa, nombre='Solo ver',
+                                          permisos_detallados={'productos': ['ver']})
+        cargo.modulos_permitidos.add(ModuloSaaS.objects.get(codigo='productos'))
+        empleado = User.objects.create_user('empleado-ver', password='Clave-prueba-123')
+        UserProfile.objects.update_or_create(
+            user=empleado, defaults={'empresa': self.empresa, 'rol': 'employee', 'cargo': cargo})
+        self.client.force_login(empleado)
+        html = self.html()
+        self.assertNotIn('data-delete-url=', html)
+        self.assertIn('abrirModalFoto(', html)
 
     def test_filtros_y_acciones_del_encabezado_conservan_sus_nombres(self):
         html = self.html()

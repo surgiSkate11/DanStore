@@ -78,7 +78,7 @@ class EstadoDeLosPasosTests(AsistenteBase):
         pasos = self.pasos()
         self.assertEqual(pasos['tienda']['url'], reverse('configuracion_tienda'))
         self.assertEqual(pasos['cuenta_bancaria']['url'], reverse('cuentas_bancarias'))
-        self.assertEqual(pasos['horario']['url'], reverse('perfil') + '#horarios-atencion')
+        self.assertEqual(pasos['horario']['url'], reverse('horarios_tienda'))
         self.assertEqual(pasos['primer_producto']['url'], reverse('crear_producto'))
         for paso in pasos.values():
             self.assertTrue(paso['titulo'])
@@ -256,3 +256,23 @@ class AislamientoDelAsistenteTests(AsistenteBase):
         self.assertEqual(resp.context['configuracion']['completos'], 1)
         self.assertFalse(resp.context['configuracion']['pasos'][0]['completo'])
         self.assertTrue(resp.context['configuracion']['pasos'][3]['completo'])
+
+
+class GuiaSoloConModulosDelPlanTests(TestCase):
+    """Tienda T1 (S2): la guía no enlaza a módulos que el plan no incluye."""
+
+    def test_sin_tienda_no_hay_pasos_de_la_tienda(self):
+        from empresas.configuracion_inicial import estado_configuracion
+        from empresas.testing import crear_empresa_con_dueno, plan_con_modulos
+        empresa, _ = crear_empresa_con_dueno('guia-sin-tienda', plan=plan_con_modulos('productos'))
+        estado = estado_configuracion(empresa)
+        self.assertEqual([p['codigo'] for p in estado['pasos']], ['primer_producto'])
+        self.assertEqual(estado['total'], 1)
+        self.assertTrue(estado['obligatorios_completos'])
+
+    def test_sin_productos_no_hay_paso_de_producto(self):
+        from empresas.configuracion_inicial import estado_configuracion
+        from empresas.testing import crear_empresa_con_dueno, plan_con_modulos
+        empresa, _ = crear_empresa_con_dueno('guia-sin-prod', plan=plan_con_modulos('tienda'))
+        self.assertEqual([p['codigo'] for p in estado_configuracion(empresa)['pasos']],
+                         ['tienda', 'cuenta_bancaria', 'horario'])

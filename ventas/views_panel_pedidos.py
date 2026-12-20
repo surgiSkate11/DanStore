@@ -25,14 +25,16 @@ ETIQUETAS_ACCION = {
     'rechazar_pago': ('Rechazar pago', 'btn-outline-danger', '¿Rechazar este comprobante? El cliente podrá subir otro.'),
     'aceptar_efectivo': ('Aceptar pedido', 'btn-success', ''),
     'avanzar': ('Avanzar', 'btn-primary', ''),
+    'despachar': ('Enviar: en camino', 'btn-primary', ''),
     'cancelar': ('Cancelar pedido', 'btn-outline-secondary', '¿Cancelar este pedido? Si ya se descontó el stock, se devuelve.'),
 }
 ETIQUETA_AVANCE = {
     'pagado': 'Pasar a preparación',
     'en_preparacion': 'Marcar como listo',
     'listo': 'Marcar como entregado',
+    'en_camino': 'Marcar como entregado',
 }
-ESTADOS_ACTIVOS = ('pendiente_pago', 'pagado', 'en_preparacion', 'listo')
+ESTADOS_ACTIVOS = ('pendiente_pago', 'pagado', 'en_preparacion', 'listo', 'en_camino')
 FILTROS = ESTADOS_ACTIVOS + ('completada', 'anulada')
 MAX_PEDIDOS_EN_PANEL = 100
 

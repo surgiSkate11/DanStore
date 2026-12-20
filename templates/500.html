@@ -19,7 +19,8 @@
         }
         .card { max-width: 420px; }
         h1 { font-size: 1.75rem; margin: 0 0 0.75rem; }
-        p { color: #64748b; margin: 0 0 2rem; }
+        p { color: #64748b; margin: 0 0 1.25rem; }
+        .ref { font-size: .9rem; margin-bottom: 2rem; }
         a {
             display: inline-block;
             padding: 0.6rem 1.5rem;
@@ -34,7 +35,8 @@
 <body>
     <div class="card">
         <h1>Algo salió mal</h1>
-        <p>Tuvimos un problema al procesar tu solicitud. Ya quedó registrado; intenta de nuevo en unos minutos.</p>
+        <p>Algo falló de nuestro lado y ya quedó registrado. Lo que estaba guardado no se perdió: intenta de nuevo en unos minutos.</p>
+        {% if referencia %}<p class="ref">Si se repite, envíanos este código: <strong>{{ referencia }}</strong></p>{% endif %}
         <a href="/">Volver al inicio</a>
     </div>
 </body>

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Configuración Global | {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
+{% block title %}Configuración | {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -32,7 +32,7 @@
         <div class="d-inline-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-primary rounded-3 me-2" style="width: 45px; height: 45px;">
             <i class="bi bi-sliders"></i>
         </div>
-        Ajustes Globales <span class="text-muted fw-semibold fs-4">(Settings)</span>
+        Configuración
     </h2>
 
     <div class="saas-card">
@@ -215,13 +215,13 @@
                             </button>
                             <div id="smtpTestResult" class="small text-muted"></div>
                         </div>
-                        <p class="text-muted small mb-0">La validación de tamaños limita adjuntos futuros y el helper SMTP reintenta errores transitorios antes de fallar.</p>
+                        <p class="text-muted small mb-0">La validación de tamaños limita adjuntos futuros y el envío por SMTP reintenta errores transitorios antes de fallar.</p>
                     </div>
 
                     <!-- TAB: PAGOS -->
                     <div id="tab-pagos" class="tab-content d-none fade-in">
                         <h4 class="fw-bold text-dark border-bottom pb-3 mb-4">Pasarelas de Pago</h4>
-                        <p class="text-muted mb-4">Activa las pasarelas para cobrar planes automáticamente a tus inquilinos.</p>
+                        <p class="text-muted mb-4">Activa las pasarelas para cobrar planes automáticamente a tus empresas.</p>
                         
                         <div class="card bg-light border-0 mb-4" style="border-radius: 16px;">
                             <div class="card-body p-4">
@@ -234,11 +234,10 @@
                                 <div class="row g-3">
                                     <div class="col-12">
                                         <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">Clave Pública (Publishable Key)</label>
-                                        <input type="text" name="stripe_public" class="form-control form-control-lg bg-white border-0 shadow-sm" value="{{ config.stripe_public_key|default:'' }}" placeholder="pk_test_51Nx..." style="border-radius: 10px;">
+                                        <input type="text" name="stripe_public_key" class="form-control form-control-lg bg-white border-0 shadow-sm" value="{{ config.stripe_public_key|default:'' }}" placeholder="pk_test_51Nx..." style="border-radius: 10px;">
                                     </div>
                                     <div class="col-12">
                                         <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">Clave Secreta (Secret Key)</label>
-                                        <input type="password" name="stripe_secret" class="form-control form-control-lg bg-white border-0 shadow-sm" value="" placeholder="sk_test_51Nx..." style="border-radius: 10px;">
                                         <div class="input-group">
                                             <input type="password" name="stripe_secret" class="form-control form-control-lg bg-white border-0 shadow-sm" placeholder="Dejar en blanco para no cambiar" style="border-radius: 10px 0 0 10px;">
                                             {% if config.stripe_secret_key %}
@@ -262,11 +261,11 @@
                                 </div>
                                 <div class="row g-3">
                                     <div class="col-12">
-                                        <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">Client ID</label>
+                                        <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">ID de cliente (Client ID)</label>
                                         <input type="text" name="paypal_client_id" class="form-control form-control-lg bg-white border-0 shadow-sm" value="{{ config.paypal_client_id|default:'' }}" placeholder="Ad_D9k..." style="border-radius: 10px;">
                                     </div>
                                     <div class="col-12">
-                                        <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">Secret Key</label>
+                                        <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">Clave secreta (Secret Key)</label>
                                         <div class="input-group">
                                             <input type="password" name="paypal_secret" class="form-control form-control-lg bg-white border-0 shadow-sm" placeholder="Dejar en blanco para no cambiar" style="border-radius: 10px 0 0 10px;">
                                             {% if config.paypal_secret_key %}
@@ -316,7 +315,7 @@
                                 </div>
                                 <div class="row g-3">
                                     <div class="col-12">
-                                        <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">Access Token</label>
+                                        <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">Token de acceso (Access Token)</label>
                                         <div class="input-group">
                                             <input type="password" name="mercadopago_token" class="form-control form-control-lg bg-white border-0 shadow-sm" placeholder="Dejar en blanco para no cambiar" style="border-radius: 10px 0 0 10px;">
                                             {% if config.mercadopago_token %}
@@ -340,7 +339,7 @@
                                 </div>
                                 <div class="row g-3">
                                     <div class="col-12">
-                                        <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">API Key</label>
+                                        <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">Clave de API (API Key)</label>
                                         <div class="input-group">
                                             <input type="password" name="coinbase_api_key" class="form-control form-control-lg bg-white border-0 shadow-sm" placeholder="Dejar en blanco para no cambiar" style="border-radius: 10px 0 0 10px;">
                                             {% if config.coinbase_api_key %}
@@ -364,11 +363,11 @@
                                 </div>
                                 <div class="row g-3">
                                     <div class="col-12">
-                                        <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">Key ID</label>
+                                        <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">ID de la clave (Key ID)</label>
                                         <input type="text" name="razorpay_key_id" class="form-control form-control-lg bg-white border-0 shadow-sm" value="{{ config.razorpay_key_id|default:'' }}" placeholder="rzp_test_..." style="border-radius: 10px;">
                                     </div>
                                     <div class="col-12">
-                                        <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">Key Secret</label>
+                                        <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">Clave secreta (Key Secret)</label>
                                         <div class="input-group">
                                             <input type="password" name="razorpay_key_secret" class="form-control form-control-lg bg-white border-0 shadow-sm" placeholder="Dejar en blanco para no cambiar" style="border-radius: 10px 0 0 10px;">
                                             {% if config.razorpay_key_secret %}

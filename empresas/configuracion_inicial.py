@@ -5,11 +5,12 @@ actual". Así el dueño puede retomar cuando quiera y no hace falta migrar nada.
 """
 from django.urls import reverse
 
+from .modulos import modulos_del_plan
+
 from productos.models import Producto
 
 from .models import CuentaBancaria, HorarioAtencion
 
-TOTAL_PASOS = 4
 
 
 def _tienda_completa(empresa):
@@ -68,7 +69,7 @@ def estado_configuracion(empresa):
             'descripcion': 'Indica qué días y a qué horas atiendes. Puedes saltar este paso y hacerlo después.',
             'obligatorio': False,
             'completo': _horario_completo(empresa),
-            'url': reverse('perfil') + '#horarios-atencion',
+            'url': reverse('horarios_tienda'),
         },
         {
             'codigo': 'primer_producto',
@@ -79,13 +80,20 @@ def estado_configuracion(empresa):
             'url': reverse('crear_producto'),
         },
     ]
+    # Tienda T1 (S2): la guía solo enlaza a módulos que el plan incluye.
+    modulos = modulos_del_plan(empresa)
+    de_la_tienda = {'tienda', 'cuenta_bancaria', 'horario'}
+    pasos = [p for p in pasos
+             if (p['codigo'] in de_la_tienda and 'tienda' in modulos)
+             or (p['codigo'] == 'primer_producto' and 'productos' in modulos)]
+    total = len(pasos) or 1
     completos = sum(1 for paso in pasos if paso['completo'])
     faltan = sum(1 for paso in pasos if paso['obligatorio'] and not paso['completo'])
     return {
         'pasos': pasos,
         'completos': completos,
-        'total': TOTAL_PASOS,
+        'total': len(pasos),
         'faltan_obligatorios': faltan,
         'obligatorios_completos': faltan == 0,
-        'porcentaje': round(completos * 100 / TOTAL_PASOS),
+        'porcentaje': round(completos * 100 / total),
     }

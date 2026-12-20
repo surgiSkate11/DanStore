@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Directorio de Clientes - Tiendita{% endblock %}
+{% block title %}Directorio de Clientes - {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -152,7 +152,7 @@
         <div class="d-flex align-items-center mb-2">
             <i class="bi bi-exclamation-triangle-fill fs-3 text-warning me-3"></i>
             <div>
-                <h5 class="mb-1 fw-bold" style="color: #b45309;">Requieren Atención ({{ clientes_incompletos|length }})</h5>
+                <h5 class="mb-1 fw-bold" style="color: #b45309;">{{ clientes_incompletos|length }} cliente{{ clientes_incompletos|length|pluralize }} sin cédula real</h5>
                 <p class="mb-0" style="color: #d97706;">Estos clientes importados tienen una cédula temporal. Edítalos para formalizar su registro.</p>
             </div>
         </div>
@@ -253,8 +253,8 @@
                         <!-- Acciones -->
                         <div class="col-12 col-md-3 text-center text-md-end mt-3 mt-md-0">
                             <div class="btn-group shadow-sm">
-                                <a href="{% url 'detalle_cliente' data.cliente.id %}" class="btn btn-action-historial" title="Ver Historial">
-                                    <i class="bi bi-eye"></i><span class="d-none d-lg-inline ms-1">Historial</span>
+                                <a href="{% url 'detalle_cliente' data.cliente.id %}" class="btn btn-action-historial" title="Ver cliente">
+                                    <i class="bi bi-eye"></i><span class="d-none d-lg-inline ms-1">Ver cliente</span>
                                 </a>
                                 <a href="{% url 'editar_cliente' data.cliente.id %}" class="btn btn-action-edit" title="Editar Información">
                                     <i class="bi bi-pencil-square"></i><span class="d-none d-lg-inline ms-1">Editar</span>

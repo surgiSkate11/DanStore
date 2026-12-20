@@ -33,16 +33,20 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from clientes.models import Cliente
 from empresas.mail_utils import enviar_correo_saas, obtener_config_smtp
 from empresas.mixins import requiere_modulo
+from clientes.cuentas import cuenta_de_la_sesion
+from empresas.models import AjustesTienda, ZonaEnvio
+from empresas.modulos import empresa_tiene_modulo, tienda_abierta, modulos_del_plan
 from empresas.configuracion_inicial import estado_configuracion
 from empresas.models import (
     Empresa, SuscripcionEmpresa, Plan, Ticket, MensajeTicket, ConfiguracionSaaS, ComprobantePagoSuscripcion,
+    PagoSuscripcion,
 )
 from productos.models import Producto
 from tiendita_project.subidas import validar_adjunto_ticket
 from tiendita_project.utils import form_errors_to_messages
 from usuarios.models import ModuloSaaS, RolEmpresa
 from usuarios.utils import es_superadmin
-from ventas.models import ESTADOS_COBRADOS, Venta, DetalleVenta
+from ventas.models import ESTADOS_COBRADOS, ComprobantePago, Venta, DetalleVenta
 from ventas.pedidos import porcentaje_iva_tienda
 
 from dashboard import estadisticas as est
@@ -65,12 +69,14 @@ DECIMAL_OUTPUT = DecimalField(max_digits=12, decimal_places=2)
 def _puede_ver_pedidos(user):
     """Quién ve el tablero de pedidos de hoy: la misma regla de `@requiere_modulo('ventas')` para ver.
 
-    El dueño siempre; un empleado solo si su cargo tiene el módulo 'ventas' y, si el cargo detalla
+    El dueño y el empleado solo si el plan de la empresa incluye 'ventas'. El dueño entonces siempre; un empleado solo si su cargo tiene el módulo 'ventas' y, si el cargo detalla
     permisos de ese módulo, incluye 'ver'. Un cargo antiguo sin detalle pasa (retrocompatibilidad).
     """
     perfil = getattr(user, 'profile', None)
     if perfil is None:
         return False
+    if perfil.rol in (ROLE_OWNER, ROLE_EMPLOYEE) and not empresa_tiene_modulo(perfil.empresa, 'ventas'):
+        return False  # Lote 3a: el plan de la empresa manda sobre todos los roles
     if perfil.rol == ROLE_OWNER:
         return True
     cargo = perfil.cargo if perfil.rol == ROLE_EMPLOYEE else None
@@ -733,6 +739,9 @@ def saas_crear_registro(request, app_label, model_name):
         # S11: un comprobante solo nace del archivo que sube el dueño; uno creado a mano ensucia el historial.
         messages.error(request, "Los comprobantes de pago no se crean a mano: los registra el dueño al subirlos.")
         return redirect('saas_pagos')
+    if Modelo in MODELOS_FACTURACION:
+        messages.error(request, MENSAJE_FACTURACION_SOLO_LECTURA)
+        return redirect('saas_listar_registros', app_label=app_label, model_name=model_name)
 
     es_modelo_user = Modelo is User
 
@@ -779,6 +788,9 @@ def saas_crear_registro(request, app_label, model_name):
                 # simultáneo — para que nunca se vea una página de error técnica.
                 logger.warning("IntegrityError creando %s.%s", app_label, model_name, exc_info=True)
                 messages.error(request, "No se pudo guardar: ya existe un registro con esos mismos datos, o falta completar una relación obligatoria.")
+            except ValidationError as error:
+                # Reglas del modelo (Lote 3b): anual→mensual, pagos revisados inmutables.
+                messages.error(request, ' '.join(error.messages))
             except Exception:
                 logger.exception("Error inesperado creando %s.%s", app_label, model_name)
                 messages.error(request, "Ocurrió un error inesperado al guardar el registro. Verifica los datos e intenta nuevamente.")
@@ -883,6 +895,32 @@ def _volver_de_renovar(request):
 
 
 @login_required
+def saas_cancelar_suscripcion(request, subscription_id):
+    """Lote 3b (S2): cancela (no renovar) una suscripción, con confirmación. Solo superadmin.
+
+    GET muestra la confirmación; POST cancela. La empresa conserva el acceso hasta el vencimiento.
+    """
+    if not es_superadmin(request.user):
+        raise PermissionDenied("Acción no permitida.")
+    suscripcion = get_object_or_404(SuscripcionEmpresa.objects.select_related('empresa', 'plan'), id=subscription_id)
+    if request.method == 'POST':
+        with transaction.atomic():
+            bloqueada = SuscripcionEmpresa.objects.select_for_update().get(pk=suscripcion.pk)
+            cancelada = bloqueada.cancelar(request.user)
+        nombre = suscripcion.empresa.nombre
+        if cancelada:
+            vence = timezone.localtime(bloqueada.fecha_vencimiento).strftime('%d/%m/%Y')
+            messages.success(request, f"La suscripción de {nombre} quedó cancelada: no se renueva y sigue activa hasta el {vence}.")
+        else:
+            messages.info(request, f"La suscripción de {nombre} ya estaba cancelada.")
+        return _volver_de_renovar(request)
+    return render(request, 'dashboard/confirmar_cancelar_suscripcion.html', {
+        'suscripcion': suscripcion,
+        'next': request.GET.get('next', ''),
+    })
+
+
+@login_required
 def saas_renovar_suscripcion(request, subscription_id):
     """Renueva una suscripción desde el Control Panel SaaS."""
     if not es_superadmin(request.user) or request.method != 'POST':
@@ -963,6 +1001,14 @@ def saas_aprobar_pago(request, pago_id):
 
         empresa = pago.empresa
         suscripcion = SuscripcionEmpresa.objects.select_for_update().filter(empresa=empresa).first()
+        if suscripcion is not None and suscripcion.esta_cancelada:
+            # Lote 3b (S2): una suscripción cancelada no se renueva; el comprobante sigue pendiente.
+            messages.error(request, SuscripcionEmpresa.MENSAJE_CANCELADA)
+            return redirect('saas_pagos')
+        if suscripcion is not None and suscripcion.error_tipo_para(pago.tipo_plan):
+            # Lote 3b (S1): el comprobante sigue pendiente; el superadmin lo rechaza o espera al vencimiento.
+            messages.error(request, SuscripcionEmpresa.MENSAJE_ANUAL_A_MENSUAL)
+            return redirect('saas_pagos')
         if suscripcion is None:
             suscripcion = SuscripcionEmpresa(empresa=empresa, plan=pago.plan, tipo_plan=pago.tipo_plan)
             suscripcion.iniciar_periodo()
@@ -1015,6 +1061,12 @@ def saas_rechazar_pago(request, pago_id):
     return redirect('saas_pagos')
 
 
+# Lote 3c (S5): las facturas y sus pagos no se editan ni se borran desde el CRUD genérico.
+MODELOS_FACTURACION = (Venta, DetalleVenta, ComprobantePago)
+MENSAJE_FACTURACION_SOLO_LECTURA = ("Las facturas no se editan ni se borran desde aquí: "
+                                    "se corrigen o anulan desde Ventas, y los pedidos desde el panel de pedidos.")
+
+
 @login_required
 def saas_editar_registro(request, app_label, model_name, object_id):
     """Fábrica de Edición: Edita cualquier registro existente de manera automática"""
@@ -1032,6 +1084,9 @@ def saas_editar_registro(request, app_label, model_name, object_id):
         # S11: aprobar o rechazar renueva o informa al dueño; editar el estado a mano no haría nada de eso.
         messages.error(request, "Los comprobantes de pago no se editan: apruébalos o recházalos desde Pagos.")
         return redirect('saas_pagos')
+    if Modelo in MODELOS_FACTURACION:
+        messages.error(request, MENSAJE_FACTURACION_SOLO_LECTURA)
+        return redirect('saas_listar_registros', app_label=app_label, model_name=model_name)
     es_modelo_user = Modelo is User
 
     if es_modelo_user:
@@ -1066,6 +1121,9 @@ def saas_editar_registro(request, app_label, model_name, object_id):
             except IntegrityError:
                 logger.warning("IntegrityError editando %s.%s #%s", app_label, model_name, object_id, exc_info=True)
                 messages.error(request, "No se pudo guardar: ese cambio genera un dato duplicado, o falta completar una relación obligatoria.")
+            except ValidationError as error:
+                # Reglas del modelo (Lote 3b): anual→mensual, pagos revisados inmutables.
+                messages.error(request, ' '.join(error.messages))
             except Exception:
                 logger.exception("Error inesperado editando %s.%s #%s", app_label, model_name, object_id)
                 messages.error(request, "Ocurrió un error inesperado al guardar los cambios. Verifica los datos e intenta nuevamente.")
@@ -1095,7 +1153,7 @@ def saas_editar_registro(request, app_label, model_name, object_id):
 
 
 # S7: borrar una empresa arrastra todos sus datos y borrar su suscripción deja acceso gratis.
-MODELOS_SIN_BORRADO = (Empresa, SuscripcionEmpresa, ComprobantePagoSuscripcion)
+MODELOS_SIN_BORRADO = (Empresa, SuscripcionEmpresa, ComprobantePagoSuscripcion, PagoSuscripcion)
 MENSAJE_SIN_BORRADO = "Las empresas y sus suscripciones no se borran: para dar de baja una empresa, desactívala."
 MENSAJE_COMPROBANTE_SIN_BORRADO = "Los comprobantes de pago no se borran: son el historial de cobros."
 
@@ -1113,11 +1171,14 @@ def saas_eliminar_registro(request, app_label, model_name, object_id):
         return redirect('saas_control_panel')
 
     instancia = get_object_or_404(Modelo, id=object_id)
+    if request.method == 'POST' and Modelo in MODELOS_FACTURACION:
+        messages.error(request, MENSAJE_FACTURACION_SOLO_LECTURA)
+        return redirect('saas_listar_registros', app_label=app_label, model_name=model_name)
     if request.method == 'POST':
         if Modelo in MODELOS_SIN_BORRADO:
             messages.error(
                 request,
-                MENSAJE_COMPROBANTE_SIN_BORRADO if Modelo is ComprobantePagoSuscripcion else MENSAJE_SIN_BORRADO,
+                MENSAJE_COMPROBANTE_SIN_BORRADO if Modelo in (ComprobantePagoSuscripcion, PagoSuscripcion) else MENSAJE_SIN_BORRADO,
             )
             return redirect('saas_listar_registros', app_label=app_label, model_name=model_name)
         try:
@@ -1132,6 +1193,9 @@ def saas_eliminar_registro(request, app_label, model_name, object_id):
         except IntegrityError:
             logger.warning("IntegrityError eliminando %s.%s #%s", app_label, model_name, object_id, exc_info=True)
             messages.error(request, "No se pudo eliminar el registro por una restricción de la base de datos.")
+        except ValidationError as error:
+            # Reglas del modelo (Lote 3b): anual→mensual, pagos revisados inmutables.
+            messages.error(request, ' '.join(error.messages))
         except Exception:
             logger.exception("Error inesperado eliminando %s.%s #%s", app_label, model_name, object_id)
             messages.error(request, "Ocurrió un error inesperado al eliminar el registro.")
@@ -1163,11 +1227,14 @@ def dashboard_tenant(request):
     # Dashboard = "¿cómo voy hoy?": comparativas cortas y alertas operativas.
     # El análisis profundo (tendencias, rentabilidad, rankings) vive en Reportes.
     ahora = timezone.now()
-    resumen = est.resumen_hoy(empresa, ahora)
+    # Lote 3a: cada sección solo con su módulo en el plan; sin él, la sección queda vacía (ni se calcula).
+    modulos = modulos_del_plan(empresa)
+    ve_ventas, ve_productos, ve_clientes = 'ventas' in modulos, 'productos' in modulos, 'clientes' in modulos
+    resumen = est.resumen_hoy(empresa, ahora) if ve_ventas else None
     inicio_mes = timezone.localtime(ahora).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
     utilidad_mes = None
-    if es_dueno:
+    if es_dueno and ve_ventas:
         resumen_rent = _obtener_metricas_rentabilidad_seguras(empresa, inicio_mes).get('resumen', {})
         utilidad_mes = resumen_rent.get('utilidad_total', 0)
 
@@ -1176,12 +1243,14 @@ def dashboard_tenant(request):
         'es_dueno': es_dueno,
         'resumen': resumen,
         'utilidad_mes': utilidad_mes,
-        'productos_activos': Producto.objects.filter(empresa=empresa, estado='disponible').count(),
-        'nuevos_clientes': Cliente.objects.filter(empresas=empresa, creado_en__gte=inicio_mes).count(),
+        'productos_activos': (Producto.objects.filter(empresa=empresa, estado='disponible').count()
+                              if ve_productos else None),
+        'nuevos_clientes': (Cliente.objects.filter(empresas=empresa, creado_en__gte=inicio_mes).count()
+                            if ve_clientes else None),
         'umbral_stock_bajo': est.umbral_stock_bajo(empresa),
-        'stock_bajo': est.productos_stock_bajo(empresa),
-        'acumulado_json': est.acumulado_mes_vs_anterior(empresa, ahora),
-        'estados_json': est.ventas_por_estado(empresa, ahora - timedelta(days=30)),
+        'stock_bajo': est.productos_stock_bajo(empresa) if ve_productos else [],
+        'acumulado_json': est.acumulado_mes_vs_anterior(empresa, ahora) if ve_ventas else {},
+        'estados_json': est.ventas_por_estado(empresa, ahora - timedelta(days=30)) if ve_ventas else [],
         'puede_ver_pedidos': _puede_ver_pedidos(request.user),
     }
     # Pedidos de hoy por estado: solo para quien puede ver pedidos; los demás ni reciben los datos.
@@ -1407,6 +1476,8 @@ def tienda_publica(request, slug):
         suspendida = True
     elif not empresa.acceso_activo:  # vencida o sin suscripción (S7)
         suspendida = True
+    elif not tienda_abierta(empresa):  # Lote 3a (S4): su plan no incluye la tienda
+        suspendida = True
         
     if suspendida:
         return render(request, 'dashboard/tienda_publica.html', {'empresa': empresa, 'suspendida': True})
@@ -1421,6 +1492,11 @@ def tienda_publica(request, slug):
         'empresa': empresa, 'productos': productos, 'categorias': categorias, 'suspendida': False,
         # Solo para el desglose estimado del carrito; el servidor recalcula IVA y total al crear el pedido (S2).
         'porcentaje_iva': porcentaje_iva_tienda(empresa),
+        # Tienda T2: cuenta del cliente de ESTA tienda (None si no ingresó).
+        'cuenta_cliente': cuenta_de_la_sesion(request, empresa),
+        # Tienda T4a: formas de entrega activas y zonas con su tarifa.
+        'ajustes_tienda': AjustesTienda.de(empresa),
+        'zonas_envio': ZonaEnvio.activas_de(empresa),
     }
     return render(request, 'dashboard/tienda_publica.html', context)
 

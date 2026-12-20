@@ -12,7 +12,7 @@ from django.contrib.auth.password_validation import validate_password, Validatio
 from django.contrib.auth.models import User
 from django.contrib.auth.views import LoginView
 from django.core.cache import cache
-from django.http import Http404, HttpResponse, HttpResponseServerError
+from django.http import Http404, HttpResponse, HttpResponseServerError, JsonResponse
 from django.core.signing import TimestampSigner, SignatureExpired, BadSignature
 from django.db import transaction, IntegrityError
 from django.shortcuts import render, redirect, get_object_or_404
@@ -24,7 +24,6 @@ from django.utils.decorators import method_decorator
 from django.utils.http import urlsafe_base64_encode
 from django_ratelimit.decorators import ratelimit
 
-from empresas.forms import HorariosSemanaForm
 from empresas.mail_utils import enviar_correo_saas
 from productos.models import Producto
 from tiendita_project.utils import cerrar_sesiones_de_usuario, form_errors_to_messages, obtener_ip_cliente
@@ -67,24 +66,7 @@ def perfil(request):
     # Suscripción como efecto secundario de simplemente ver el perfil.
     suscripcion = getattr(empresa, 'suscripcion', None) if empresa else None
 
-    # Horarios de atención (S16): solo el dueño, y siempre los de SU empresa. La empresa sale de
-    # la petición/perfil, nunca del POST. Es un formulario aparte (botón "guardar_horarios") para
-    # no mezclarlo con la actualización del perfil de abajo.
-    es_dueno_con_empresa = bool(perfil and perfil.rol == 'owner' and empresa)
-    horarios_form = None
-
-    if request.method == 'POST' and 'guardar_horarios' in request.POST:
-        if not es_dueno_con_empresa:
-            messages.error(request, 'Solo el dueño del negocio puede cambiar los horarios de atención.')
-            return redirect('perfil')
-        horarios_form = HorariosSemanaForm(empresa, request.POST)
-        if horarios_form.is_valid():
-            with transaction.atomic():
-                horarios_form.save()
-            messages.success(request, 'Horarios de atención guardados.')
-            return redirect('perfil')
-        messages.error(request, 'Revisa los horarios: hay días con datos incorrectos.')
-    elif request.method == 'POST':
+    if request.method == 'POST':
         with transaction.atomic():
             try:
                 # 1. Actualizar datos personales básicos (Todos los roles)
@@ -169,10 +151,8 @@ def perfil(request):
                 messages.error(request, "No se pudo actualizar el perfil. El nombre de usuario o correo electrónico ya está en uso por otra cuenta.")
                 return redirect('perfil')
 
-    if es_dueno_con_empresa and horarios_form is None:
-        horarios_form = HorariosSemanaForm(empresa)
 
-    context = {'usuario': usuario, 'perfil': perfil, 'empresa': empresa, 'suscripcion': suscripcion, 'tipos_negocio': UserProfile.TIPO_NEGOCIO_CHOICES, 'horarios_form': horarios_form}
+    context = {'usuario': usuario, 'perfil': perfil, 'empresa': empresa, 'suscripcion': suscripcion, 'tipos_negocio': UserProfile.TIPO_NEGOCIO_CHOICES}
     return render(request, 'usuarios/perfil.html', context)
 
 
@@ -366,11 +346,14 @@ def _construir_contexto_onboarding(perfil, empresa):
         except Exception:
             logger.warning("Onboarding: app 'ventas' no disponible o sin campo empresa, se omite ese paso")
 
-    pasos.append({
-        'texto': 'Configurar el logo y datos de tu empresa',
-        'hecho': bool(getattr(empresa, 'logo', None)),
-        'url': _reverse_seguro('perfil'),
-    })
+    # Tienda T1 (S1, S2): el logo se edita en el módulo Tienda online; sin el módulo, no hay paso.
+    from empresas.modulos import empresa_tiene_modulo
+    if empresa_tiene_modulo(empresa, 'tienda'):
+        pasos.append({
+            'texto': 'Configurar el logo y datos de tu tienda',
+            'hecho': bool(getattr(empresa, 'logo', None)),
+            'url': _reverse_seguro('configuracion_tienda'),
+        })
 
     total_pasos = len(pasos) or 1
     completados = sum(1 for p in pasos if p['hecho'])
@@ -625,12 +608,35 @@ class CustomLoginView(LoginView):
         messages.error(self.request, "Usuario o contraseña incorrectos.")
         return super().form_invalid(form)
     
+def _referencia(request):
+    return getattr(request, 'referencia', '') if request is not None else ''
+
+
+def _espera_json(request):
+    """True si la petición la hizo JavaScript (fetch/AJAX) o pide JSON."""
+    if request is None:
+        return False
+    return (
+        request.headers.get('x-requested-with') == 'XMLHttpRequest'
+        or 'application/json' in request.headers.get('accept', '')
+        or request.content_type == 'application/json'
+    )
+
+
+def _error_json(request, estado, mensaje):
+    return JsonResponse({'ok': False, 'error': mensaje, 'referencia': _referencia(request)}, status=estado)
+
+
+MENSAJE_403 = 'No tienes permiso para hacer esto. Si lo necesitas, pídeselo al dueño de la empresa.'
+MENSAJE_404 = 'No encontramos lo que buscas. Puede que se haya borrado o que el enlace esté mal.'
+MENSAJE_500 = 'Algo falló de nuestro lado. Lo que ya estaba guardado no se perdió. Intenta de nuevo en unos minutos.'
+
+
 def error_403_view(request, exception=None):
-    """
-    Vista personalizada para errores 403 (Permission Denied).
-    Muestra una página amigable en vez de la genérica de Django.
-    """
-    return render(request, '403.html', status=403)
+    """403 propio: página para el navegador y JSON para las acciones hechas con JavaScript."""
+    if _espera_json(request):
+        return _error_json(request, 403, MENSAJE_403)
+    return render(request, '403.html', {'referencia': _referencia(request)}, status=403)
 
 
 def error_429_view(request, exception=None):
@@ -639,11 +645,20 @@ def error_429_view(request, exception=None):
 
 
 def error_404_view(request, exception=None):
-    """Página 404 propia: no muestra las rutas del proyecto."""
-    return render(request, '404.html', status=404)
+    """404 propio: no muestra las rutas del proyecto."""
+    if _espera_json(request):
+        return _error_json(request, 404, MENSAJE_404)
+    return render(request, '404.html', {'referencia': _referencia(request)}, status=404)
 
 
 def error_500_view(request):
-    """Página 500 propia. Sin contexto ni base.html: debe funcionar aunque falle la base de datos."""
-    # Sin request: no corren los context processors, que consultan la base de datos.
-    return HttpResponseServerError(render_to_string('500.html'))
+    """500 propio. Sin context processors ni base.html: debe funcionar aunque falle la base de datos.
+
+    Registra el código de referencia junto a la ruta para encontrarlo en los logs y en Sentry.
+    """
+    referencia = _referencia(request)
+    logger.error('Error 500 referencia=%s %s %s', referencia,
+                 getattr(request, 'method', ''), getattr(request, 'path', ''))
+    if _espera_json(request):
+        return _error_json(request, 500, MENSAJE_500)
+    return HttpResponseServerError(render_to_string('500.html', {'referencia': referencia}))

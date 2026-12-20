@@ -222,6 +222,7 @@ MIDDLEWARE = [
     'csp.middleware.CSPMiddleware',
 
     # Permissions-Policy y frame-ancestors de las vistas SAMEORIGIN.
+    'tiendita_project.middleware.ReferenciaPeticionMiddleware',
     'tiendita_project.middleware.CabecerasSeguridadMiddleware',
 
     'whitenoise.middleware.WhiteNoiseMiddleware',
@@ -347,6 +348,9 @@ if DATABASE_URL:
             default=DATABASE_URL,
 
             conn_max_age=600,
+            # Neon se duerme: comprobar la conexión antes de reutilizarla evita
+            # el 500 de la primera petición después de una pausa.
+            conn_health_checks=True,
 
         )
 

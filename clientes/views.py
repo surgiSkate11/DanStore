@@ -4,12 +4,13 @@ import logging
 from datetime import timedelta
 from django.http import JsonResponse, HttpResponse
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.db.models import Sum, Count, Q
 from django.utils import timezone
 from ventas.models import ESTADOS_COBRADOS, Venta, DetalleVenta
-from ventas.views import RUC_CONSUMIDOR_FINAL
+from ventas.models import RUCS_CONSUMIDOR_FINAL
 from productos.models import Producto
 from .models import Cliente
 from .forms import ClienteForm
@@ -24,7 +25,7 @@ def clientes_de_empresa(empresa):
     if not empresa:
         # filter(empresas=None) devolvería los clientes sin empresa.
         return Cliente.objects.none()
-    return Cliente.objects.filter(empresas=empresa).exclude(ruc_cedula=RUC_CONSUMIDOR_FINAL)
+    return Cliente.objects.filter(empresas=empresa).exclude(ruc_cedula__in=RUCS_CONSUMIDOR_FINAL)
 
 
 @login_required
@@ -146,7 +147,14 @@ def crear_cliente(request):
             # Asociar la empresa (multitenancy)
             if hasattr(request, 'empresa') and request.empresa:
                 cliente.empresas.add(request.empresa)
-            
+                # Tienda T10: su cuenta de la tienda se crea sola; la clave temporal sale en su próxima factura.
+                from clientes.cuentas import asegurar_acceso_tienda
+                from ventas.auditoria import auditar
+                cuenta, codigo = asegurar_acceso_tienda(request.empresa, cliente)
+                if codigo:
+                    auditar(request.empresa, request.user, 'acceso_tienda', cuenta,
+                            f'Clave temporal de la tienda para {cliente.nombre}', {'origen': 'automatico'})
+
             return redirect('lista_clientes')
         else:
             form_errors_to_messages(request, form)
@@ -200,6 +208,13 @@ def detalle_cliente(request, cliente_id):
         'fecha_fin': fecha_fin,
         'today': today,
     }
+    # Tienda T9: estado de la cuenta de la tienda de este cliente en ESTA empresa (sin cuenta, pendiente o activa).
+    from clientes.cuentas import codigo_vigente, normalizar_cedula
+    from clientes.models import CuentaCliente
+    cuenta_tienda = CuentaCliente.objects.filter(empresa=empresa, cedula=normalizar_cedula(cliente.ruc_cedula)).first()
+    context['cuenta_tienda'] = cuenta_tienda
+    context['cuenta_tienda_pendiente'] = bool(cuenta_tienda and not cuenta_tienda.tiene_contrasena)
+    context['cuenta_tienda_codigo_vigente'] = bool(cuenta_tienda and codigo_vigente(cuenta_tienda))
     return render(request, 'clientes/detalle_cliente.html', context)
 
 @login_required
@@ -291,3 +306,65 @@ def exportar_clientes_csv(request):
         writer.writerow([c.nombre, c.ruc_cedula, c.telefono, c.email, total_gastado, c.creado_en.strftime("%Y-%m-%d")])
         
     return response
+
+def _volver_a(request, empresa, cliente):
+    """Al detalle de la venta (si es de esta empresa) o a la ficha del cliente. Nunca a una URL externa."""
+    venta_id = request.POST.get('venta_id', '')
+    if venta_id.isascii() and venta_id.isdecimal() and Venta.objects.filter(pk=int(venta_id), empresa=empresa).exists():
+        return redirect('detalle_venta', venta_id=int(venta_id))
+    return redirect('detalle_cliente', cliente_id=cliente.pk)
+
+
+@login_required
+@requiere_modulo('clientes', accion='crear')
+@require_POST
+def dar_acceso_tienda(request, cliente_id):
+    """Tienda T8/T9 (S12-S14): el personal da acceso a la tienda en línea (o lo recupera) con la cédula del cliente.
+
+    No se entrega ninguna contraseña: se genera una clave temporal de un solo uso (vence en 7 días) que sale en la
+    factura; con ella el cliente entra y crea su propia contraseña. Todo queda en la empresa del usuario.
+    """
+    from clientes.cuentas import AccesoRechazado, dar_acceso_desde_caja, formatear_codigo
+    from empresas.modulos import empresa_tiene_modulo
+    from ventas.auditoria import auditar
+
+    empresa = request.empresa
+    cliente = get_object_or_404(Cliente.objects.filter(empresas=empresa), pk=cliente_id)
+    volver = _volver_a(request, empresa, cliente)
+    if not empresa_tiene_modulo(empresa, 'tienda'):
+        messages.warning(request, 'Tu plan no incluye la tienda en línea.')
+        return volver
+    try:
+        cuenta, codigo, restablecida = dar_acceso_desde_caja(empresa, cliente)
+    except AccesoRechazado as error:
+        messages.warning(request, str(error))
+        return volver
+    accion = 'acceso_tienda_restablecido' if restablecida else 'acceso_tienda'
+    auditar(empresa, request.user, accion, cuenta, f'Clave temporal de la tienda para {cliente.nombre}',
+            {'origen': cuenta.origen})  # nunca se registra la clave
+    vence = timezone.localtime(cuenta.codigo_vence).strftime('%d/%m/%Y')
+    inicio = 'Clave temporal nueva lista.' if restablecida else 'Acceso a la tienda listo.'
+    messages.success(request, f'{inicio} Usuario: la cédula del cliente. Clave temporal: {formatear_codigo(codigo)} '
+                              f'(vence el {vence}). Sale impresa en su factura.')
+    return volver
+
+
+@login_required
+@requiere_modulo('clientes', accion='editar')
+@require_POST
+def estado_acceso_tienda(request, cliente_id):
+    """Tienda T9: desactivar o reactivar la cuenta de la tienda de un cliente de ESTA empresa."""
+    from clientes.cuentas import normalizar_cedula
+    from clientes.models import CuentaCliente
+    from ventas.auditoria import auditar
+
+    empresa = request.empresa
+    cliente = get_object_or_404(Cliente.objects.filter(empresas=empresa), pk=cliente_id)
+    cuenta = get_object_or_404(CuentaCliente, empresa=empresa, cedula=normalizar_cedula(cliente.ruc_cedula))
+    cuenta.activa = request.POST.get('activa') == '1'
+    cuenta.save(update_fields=['activa'])
+    auditar(empresa, request.user, 'acceso_tienda_' + ('reactivado' if cuenta.activa else 'desactivado'), cuenta,
+            f'Cuenta de la tienda de {cliente.nombre}', {})
+    messages.success(request, 'Acceso a la tienda reactivado.' if cuenta.activa else
+                     'Acceso a la tienda desactivado: el cliente ya no puede ingresar.')
+    return _volver_a(request, empresa, cliente)

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Perfil de {{ cliente.nombre }} - Tiendita{% endblock %}
+{% block title %}Perfil de {{ cliente.nombre }} - {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -115,6 +115,30 @@
                         <i class="bi bi-arrow-left-circle"></i> Volver a Clientes
                     </a>
                 </div>
+                {% if 'tienda' in modulos_permitidos %}
+                {# Tienda T9: cuenta de la tienda en línea de este cliente (la crea el personal; sin registro libre) #}
+                <div class="col-12 mt-3">
+                    <div class="d-flex flex-wrap align-items-center gap-2 bg-white bg-opacity-10 rounded-3 p-2">
+                        <span class="fw-semibold"><i class="bi bi-person-badge" aria-hidden="true"></i>
+                        {% if not cuenta_tienda %}Sin cuenta en la tienda
+                        {% elif not cuenta_tienda.activa %}Acceso desactivado
+                        {% elif cuenta_tienda_pendiente %}Pendiente de activar{% if not cuenta_tienda_codigo_vigente %} (la clave temporal venció){% endif %}
+                        {% else %}Cuenta activa{% endif %}</span>
+                        {% if cuenta_tienda and 'crear' in permisos.clientes %}
+                        <form method="post" action="{% url 'dar_acceso_tienda' cliente.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-light">Clave temporal nueva</button>
+                        </form>
+                        {% endif %}
+                        {% if cuenta_tienda and 'editar' in permisos.clientes %}
+                        <form method="post" action="{% url 'estado_acceso_tienda' cliente.id %}" class="d-inline">
+                            {% csrf_token %}<input type="hidden" name="activa" value="{% if cuenta_tienda.activa %}0{% else %}1{% endif %}">
+                            <button type="submit" class="btn btn-sm btn-outline-light">{% if cuenta_tienda.activa %}Desactivar acceso{% else %}Reactivar acceso{% endif %}</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>

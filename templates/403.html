@@ -48,6 +48,7 @@
             Esta área está reservada para otro tipo de cuenta dentro de {{ app_name|default:"Tiendita SaaS" }}.
             Si crees que deberías tener acceso, contacta a soporte.
         </p>
+        {% if referencia %}<p class="small text-muted mt-2">Código de referencia: <strong>{{ referencia }}</strong></p>{% endif %}
 
         <a href="{% url 'dashboard_router' %}" class="btn btn-primary px-4 py-2 rounded-pill fw-bold shadow-sm">
             <i class="bi bi-house-door me-2"></i> Volver a mi panel

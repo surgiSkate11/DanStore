@@ -20,6 +20,8 @@ from ventas.models import DetalleVenta, Venta
 class ClientesListViewRenderTest(TestCase):
     def test_lista_clientes_renders_existing_template(self):
         empresa = Empresa.objects.create(nombre='Tienda Test', slug='tienda-test')
+        from empresas.testing import dar_plan_completo
+        dar_plan_completo(empresa)  # Lote 3a: el plan manda
         cliente = Cliente.objects.create(nombre='Ana', ruc_cedula='1712345678')
         cliente.empresas.add(empresa)
 
@@ -75,7 +77,8 @@ class BaseTemplateClientesExportTest(SimpleTestCase):
             request=request,
         )
 
-        self.assertIn('Crear Cliente', html)
+        self.assertIn('Nuevo cliente', html)
+        self.assertNotIn('Crear Cliente', html)
         self.assertIn('/clientes/crear/', html)
 
     def test_base_template_includes_clientes_csv_export_link(self):
@@ -266,3 +269,14 @@ class ClientesSinEmpresaTests(TestCase):
         self.client.force_login(superadmin)
         respuesta = self.client.get(reverse('detalle_cliente', args=[huerfano.pk]))
         self.assertRedirects(respuesta, reverse('dashboard_saas'), fetch_redirect_response=False)
+
+
+class ConsumidorFinalSriTests(TestCase):
+    """Tienda T5: el consumidor final de 13 nueves (SRI) tampoco aparece como cliente ni participa en sorteos."""
+
+    def test_no_aparece_en_la_lista_de_clientes(self):
+        from empresas.testing import crear_empresa_con_dueno
+        empresa, dueno = crear_empresa_con_dueno('cf-sri')
+        Cliente.objects.create(nombre='CONSUMIDOR FINAL', ruc_cedula='9999999999999').empresas.add(empresa)
+        self.client.force_login(dueno)
+        self.assertNotIn('9999999999999', self.client.get(reverse('lista_clientes')).content.decode())

@@ -32,6 +32,11 @@ class PedidoBase(TestCase):
         caches['ratelimit'].clear()
         self.addCleanup(caches['ratelimit'].clear)
         self.empresa, self.dueno = crear_empresa_con_dueno('panaderia')
+        # Tienda T4a: estas pruebas son del pedido sin cuenta; la cuenta obligatoria se prueba en tests_checkout_tienda.
+        from empresas.models import AjustesTienda, ZonaEnvio
+        AjustesTienda.objects.create(empresa=self.empresa, exige_cuenta=False)
+        # Zona sin costo: los pedidos a domicilio de estas pruebas no cambian su total (Tienda T4a).
+        self.zona = ZonaEnvio.objects.create(empresa=self.empresa, nombre='Centro', costo=Decimal('0'))
         # El reloj se congela después de crear la suscripción (vence a 30 días del reloj real).
         reloj = mock.patch('django.utils.timezone.now', return_value=AHORA)
         reloj.start()
@@ -61,6 +66,7 @@ class PedidoBase(TestCase):
             'nombre': 'María Pérez', 'telefono': '0991234567', 'cedula': '',
             'tipo_entrega': 'retiro', 'direccion_entrega': '',
             'fecha_hora_entrega': MISMO_DIA, 'metodo_pago': 'transferencia',
+            'zona': str(self.zona.pk) if getattr(self, 'zona', None) else '',
         }
         datos.update(extra)
         return datos
@@ -273,10 +279,13 @@ class ClienteDelPedidoTests(PedidoBase):
     def test_dos_pedidos_sin_cedula_reutilizan_el_mismo_consumidor_final(self):
         self.enviar()
         self.enviar(self.datos(nombre='Otra Persona'))
-        self.assertEqual(Cliente.objects.filter(ruc_cedula='9999999999').count(), 1)
+        # Tienda T5: la configuración por defecto usa los 13 nueves del SRI.
+        self.assertEqual(Cliente.objects.filter(ruc_cedula='9999999999999').count(), 1)
         self.assertEqual(Venta.objects.count(), 2)
 
-    def test_cedula_existente_se_vincula_sin_modificar_ni_revelar_datos(self):
+    def test_cedula_de_otra_empresa_no_se_vincula_ni_revela_datos(self):
+        # Revisión GGA (aislamiento): la ficha Cliente se comparte por cédula entre empresas; el pedido de A no la
+        # vincula a A (como el mostrador). La venta guarda la cédula y los datos que escribió el cliente.
         otra, _ = crear_empresa_con_dueno('rival')
         existente = Cliente.objects.create(
             nombre='Persona Secreta', ruc_cedula='0912345678', email='secreta@example.com',
@@ -293,11 +302,18 @@ class ClienteDelPedidoTests(PedidoBase):
         existente.refresh_from_db()
         self.assertEqual({campo: getattr(existente, campo) for campo in antes}, antes)
         self.assertEqual(Cliente.objects.filter(pk=existente.pk).values().get(), valores_antes)
-        self.assertCountEqual(existente.empresas.all(), [otra, self.empresa])
+        self.assertCountEqual(existente.empresas.all(), [otra])
         venta = Venta.objects.get()
-        self.assertEqual(venta.cliente, existente)
+        self.assertNotEqual(venta.cliente, existente)
+        self.assertEqual(venta.ruc_cliente, '0912345678')
         self.assertEqual(venta.nombre_cliente, 'Otro Nombre')
         self.assertEqual(venta.telefono_contacto, '0999999999')
+        # El dueño de A tampoco ve los datos de B en el detalle de la venta.
+        self.client.force_login(self.dueno)
+        detalle = self.client.get(reverse('detalle_venta', args=[venta.pk])).content.decode()
+        for secreto in ('Persona Secreta', 'secreta@example.com', '0987000111'):
+            self.assertNotIn(secreto, detalle)
+        self.assertIn('0999999999', detalle)
         contenido = respuesta.content.decode()
         for secreto in ('Persona Secreta', 'secreta@example.com', '0987000111', 'Calle Reservada', 'nota privada'):
             self.assertNotIn(secreto, contenido)
@@ -552,7 +568,7 @@ class PaginaDelPedidoTests(PedidoBase):
         venta = self.pedido()
         respuesta = self.pagina(venta)
         self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, 'Pendiente de pago')
+        self.assertContains(respuesta, 'Recibido')  # Tienda T4b: nombre para el cliente
         self.assertContains(respuesta, 'Pan de yuca')
         self.assertContains(respuesta, 'FAC-000001')
         self.assertContains(respuesta, '$10.00')   # subtotal 2 × 5.00

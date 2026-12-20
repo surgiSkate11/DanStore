@@ -228,7 +228,7 @@
     function eliminarRol(id, nombre) {
         showConfirmationModal({
             title: 'Eliminar Rol Definitivamente',
-            message: `¿Estás seguro de eliminar el rol <strong>${nombre}</strong>?<br><br><span class="text-danger small"><i class="bi bi-exclamation-triangle-fill"></i> Los empleados que tengan este rol perderán inmediatamente el acceso a todos los módulos.</span>`,
+            message: `¿Estás seguro de eliminar el rol <strong>${escaparHtml(nombre)}</strong>?<br><br><span class="text-danger small"><i class="bi bi-exclamation-triangle-fill"></i> Los empleados que tengan este rol perderán inmediatamente el acceso a todos los módulos.</span>`,
             icon: '<i class="bi bi-trash3-fill text-danger" style="font-size:3.5rem;"></i>',
             confirmText: 'Sí, Eliminar',
             onConfirm: function() {

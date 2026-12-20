@@ -119,9 +119,11 @@ class SinAvisoTests(AvisoBase):
     """Solo el pase a `pagado` por confirmar el pago avisa; las demás acciones no."""
 
     def sin_aviso(self, accion, venta=None):
-        with self.captureOnCommitCallbacks(execute=True) as callbacks:
-            self.accion(accion, venta)
-        self.assertEqual(callbacks, [])
+        # Tienda T5: confirmar puede dejar el envío de la factura por correo para después del commit;
+        # lo que esta prueba cuida es que NO salga el aviso de WhatsApp al dueño.
+        with mock.patch('ventas.factura_correo.enviar_factura_por_id'):
+            with self.captureOnCommitCallbacks(execute=True):
+                self.accion(accion, venta)
         self.assertNadaEnviado()
 
     def test_aceptar_efectivo_no_avisa(self):

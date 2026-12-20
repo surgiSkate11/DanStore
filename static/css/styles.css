@@ -249,14 +249,6 @@ footer {
     padding: 0.5em 0.75em;
 }
 
-/* Stats cards */
-.bg-success,
-.bg-warning,
-.bg-info,
-.bg-primary {
-    background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(0, 0, 0, 0.1) 100%);
-}
-
 /* Responsive */
 @media (max-width: 768px) {
     .navbar-brand {
@@ -313,9 +305,9 @@ footer {
     color: var(--ds-on-accent);
 }
 
-.badge.bg-primary,
-.bg-primary {
-    background-color: var(--ds-accent) !important;
+/* Bootstrap ya pinta .bg-primary con --bs-primary-rgb (el acento) y respeta bg-opacity-*.
+   Solo el fondo sólido necesita el texto que contrasta con el acento. */
+.bg-primary:not([class*="bg-opacity"]) {
     color: var(--ds-on-accent);
 }
 
@@ -377,7 +369,6 @@ footer {
     padding: var(--ds-space-5) var(--ds-space-4);
 }
 #contenido-principal:focus { outline: 0; }
-.ds-pie { padding: var(--ds-space-4) 0; }
 
 /* Menú lateral: panel (offcanvas) por debajo de 1200 px, columna fija desde 1200 px */
 .ds-sidebar {
@@ -436,15 +427,40 @@ footer {
 }
 .ds-lista { margin: 0; padding: 0; list-style: none; }
 .ds-grupo { margin-top: var(--ds-space-4); }
-.ds-grupo__titulo {
-    margin: 0 0 var(--ds-space-1);
+.ds-grupo--fijo { margin-top: 0; }
+/* Título del grupo: botón nativo (Enter y Espacio) que abre y cierra la lista */
+.ds-grupo__boton {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ds-space-2);
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
     padding: 0 var(--ds-space-3);
+    border: 0;
+    border-radius: var(--ds-radius-sm);
+    background: transparent;
     color: var(--ds-text-muted);
     font-size: var(--ds-text-xs);
     font-weight: 700;
     letter-spacing: .04em;
+    text-align: left;
     text-transform: uppercase;
 }
+.ds-grupo__boton:hover { background: var(--ds-bg); color: var(--ds-text); }
+.ds-grupo__flecha { flex: none; font-size: .75rem; transition: transform 200ms ease; }
+.ds-grupo__boton[aria-expanded="true"] .ds-grupo__flecha { transform: rotate(180deg); }
+/* Acordeón: la fila del grid pasa de 0fr a 1fr. `hidden` en la lista (la pone el JS al terminar de cerrar)
+   saca los enlaces del orden de tabulación. */
+.ds-grupo__cuerpo {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 200ms ease;
+}
+.ds-grupo__cuerpo[data-abierto="true"] { grid-template-rows: 1fr; }
+.ds-grupo__cuerpo > .ds-lista { min-height: 0; overflow: hidden; }
+.ds-grupo__cuerpo[data-abierto="true"]:not([data-anima]) > .ds-lista { overflow: visible; }
 .ds-link {
     display: flex;
     align-items: center;
@@ -460,7 +476,7 @@ footer {
 }
 .ds-link > i { flex: none; width: 20px; font-size: 1.125rem; text-align: center; }
 .ds-link:hover { background: var(--ds-bg); color: var(--ds-text); }
-.ds-link[aria-current="page"] {
+.ds-link[aria-current] {
     background: var(--ds-accent-soft);
     color: var(--ds-accent);
     font-weight: 700;
@@ -495,7 +511,7 @@ footer {
     font-size: 1.25rem;
 }
 .ds-ib:hover { background: var(--ds-bg); }
-.ds-menu-toggle, .ds-marca--movil, .ds-buscar--panel { display: none; }
+.ds-menu-toggle, .ds-menu-modo, .ds-marca--movil, .ds-buscar--panel { display: none; }
 .ds-buscar {
     position: relative;
     flex: 1 1 auto;
@@ -550,10 +566,6 @@ footer {
 .ds-user__txt b { font-size: var(--ds-text-sm); }
 .ds-user__txt small { color: var(--ds-text-muted); font-size: var(--ds-text-xs); }
 .ds-user__flecha { color: var(--ds-text-muted); font-size: var(--ds-text-xs); }
-.ds-avisos { min-width: 260px; padding: var(--ds-space-3); }
-.ds-avisos__titulo { margin: 0 0 var(--ds-space-1); font-weight: 700; }
-.ds-avisos__vacio { margin: 0 0 var(--ds-space-2); color: var(--ds-text-muted); font-size: var(--ds-text-sm); }
-.dropdown-header-premium h6.text-white { color: var(--ds-on-accent) !important; }
 
 /* Barra inferior (solo celular) */
 .ds-tabbar {
@@ -587,34 +599,93 @@ footer {
 }
 .ds-tab:hover { color: inherit; }
 .ds-tab > i { font-size: 1.35rem; line-height: 1; }
-.ds-tab[aria-current="page"] { font-weight: 800; box-shadow: inset 0 -3px 0 currentColor; }
+.ds-tab[aria-current] { font-weight: 800; box-shadow: inset 0 -3px 0 currentColor; }
 .ds-tab--vender > i { font-size: 1.75rem; }
 
 /* Foco visible en toda la estructura */
 .ds-skip:focus-visible, .ds-link:focus-visible, .ds-ib:focus-visible, .ds-user:focus-visible,
-.ds-marca:focus-visible, .ds-buscar input:focus-visible {
+.ds-marca:focus-visible, .ds-buscar input:focus-visible, .ds-grupo__boton:focus-visible {
     outline: 2px solid var(--ds-accent);
     outline-offset: 2px;
     box-shadow: 0 0 0 5px rgba(var(--ds-accent-rgb), .4);
 }
 .ds-tab:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
 
-/* 1200 px o más: menú lateral fijo de 248 px */
+/* 1200 px o más: menú lateral fijo con tres estados (data-menu en <html>, guardado en localStorage['ds.menu']):
+   abierto (248 px, por defecto), iconos (72 px) y oculto (0). El script de <head> lo pone antes de pintar. */
 @media (min-width: 1200px) {
-    .ds-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); align-items: start; }
+    .ds-shell {
+        display: grid;
+        grid-template-columns: 248px minmax(0, 1fr);
+        align-items: start;
+        transition: grid-template-columns 200ms ease;
+    }
+    html[data-menu="iconos"] .ds-shell { grid-template-columns: 72px minmax(0, 1fr); }
+    html[data-menu="oculto"] .ds-shell { grid-template-columns: 0 minmax(0, 1fr); }
+    .ds-menu-modo { display: inline-grid; }
     #ds-menu.ds-sidebar {
         position: sticky;
         top: 0;
         z-index: 1020;
         display: flex;
         flex-direction: column;
-        width: 248px !important;
+        width: 100% !important;
         max-width: none;
         height: 100vh !important;
+        overflow: hidden;
         background-color: var(--ds-surface) !important;
         border-right: 1px solid var(--ds-border) !important;
     }
+    .ds-sidebar__body { overflow-x: hidden; }
+    /* Oculto: sin ancho y fuera del orden de tabulación (visibility se aplica al terminar la animación) */
+    html[data-menu="oculto"] #ds-menu.ds-sidebar {
+        visibility: hidden !important;
+        border-right-width: 0 !important;
+        transition: visibility 0s linear 200ms !important;
+    }
+    /* Solo íconos: el texto queda en el DOM como visually-hidden y se muestra en un tooltip (hover y foco) */
+    html[data-menu="iconos"] #ds-menu .ds-sidebar__head { justify-content: center; padding: 0; }
+    html[data-menu="iconos"] #ds-menu .ds-marca__nombre,
+    html[data-menu="iconos"] #ds-menu .ds-link > span {
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        margin: -1px !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        clip: rect(0, 0, 0, 0) !important;
+        white-space: nowrap !important;
+        border: 0 !important;
+    }
+    html[data-menu="iconos"] #ds-menu .ds-link { justify-content: center; padding: 0; }
+    html[data-menu="iconos"] #ds-menu .ds-grupo {
+        margin-top: var(--ds-space-3);
+        padding-top: var(--ds-space-3);
+        border-top: 1px solid var(--ds-border);
+    }
+    html[data-menu="iconos"] #ds-menu .ds-grupo--fijo { margin-top: 0; padding-top: 0; border-top: 0; }
+    /* Los títulos pasan a ser líneas separadoras y todas las listas se ven (no hay acordeón) */
+    html[data-menu="iconos"] #ds-menu .ds-grupo__boton { display: none; }
+    html[data-menu="iconos"] #ds-menu .ds-grupo__cuerpo { grid-template-rows: 1fr; }
+    html[data-menu="iconos"] #ds-menu .ds-grupo__cuerpo > .ds-lista { overflow: visible; }
+    html[data-menu="iconos"] #ds-menu .ds-grupo__cuerpo > .ds-lista[hidden] { display: block !important; }
 }
+
+/* Tooltip del menú en modo iconos (lo crea y posiciona interfaz.js) */
+.ds-tip {
+    position: fixed;
+    z-index: 2000;
+    padding: var(--ds-space-1) var(--ds-space-3);
+    border-radius: var(--ds-radius-sm);
+    background: var(--ds-text);
+    color: var(--ds-surface);
+    font-size: var(--ds-text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translateY(-50%);
+}
+.ds-tip[hidden] { display: none; }
 
 /* 577 a 1199 px: el menú es un panel que abre el botón de la barra superior */
 @media (max-width: 1199.98px) {
@@ -636,6 +707,10 @@ footer {
     .ds-contenido { padding: var(--ds-space-5); }
 }
 
+/* Sin movimiento: se anulan las transiciones del menú (ancho, acordeón y flecha). El id gana a
+   las reglas de arriba, que llevan !important. */
 @media (prefers-reduced-motion: reduce) {
     .ds-link { transition: none; }
+    .ds-shell, .ds-grupo__cuerpo, .ds-grupo__flecha { transition: none; }
+    #ds-menu.ds-sidebar, html[data-menu="oculto"] #ds-menu.ds-sidebar { transition: none !important; }
 }

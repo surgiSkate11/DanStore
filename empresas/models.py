@@ -1,12 +1,15 @@
 import calendar
+import re
 import math
 import os
 import uuid
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.functions import Lower
 from django.utils import timezone
 from django.contrib.auth.models import User
 
@@ -135,6 +138,14 @@ class SuscripcionEmpresa(models.Model):
     tipo_plan = models.CharField(max_length=20, choices=TIPO_PLAN_CHOICES, default='mensual')
     fecha_inicio = models.DateTimeField(default=timezone.now)
     fecha_vencimiento = models.DateTimeField()
+    # Lote 3b (S2): cancelar = no renovar. Conserva el acceso hasta fecha_vencimiento.
+    cancelada_en = models.DateTimeField(null=True, blank=True, editable=False)
+    cancelada_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                      editable=False, related_name='suscripciones_canceladas')
+
+    MENSAJE_ANUAL_A_MENSUAL = "Este plan se definió como anual y no puede cambiarse a mensual."
+    MENSAJE_CANCELADA = ("Esta suscripción fue cancelada: no se renueva y sigue activa hasta su vencimiento. "
+                         "Para volver a contratar, contacta a soporte.")
 
     # Desde cuántos días antes del vencimiento se puede renovar (S3).
     VENTANA_RENOVACION_DIAS = 7
@@ -155,9 +166,59 @@ class SuscripcionEmpresa(models.Model):
         self.fecha_inicio = ahora
         self.fecha_vencimiento = self.sumar_periodo(ahora, self.tipo_plan)
 
+    def _error_cambio_de_tipo(self):
+        """S1: una suscripción anual vigente no pasa a mensual a mitad de periodo (renovar sí puede)."""
+        if not self.pk or self.tipo_plan != 'mensual' or getattr(self, '_renovando', False):
+            return None
+        guardada = SuscripcionEmpresa.objects.filter(pk=self.pk).values('tipo_plan', 'fecha_vencimiento').first()
+        if guardada and guardada['tipo_plan'] == 'anual' and guardada['fecha_vencimiento'] > timezone.now():
+            return self.MENSAJE_ANUAL_A_MENSUAL
+        return None
+
+    def clean(self):
+        super().clean()
+        error = self._error_cambio_de_tipo()
+        if error:
+            raise ValidationError({'tipo_plan': error})
+
+    def save(self, *args, **kwargs):
+        # La regla vive en el modelo: el admin, el CRUD genérico y cualquier código nuevo la respetan.
+        error = self._error_cambio_de_tipo()
+        if error:
+            raise ValidationError({'tipo_plan': error})
+        super().save(*args, **kwargs)
+
+    @property
+    def esta_cancelada(self):
+        return self.cancelada_en is not None
+
+    def cancelar(self, usuario=None):
+        """Cancela (no renovar). Devuelve False si ya estaba cancelada; no toca las fechas."""
+        if self.esta_cancelada:
+            return False
+        self.cancelada_en = timezone.now()
+        self.cancelada_por = usuario
+        super().save(update_fields=['cancelada_en', 'cancelada_por'])
+        return True
+
+    def error_tipo_para(self, tipo_plan, ahora=None):
+        """Mensaje si cobrar o renovar con `tipo_plan` pasaría una anual vigente a mensual (S1), o None.
+
+        Lo usan `renovar()` y las pantallas de pago ANTES de cobrar, para no cobrar algo que no se aplica.
+        """
+        ahora = ahora or timezone.now()
+        if tipo_plan == 'mensual' and self.tipo_plan == 'anual' and self.fecha_vencimiento > ahora:
+            return self.MENSAJE_ANUAL_A_MENSUAL
+        return None
+
     def renovar(self, plan=None, tipo_plan=None, ahora=None):
+        if self.esta_cancelada:
+            raise ValidationError(self.MENSAJE_CANCELADA)
         ahora = ahora or timezone.now()
         tipo_plan = tipo_plan or self.tipo_plan
+        error = self.error_tipo_para(tipo_plan, ahora)
+        if error:
+            raise ValidationError({'tipo_plan': error})
         estaba_vencida = self.fecha_vencimiento <= ahora
         fecha_base = ahora if estaba_vencida else self.fecha_vencimiento
 
@@ -165,9 +226,14 @@ class SuscripcionEmpresa(models.Model):
         self.tipo_plan = tipo_plan
         self.fecha_inicio = ahora if estaba_vencida else self.fecha_inicio
         self.fecha_vencimiento = self.sumar_periodo(fecha_base, tipo_plan)
-        self.save(update_fields=[
-            'plan', 'tipo_plan', 'fecha_inicio', 'fecha_vencimiento'
-        ])
+        # Renovar no es un cambio a mitad de periodo: el periodo nuevo empieza al vencer el actual.
+        self._renovando = True
+        try:
+            self.save(update_fields=[
+                'plan', 'tipo_plan', 'fecha_inicio', 'fecha_vencimiento'
+            ])
+        finally:
+            self._renovando = False
         return estaba_vencida
 
     def dias_restantes(self):
@@ -187,10 +253,14 @@ class SuscripcionEmpresa(models.Model):
 
         La usan el modelo, la vista del panel SaaS, el admin de Django y las plantillas.
         """
+        if self.esta_cancelada:
+            return False
         ventana = timedelta(days=self.VENTANA_RENOVACION_DIAS)
         return self.fecha_vencimiento - timezone.now() <= ventana
 
     def mensaje_fuera_de_ventana(self):
+        if self.esta_cancelada:
+            return self.MENSAJE_CANCELADA
         return (
             f"La suscripción de {self.empresa.nombre} todavía no puede renovarse: "
             f"solo se puede renovar desde {self.VENTANA_RENOVACION_DIAS} días antes del vencimiento "
@@ -225,7 +295,50 @@ class SuscripcionEmpresa(models.Model):
         return f"Suscripción {nombre_plan} ({self.get_tipo_plan_display()}) - {self.empresa.nombre}"
 
 
-class PagoSuscripcion(models.Model):
+class InmutableAlCerrarse:
+    """Lote 3b (S3): un pago confirmado o un comprobante revisado ya no cambia ni se borra.
+
+    Cada modelo define ESTADOS_CERRADOS y CAMPOS_INMUTABLES. Pasar de `pendiente` al estado final
+    sigue permitido (el registro guardado todavía estaba abierto); después, cualquier cambio en un
+    campo de negocio o el borrado lanzan ValidationError, venga del admin, del CRUD genérico o del código.
+    """
+    MENSAJE_INMUTABLE = "Este pago ya fue revisado y no se puede modificar ni eliminar."
+
+    def _estado_guardado(self):
+        if not self.pk:
+            return None
+        return type(self).objects.filter(pk=self.pk).values_list('estado', flat=True).first()
+
+    def _campos_cambiados(self, update_fields=None):
+        """Campos de negocio cuyo valor en memoria difiere del guardado (compara valores, no texto)."""
+        campos = [self._meta.get_field(c) for c in self.CAMPOS_INMUTABLES]
+        if update_fields is not None:
+            nombres = set(update_fields)
+            campos = [c for c in campos if c.name in nombres or c.attname in nombres]
+        guardado = type(self).objects.filter(pk=self.pk).values(*[c.attname for c in campos]).first() or {}
+        cambiados = []
+        for campo in campos:
+            nuevo, previo = getattr(self, campo.attname), guardado.get(campo.attname)
+            if isinstance(campo, models.FileField):
+                nuevo, previo = str(nuevo or ''), str(previo or '')
+            else:
+                nuevo, previo = campo.to_python(nuevo), campo.to_python(previo)
+            if nuevo != previo and not (nuevo in (None, '') and previo in (None, '')):
+                cambiados.append(campo.name)
+        return cambiados
+
+    def save(self, *args, **kwargs):
+        if self._estado_guardado() in self.ESTADOS_CERRADOS and self._campos_cambiados(kwargs.get('update_fields')):
+            raise ValidationError(self.MENSAJE_INMUTABLE)
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self._estado_guardado() in self.ESTADOS_CERRADOS:
+            raise ValidationError(self.MENSAJE_INMUTABLE)
+        return super().delete(*args, **kwargs)
+
+
+class PagoSuscripcion(InmutableAlCerrarse, models.Model):
     """Pago de una suscripción hecho con una pasarela (T8, S9).
 
     Nace `pendiente` al crear el checkout y pasa a `confirmado` solo cuando el servidor
@@ -257,6 +370,9 @@ class PagoSuscripcion(models.Model):
     estado = models.CharField(max_length=20, choices=ESTADO_CHOICES, default='pendiente')
     creado = models.DateTimeField(auto_now_add=True)
     confirmado_en = models.DateTimeField(null=True, blank=True)
+
+    ESTADOS_CERRADOS = ('confirmado',)
+    CAMPOS_INMUTABLES = ('empresa', 'plan', 'tipo_plan', 'pasarela', 'referencia', 'id_pago', 'monto', 'moneda', 'estado', 'confirmado_en')
 
     class Meta:
         verbose_name = "Pago de suscripción"
@@ -374,7 +490,7 @@ def ruta_comprobante(instance, filename):
     return f'pagos/comprobantes/empresa-{instance.empresa_id}/{uuid.uuid4().hex}{extension}'
 
 
-class ComprobantePagoSuscripcion(models.Model):
+class ComprobantePagoSuscripcion(InmutableAlCerrarse, models.Model):
     """Comprobante que sube el dueño al pagar su suscripción por transferencia o tarjeta (S11).
 
     Las dos formas de pago se hacen fuera de DanStore (tarjeta: link de pago o datáfono) y el
@@ -413,6 +529,11 @@ class ComprobantePagoSuscripcion(models.Model):
     creado_en = models.DateTimeField(auto_now_add=True)
     revisado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='comprobantes_pago_revisados')
     revisado_en = models.DateTimeField(null=True, blank=True)
+
+    ESTADOS_CERRADOS = ('aprobado', 'rechazado')
+    CAMPOS_INMUTABLES = ('metodo', 'empresa', 'plan', 'tipo_plan', 'monto', 'titular', 'cedula', 'comprobante', 'estado', 'motivo_rechazo', 'revisado_por', 'revisado_en',
+                         # evidencia del archivo (verificación independiente, D2)
+                         'nombre_original', 'tipo_contenido', 'tamano', 'sha256', 'ticket', 'creado_por')
 
     class Meta:
         verbose_name = "Comprobante de pago de suscripción"
@@ -769,4 +890,89 @@ class CuentaBancaria(models.Model):
     @classmethod
     def activas_de(cls, empresa):
         """Queryset de las cuentas activas de `empresa` (y solo de ella), para la página del pedido."""
+        return cls.objects.filter(empresa=empresa, activa=True)
+
+
+DOMINIO_VALIDO = re.compile(r'^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$')
+
+
+def validar_dominio(valor):
+    """Nombre de dominio sin protocolo ni ruta, por ejemplo tienda.ejemplo.com (Tienda T7, S11)."""
+    if valor and not DOMINIO_VALIDO.match(valor.strip().lower()):
+        raise ValidationError('Escribe solo el dominio, por ejemplo tienda.ejemplo.com (sin http:// ni espacios).')
+
+
+class AjustesTienda(models.Model):
+    """Ajustes de la tienda online que no son de diseño (tienda T3, S6). Uno por empresa.
+
+    Solo se editan dentro del módulo Tienda online. `StorefrontConfig` queda sin uso (pendiente de quitar).
+    """
+    empresa = models.OneToOneField('empresas.Empresa', on_delete=models.CASCADE, related_name='ajustes_tienda')
+    retiro_activo = models.BooleanField('Retiro en el local', default=True)
+    domicilio_activo = models.BooleanField('Envío a domicilio', default=True)
+    exige_cuenta = models.BooleanField('Pedir cuenta para comprar', default=True)
+
+    # Tienda T7 (S10): diseño propio de cada tienda, con temas base y variantes (sin duplicar plantillas).
+    TEMA_CHOICES = [('clasico', 'Clásico'), ('moderno', 'Moderno'), ('minimal', 'Minimal'), ('calido', 'Cálido')]
+    TIPOGRAFIA_CHOICES = [('elegante', 'Elegante (con serifa)'), ('moderna', 'Moderna'), ('redondeada', 'Redondeada')]
+    TARJETAS_CHOICES = [('grande', 'Fotos grandes'), ('compacta', 'Compactas'), ('lista', 'En lista')]
+    PORTADA_CHOICES = [('simple', 'Título y descripción'), ('banner', 'Banner con imagen')]
+    tema = models.CharField('Tema', max_length=12, choices=TEMA_CHOICES, default='clasico')
+    tipografia = models.CharField('Tipografía', max_length=12, choices=TIPOGRAFIA_CHOICES, default='elegante')
+    tarjetas = models.CharField('Tarjetas de producto', max_length=12, choices=TARJETAS_CHOICES, default='grande')
+    portada = models.CharField('Portada', max_length=12, choices=PORTADA_CHOICES, default='simple')
+    animaciones = models.BooleanField('Animaciones suaves', default=True,
+                                      help_text='Siempre se desactivan si el cliente pidió reducir movimiento.')
+    # Tienda T7 (S11): preparado para el futuro; hoy NO se usa para enrutar (la tienda vive en /tienda/<slug>/).
+    dominio_personalizado = models.CharField(
+        'Dominio propio (todavía no activo)', max_length=253, null=True, blank=True, unique=True,
+        validators=[validar_dominio], error_messages={'unique': 'Ese dominio ya lo usa otra tienda.'})
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    MENSAJE_SIN_ENTREGA = 'Deja activo al menos el retiro en el local o el envío a domicilio.'
+
+    class Meta:
+        verbose_name = 'ajustes de la tienda'
+        verbose_name_plural = 'ajustes de las tiendas'
+
+    def __str__(self):
+        return f'Ajustes de la tienda de {self.empresa}'
+
+    def clean(self):
+        super().clean()
+        if not (self.retiro_activo or self.domicilio_activo):
+            raise ValidationError(self.MENSAJE_SIN_ENTREGA)
+
+    def save(self, *args, **kwargs):
+        self.dominio_personalizado = (self.dominio_personalizado or '').strip().lower() or None
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def de(cls, empresa):
+        ajustes, _ = cls.objects.get_or_create(empresa=empresa)
+        return ajustes
+
+
+class ZonaEnvio(models.Model):
+    """Zona o barrio de entrega con una tarifa fija (tienda T3, S6): rápido, sin mapas de pago."""
+    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='zonas_envio')
+    nombre = models.CharField('Zona o barrio', max_length=80)
+    costo = models.DecimalField('Tarifa de envío', max_digits=8, decimal_places=2,
+                                validators=[MinValueValidator(Decimal('0'))])
+    activa = models.BooleanField('Activa', default=True)
+    orden = models.PositiveSmallIntegerField('Orden', default=0)
+
+    class Meta:
+        verbose_name = 'zona de envío'
+        verbose_name_plural = 'zonas de envío'
+        ordering = ['orden', 'nombre']
+        constraints = [
+            models.UniqueConstraint(Lower('nombre'), 'empresa', name='empresas_zona_nombre_unico_por_empresa'),
+        ]
+
+    def __str__(self):
+        return f'{self.nombre} (${self.costo})'
+
+    @classmethod
+    def activas_de(cls, empresa):
         return cls.objects.filter(empresa=empresa, activa=True)

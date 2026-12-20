@@ -5,6 +5,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
+from django.contrib.auth.models import User
 from django.db import models
 from django.utils import timezone
 from django.db import transaction
@@ -20,7 +21,7 @@ MENSAJE_TOTAL_MAXIMO = 'El total de la venta no puede superar $99,999,999.99.'
 # Regla única de ingresos (S3, L28 "cuando se cobra"): una venta cuenta en ingresos, conteos, rankings, exportaciones,
 # clientes y sorteos desde que se cobra. Un pedido sin pagar (`pendiente_pago`) o anulado no cuenta. Todo el sistema
 # importa estas constantes; los listados siguen mostrando todas las ventas.
-ESTADOS_COBRADOS = ('pagado', 'en_preparacion', 'listo', 'completada')
+ESTADOS_COBRADOS = ('pagado', 'en_preparacion', 'listo', 'en_camino', 'completada')
 ESTADOS_NO_COBRADOS = ('pendiente_pago', 'anulada')
 MENSAJE_DIRECCION_DOMICILIO = 'La dirección es obligatoria para la entrega a domicilio.'
 MENSAJE_EFECTIVO_SOLO_RETIRO = (
@@ -41,8 +42,53 @@ def redondear_dinero(valor):
 EXTENSIONES_COMPROBANTE = {'.jpg', '.png', '.webp'}
 
 
+# Tienda T5 (S7): consumidor final según el SRI (13 nueves) y su tope por venta (Reglamento de Comprobantes, art. 19).
+CONSUMIDOR_FINAL_SRI = '9999999999999'
+RUC_CONSUMIDOR_FINAL = '9999999999'  # valor viejo de fábrica (10 nueves)
+RUCS_CONSUMIDOR_FINAL = (RUC_CONSUMIDOR_FINAL, CONSUMIDOR_FINAL_SRI)
+TOPE_CONSUMIDOR_FINAL = Decimal('50.00')
+MENSAJE_TOPE_CONSUMIDOR_FINAL = 'Para compras de más de $50 se necesita la cédula o el RUC del cliente.'
+
+
+def es_consumidor_final(identificacion):
+    """True para el consumidor final: solo nueves (10 dígitos, el valor viejo, o 13, el del SRI)."""
+    valor = (identificacion or '').strip()
+    return len(valor) in (10, 13) and set(valor) == {'9'}
+
+
+def solo_nueves(identificacion):
+    """True si la identificación son solo nueves de cualquier largo (consumidor final o un intento de evadir el tope)."""
+    valor = (identificacion or '').strip()
+    return bool(valor) and set(valor) == {'9'}
+
+
+def validar_tope_consumidor_final(venta):
+    """Una sola regla para mostrador y tienda (S8): más de $50 exige identificar al cliente."""
+    identificacion = venta.ruc_cliente or getattr(venta.cliente, 'ruc_cedula', '')
+    if venta.total > TOPE_CONSUMIDOR_FINAL and (es_consumidor_final(identificacion) or solo_nueves(identificacion)):
+        raise ValidationError(MENSAJE_TOPE_CONSUMIDOR_FINAL)
+
+
+class VentaQuerySet(models.QuerySet):
+    """Lote 3c (S5): el borrado masivo tampoco borra facturas (salvo las de la sincronización de Sheets)."""
+
+    def delete(self):
+        if self.exclude(origen='sheets').exists():
+            raise ValidationError("Las facturas no se borran: para deshacer una venta, anúlala.")
+        return super().delete()
+
+
+class DetalleVentaQuerySet(models.QuerySet):
+    def delete(self):
+        if self.exclude(venta__origen='sheets').exists():
+            raise ValidationError("Las facturas no se borran: para deshacer una venta, anúlala.")
+        return super().delete()
+
+
 class Venta(models.Model):
     """Modelo de ventas/facturas - Solo se crean cuando hay pago"""
+    objects = VentaQuerySet.as_manager()
+
     empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name='ventas')
     
     # CAMBIO 3.1: Numeración oficial
@@ -93,6 +139,14 @@ class Venta(models.Model):
     )
     descuento = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="Descuento")
     envio = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="Costo de envío")
+    # Tienda T4a: zona elegida (su tarifa se copia en `envio`) y cuenta del cliente de la tienda.
+    zona_envio = models.ForeignKey('empresas.ZonaEnvio', on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='pedidos', verbose_name="Zona de envío")
+    cuenta_cliente = models.ForeignKey('clientes.CuentaCliente', on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name='pedidos', verbose_name="Cuenta del cliente en la tienda")
+    # Tienda T5: a quién y cuándo se envió la factura por correo (vacío: no se envió).
+    factura_enviada_a = models.EmailField("Factura enviada a", blank=True, default='')
+    factura_enviada_en = models.DateTimeField("Factura enviada el", null=True, blank=True)
     otros_gastos = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="Otros gastos")
     descripcion_otros = models.CharField(max_length=200, blank=True, verbose_name="Descripción otros gastos")
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="Total")
@@ -119,6 +173,7 @@ class Venta(models.Model):
         ('pagado', 'Pagado'),
         ('en_preparacion', 'En preparación'),
         ('listo', 'Listo'),
+        ('en_camino', 'En camino'),  # Tienda T4b: solo pedidos a domicilio
     ]
     estado = models.CharField(
         max_length=20, choices=ESTADO_CHOICES, default='completada', verbose_name="Estado"
@@ -202,11 +257,43 @@ class Venta(models.Model):
             return MENSAJE_ENTREGA_PASADA
         return HorarioAtencion.validar_entrega(self.empresa, entrega)
 
+    MENSAJE_VENTA_ANULADA = "Una venta anulada no se puede modificar."
+    MENSAJE_CAMPOS_FIJOS = ("El número de factura, la empresa, el cliente y el IVA de una venta emitida "
+                            "no se pueden cambiar.")
+    MENSAJE_SIN_BORRADO = "Las facturas no se borran: para deshacer una venta, anúlala."
+
+    def _error_de_inmutabilidad(self):
+        """Lote 3c (S5): una factura emitida conserva sus datos fijos y una anulada no cambia."""
+        if not self.pk:
+            return None
+        guardada = Venta.objects.filter(pk=self.pk).values(
+            'numero_factura', 'empresa_id', 'cliente_id', 'porcentaje_iva', 'estado').first()
+        if guardada is None:
+            return None
+        if guardada['estado'] == 'anulada':
+            return self.MENSAJE_VENTA_ANULADA
+        cambios = [
+            guardada['numero_factura'] and self.numero_factura != guardada['numero_factura'],
+            self.empresa_id != guardada['empresa_id'],
+            self.cliente_id != guardada['cliente_id'],
+            guardada['porcentaje_iva'] is not None and self.porcentaje_iva != guardada['porcentaje_iva'],
+        ]
+        return self.MENSAJE_CAMPOS_FIJOS if any(cambios) else None
+
     def save(self, *args, **kwargs):
         """Generar número de factura antes de guardar"""
+        error = self._error_de_inmutabilidad()
+        if error:
+            raise ValidationError(error)
         if not self.numero_factura:
             self.numero_factura = self._generar_numero()
         super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        # Las facturas sincronizadas desde Google Sheets las administra la propia sincronización.
+        if self.origen != 'sheets':
+            raise ValidationError(self.MENSAJE_SIN_BORRADO)
+        return super().delete(*args, **kwargs)
     
     def _generar_numero(self):
         with transaction.atomic():
@@ -276,6 +363,8 @@ class Venta(models.Model):
 
 class DetalleVenta(models.Model):
     """Detalle de productos en cada venta"""
+    objects = DetalleVentaQuerySet.as_manager()
+
     venta = models.ForeignKey(Venta, on_delete=models.CASCADE, related_name='detalles', verbose_name="Venta")
     producto = models.ForeignKey(Producto, on_delete=models.PROTECT, verbose_name="Producto")
     precio_unitario = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="Precio")
@@ -284,6 +373,12 @@ class DetalleVenta(models.Model):
         verbose_name = "Detalle de Venta"
         verbose_name_plural = "Detalles de Venta"
     
+    def delete(self, *args, **kwargs):
+        # Lote 3c (S5): el detalle de una factura no se borra (salvo la sincronización de Sheets).
+        if self.venta.origen != 'sheets':
+            raise ValidationError(Venta.MENSAJE_SIN_BORRADO)
+        return super().delete(*args, **kwargs)
+
     def __str__(self):
         return f"{self.producto.tipo_producto} - ${self.precio_unitario}"
 
@@ -354,7 +449,7 @@ class ConfiguracionFactura(models.Model):
         ],
     )
     texto_consumidor_final = models.CharField(max_length=100, default="CONSUMIDOR FINAL", verbose_name="Texto Consumidor Final")
-    id_consumidor_final = models.CharField(max_length=20, default="9999999999", verbose_name="ID Consumidor Final")
+    id_consumidor_final = models.CharField(max_length=20, default=CONSUMIDOR_FINAL_SRI, verbose_name="ID Consumidor Final")
     
     # Información adicional
     mensaje_factura = models.TextField(blank=True, verbose_name="Mensaje en factura", 
@@ -386,3 +481,28 @@ class ConfiguracionFactura(models.Model):
                 config.save(update_fields=['nombre_empresa', 'actualizado_en'])
             
         return config
+
+
+class RegistroAuditoria(models.Model):
+    """Lote 3c (S4): quién hizo qué y cuándo en las operaciones críticas de facturación.
+
+    Se escribe con `ventas.auditoria.auditar`, dentro de la misma transacción que la operación:
+    si la operación se revierte, el registro también. Solo datos de negocio, nunca secretos.
+    """
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name='registros_auditoria')
+    usuario = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='registros_auditoria')
+    accion = models.CharField(max_length=50, db_index=True)
+    modelo = models.CharField(max_length=50)
+    objeto_id = models.PositiveIntegerField(null=True, blank=True)
+    descripcion = models.CharField(max_length=255)
+    datos = models.JSONField(default=dict, blank=True)
+    creado = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "Registro de auditoría"
+        verbose_name_plural = "Registros de auditoría"
+        ordering = ['-creado', '-id']
+
+    def __str__(self):
+        return f"{self.creado:%d/%m/%Y %H:%M} {self.accion} {self.modelo} #{self.objeto_id}"

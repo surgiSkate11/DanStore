@@ -194,74 +194,98 @@
 
 {% block content %}
 <div class="container py-4">
-    <!-- Botones de Acción (Action Bar) -->
+    <!-- Barra de acciones. Después de vender (?nueva=1) solo queda el enlace al listado: las acciones están en el panel. -->
     <div class="action-bar d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
         <a href="{% url 'lista_ventas' %}" class="btn btn-light fw-semibold" style="border: 1px solid #d1d5db; color: #4b5563;">
-            <i class="bi bi-arrow-left me-1"></i> Volver a Ventas
+            <i class="bi bi-list-ul me-1" aria-hidden="true"></i> Ir al listado de ventas
         </a>
-        
+        {% if not es_venta_nueva %}
         <div class="d-flex flex-wrap gap-2">
+            {% if cliente_con_ficha %}
             <a href="{% url 'detalle_cliente' venta.cliente.id %}" class="btn btn-action-primary fw-semibold rounded-pill px-3">
-                <i class="bi bi-person-circle"></i> Ver Cliente
+                <i class="bi bi-person-circle" aria-hidden="true"></i> Ver cliente
             </a>
-            
-            {% if venta.origen != 'sheets' %}
-            <a href="{% url 'editar_venta' venta.id %}" class="btn btn-action-edit fw-semibold rounded-pill px-3">
-                <i class="bi bi-pencil-square"></i> Editar Venta
-            </a>
-            {% else %}
-            <button type="button" class="btn fw-semibold rounded-pill px-3" style="background-color: #f3f4f6; color: #9ca3af; border: 1px solid #e5e7eb; cursor: not-allowed;" onclick="showDjangoToast('Esta factura proviene de una fuente externa ({{ venta.get_origen_display|default:'Sheets/Excel/CSV' }}) y no puede ser editada desde el sistema.', 'warning')">
-                <i class="bi bi-pencil-square"></i> No Editable
-            </button>
             {% endif %}
-            
-            <button type="button" 
+            {% if venta.origen != 'sheets' %}
+            {% if venta.estado != 'anulada' %}
+            <a href="{% url 'editar_venta' venta.id %}" class="btn btn-action-edit fw-semibold rounded-pill px-3">
+                <i class="bi bi-pencil-square" aria-hidden="true"></i> Editar venta
+            </a>
+            {% endif %}
+            {% if venta.estado == 'completada' and venta.canal == 'mostrador' %}
+            <a href="{% url 'anular_venta' venta.id %}" class="btn btn-light text-danger border fw-semibold rounded-pill px-3">
+                <i class="bi bi-x-octagon" aria-hidden="true"></i> Anular venta
+            </a>
+            {% endif %}
+            {% if venta.estado != 'pendiente_pago' and venta.estado != 'anulada' %}
+            {# Tienda T5: reenvía la factura al correo del cliente #}
+            <form method="post" action="{% url 'reenviar_factura' venta.id %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-light border fw-semibold rounded-pill px-3"
+                        title="{% if venta.factura_enviada_en %}Enviada a {{ venta.factura_enviada_a }} el {{ venta.factura_enviada_en|date:'d/m/Y H:i' }}{% else %}Todavía no se envió por correo{% endif %}">
+                    <i class="bi bi-envelope" aria-hidden="true"></i> {% if venta.factura_enviada_en %}Reenviar factura{% else %}Enviar factura{% endif %}
+                </button>
+            </form>
+            {% endif %}
+            {% endif %}
+            <button type="button"
                     data-url="{% url 'factura_pdf' venta.id %}"
                     data-filename="Factura_{{ venta.numero_factura }}.pdf"
                     data-title="Factura {{ venta.numero_factura }}"
                     data-text="Hola, te comparto el comprobante/factura de tu compra."
-                    onclick="compartirDocumento(this.dataset.url, this.dataset.filename, this.dataset.title, this.dataset.text, this)" 
+                    onclick="compartirDocumento(this.dataset.url, this.dataset.filename, this.dataset.title, this.dataset.text, this)"
                     class="btn btn-info text-white fw-semibold rounded-pill px-3">
-                <i class="bi bi-share-fill"></i> Compartir
+                <i class="bi bi-share-fill" aria-hidden="true"></i> Compartir
             </button>
-            
-            <a href="{% url 'factura_pdf' venta.id %}?html=1" class="btn btn-secondary fw-semibold rounded-pill px-3" target="_blank">
-                <i class="bi bi-printer"></i> Imprimir Ticket
+            <a href="{% url 'factura_pdf' venta.id %}?html=1" class="btn btn-secondary fw-semibold rounded-pill px-3" target="_blank" rel="noopener">
+                <i class="bi bi-printer" aria-hidden="true"></i> Imprimir<span class="visually-hidden"> (se abre en otra pestaña)</span>
             </a>
-            
-            <a href="{% url 'factura_pdf' venta.id %}" class="btn fw-semibold rounded-pill px-4" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none; box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3);" target="_blank">
-                <i class="bi bi-file-earmark-pdf-fill"></i> Descargar PDF
+            <a href="{% url 'factura_pdf' venta.id %}" class="btn btn-success fw-semibold rounded-pill px-3">
+                <i class="bi bi-file-earmark-pdf-fill" aria-hidden="true"></i> Descargar PDF
             </a>
         </div>
+        {% endif %}
     </div>
-    
+    {% if venta.origen == 'sheets' and not es_venta_nueva %}
+    <p class="text-muted small mb-3"><i class="bi bi-info-circle" aria-hidden="true"></i> Venta importada de {{ venta.get_origen_display|default:"Sheets" }}: no se puede editar desde el sistema.</p>
+    {% endif %}
+
     {% if es_venta_nueva %}
-    <!-- Panel posterior a la venta: solo con ?nueva=1 -->
+    <!-- Panel posterior a la venta (solo con ?nueva=1). Orden: Nueva venta, Ver factura, Imprimir; lo demás en «Más acciones». -->
     <div class="card border-success mb-4" id="panel-nueva-venta" role="status" style="border-width: 2px; border-radius: 16px;">
         <div class="card-body p-4">
             <h5 class="text-success fw-bold mb-3">
-                <i class="bi bi-check-circle-fill"></i> Venta N° {{ venta.numero_factura }} guardada — ${{ venta.total|floatformat:2 }}
+                <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Venta N° {{ venta.numero_factura }} guardada — ${{ venta.total|floatformat:2 }}
             </h5>
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <button type="button" id="btn-imprimir-ticket" class="btn btn-secondary fw-semibold rounded-pill px-3"
+                <a href="{% url 'crear_venta' %}" id="btn-nueva-venta" class="btn btn-primary btn-lg fw-bold rounded-pill px-4" autofocus>
+                    <i class="bi bi-plus-circle-fill" aria-hidden="true"></i> Nueva venta <kbd>N</kbd>
+                </a>
+                <a href="#factura" id="btn-ver-factura" class="btn btn-outline-primary fw-semibold rounded-pill px-3">
+                    <i class="bi bi-receipt" aria-hidden="true"></i> Ver factura
+                </a>
+                <button type="button" id="btn-imprimir-ticket" class="btn btn-outline-secondary fw-semibold rounded-pill px-3"
                         data-url-ticket="{% url 'factura_pdf' venta.id %}?html=1">
-                    <i class="bi bi-printer"></i> Imprimir ticket <kbd>Enter</kbd>
+                    <i class="bi bi-printer" aria-hidden="true"></i> Imprimir <kbd>P</kbd>
                 </button>
-                <a href="{% url 'factura_pdf' venta.id %}" class="btn fw-semibold rounded-pill px-3" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none;">
-                    <i class="bi bi-file-earmark-pdf-fill"></i> Descargar PDF
-                </a>
-                <button type="button"
-                        data-url="{% url 'factura_pdf' venta.id %}"
-                        data-filename="Factura_{{ venta.numero_factura }}.pdf"
-                        data-title="Factura {{ venta.numero_factura }}"
-                        data-text="Hola, te comparto el comprobante/factura de tu compra."
-                        onclick="compartirDocumento(this.dataset.url, this.dataset.filename, this.dataset.title, this.dataset.text, this)"
-                        class="btn btn-info text-white fw-semibold rounded-pill px-3">
-                    <i class="bi bi-share-fill"></i> Compartir
-                </button>
-                <a href="{% url 'crear_venta' %}" id="btn-nueva-venta" class="btn btn-primary btn-lg fw-bold rounded-pill px-4 ms-lg-auto" autofocus>
-                    <i class="bi bi-plus-circle-fill"></i> Nueva venta <kbd>N</kbd>
-                </a>
+                <div class="dropdown">
+                    <button type="button" class="btn btn-light fw-semibold rounded-pill px-3 border" data-bs-toggle="dropdown" aria-expanded="false">
+                        Más acciones <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <div class="dropdown-menu p-2">
+                        <a href="{% url 'factura_pdf' venta.id %}" class="dropdown-item rounded"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Descargar PDF</a>
+                        <button type="button"
+                    data-url="{% url 'factura_pdf' venta.id %}"
+                    data-filename="Factura_{{ venta.numero_factura }}.pdf"
+                    data-title="Factura {{ venta.numero_factura }}"
+                    data-text="Hola, te comparto el comprobante/factura de tu compra."
+                    onclick="compartirDocumento(this.dataset.url, this.dataset.filename, this.dataset.title, this.dataset.text, this)"
+                    class="dropdown-item rounded">
+                <i class="bi bi-share-fill" aria-hidden="true"></i> Compartir
+            </button>
+                        <a href="{% url 'detalle_cliente' venta.cliente.id %}" class="dropdown-item rounded"><i class="bi bi-person-circle" aria-hidden="true"></i> Ver cliente</a>
+                    </div>
+                </div>
             </div>
             <div class="form-check form-switch mt-3 mb-0">
                 <input class="form-check-input" type="checkbox" role="switch" id="imprimir-al-guardar">
@@ -271,7 +295,7 @@
     </div>
     {% endif %}
 
-    <div class="factura-card">
+    <div class="factura-card" id="factura" tabindex="-1">
         <!-- Header -->
         <div class="factura-header-premium d-flex justify-content-between align-items-center flex-wrap gap-3">
             <div>
@@ -319,11 +343,12 @@
                         </div>
                         <div class="d-flex justify-content-between mb-2">
                             <span class="text-muted">Teléfono:</span>
-                            <strong class="text-dark">{{ venta.cliente.telefono|default:"N/A" }}</strong>
+                            {# Revisión GGA: en pedidos online, los datos que dejó el cliente en ESTA venta, nunca la ficha compartida #}
+                            <strong class="text-dark">{% if venta.canal != 'mostrador' %}{{ venta.telefono_contacto|default:"N/A" }}{% else %}{{ venta.cliente.telefono|default:"N/A" }}{% endif %}</strong>
                         </div>
                         <div class="d-flex justify-content-between">
                             <span class="text-muted">Email:</span>
-                            <strong class="text-dark text-truncate" style="max-width: 150px;">{{ venta.cliente.email|default:"N/A" }}</strong>
+                            <strong class="text-dark text-truncate" style="max-width: 150px;">{% if venta.canal != 'mostrador' %}{% if venta.cuenta_cliente and venta.cuenta_cliente.empresa_id == venta.empresa_id %}{{ venta.cuenta_cliente.email }}{% else %}N/A{% endif %}{% else %}{{ venta.cliente.email|default:"N/A" }}{% endif %}</strong>
                         </div>
                     </div>
                 </div>
@@ -476,7 +501,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 iframe.contentWindow.focus();
                 iframe.contentWindow.print();
             } catch (e) {
-                showDjangoToast('No se pudo abrir la impresión. Usa "Imprimir Ticket" de la barra superior.', 'warning');
+                showDjangoToast('No se pudo imprimir. Probá con «Descargar PDF» en «Más acciones».', 'warning');
             }
         });
         iframe.src = botonImprimir.dataset.urlTicket;
@@ -490,14 +515,13 @@ document.addEventListener("DOMContentLoaded", function() {
         guardar(localStorage, CLAVE_IMPRIMIR, this.checked ? '1' : '0');
     });
 
-    // Atajos: Enter imprime, N abre una venta nueva. Se ignoran mientras se escribe,
-    // con Ctrl/Alt/Cmd, y Enter respeta el botón o enlace que tenga el foco (salvo "Nueva venta", que ya lo trae).
+    // Atajos: N abre una venta nueva y P imprime. Enter no se toca: activa el botón o enlace que tiene el foco.
+    // Se ignoran mientras se escribe y con Ctrl/Alt/Cmd.
     document.addEventListener('keydown', function(e) {
         if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
         const destino = e.target;
         if (destino && (['INPUT', 'TEXTAREA', 'SELECT'].includes(destino.tagName) || destino.isContentEditable)) return;
-        if (e.key === 'Enter') {
-            if (destino !== document.body && destino !== botonNueva) return;
+        if (e.key === 'p' || e.key === 'P') {
             e.preventDefault();
             imprimirTicket();
         } else if (e.key === 'n' || e.key === 'N') {

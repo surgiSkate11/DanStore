@@ -26,7 +26,7 @@ from .models import (
 	MAX_TAMANO_COMPROBANTE, ComprobantePagoSuscripcion, ConfiguracionSaaS, Empresa, MensajeTicket, Plan,
 	SuscripcionEmpresa, Ticket,
 )
-from .testing import crear_empresa_con_dueno
+from .testing import crear_empresa_con_dueno, plan_con_modulos
 
 
 class SessionTimeoutTests(TestCase):
@@ -242,7 +242,8 @@ class BloqueoPorVencimientoTests(TestCase):
 
 	def _usuario_con_vencimiento(self, delta):
 		empresa = Empresa.objects.create(nombre='Bloqueo', slug='bloqueo')
-		SuscripcionEmpresa.objects.create(empresa=empresa, fecha_vencimiento=timezone.now() + delta)
+		SuscripcionEmpresa.objects.create(
+			empresa=empresa, plan=plan_con_modulos('productos'), fecha_vencimiento=timezone.now() + delta)
 		usuario = User.objects.create_user(username='owner_bloqueo', password='Correcta-123!')
 		UserProfile.objects.create(user=usuario, empresa=empresa, rol='owner')
 		self.client.force_login(usuario)
@@ -1107,21 +1108,20 @@ class ComprobanteAdminDjangoTests(TestCase):
 
 
 class UmbralStockBajoConfiguracionTests(TestCase):
-    """Sprint 2 (S4): el dueño elige desde la configuración de la tienda cuándo hay "poco stock"."""
+    """Sprint 2 (S4): el dueño elige cuándo hay "poco stock". Tienda T1: se edita en Productos, no en la tienda."""
 
     MENSAJE = 'El umbral de poco stock debe ser un número entero entre 1 y 1000.'
+    GUARDADO = 'Ajustes de inventario guardados.'
 
     def setUp(self):
         self.empresa, self.dueno = crear_empresa_con_dueno('umbral-a')
         self.dueno.profile.onboarding_completado = True
         self.dueno.profile.save(update_fields=['onboarding_completado'])
         self.client.force_login(self.dueno)
-        self.url = reverse('configuracion_tienda')
+        self.url = reverse('ajustes_inventario')
 
-    def guardar(self, umbral, **extra):
-        datos = {'nombre_empresa': 'Nombre nuevo', 'umbral_stock_bajo': umbral}
-        datos.update(extra)
-        return self.client.post(self.url, datos, follow=True)
+    def guardar(self, umbral):
+        return self.client.post(self.url, {'umbral_stock_bajo': umbral}, follow=True)
 
     def valor(self):
         self.empresa.refresh_from_db()
@@ -1133,18 +1133,23 @@ class UmbralStockBajoConfiguracionTests(TestCase):
         self.assertContains(resp, 'name="umbral_stock_bajo"')
         self.assertContains(resp, 'Poco stock')
 
+    def test_la_configuracion_de_la_tienda_ya_no_tiene_el_umbral(self):
+        resp = self.client.get(reverse('configuracion_tienda'))
+        self.assertNotContains(resp, 'name="umbral_stock_bajo"')
+        self.client.post(reverse('configuracion_tienda'), {'nombre_empresa': 'Umbral-A', 'umbral_stock_bajo': '9'})
+        self.assertEqual(self.valor(), 2)
+
     def test_un_umbral_valido_se_guarda(self):
         resp = self.guardar('7')
         self.assertEqual(self.valor(), 7)
-        self.assertContains(resp, 'Configuración de la tienda actualizada con éxito.')
+        self.assertContains(resp, self.GUARDADO)
 
     def test_cero_se_rechaza_con_mensaje_en_espanol_y_no_cambia_nada(self):
-        self.guardar('5', nombre_empresa='Umbral-A')
+        self.guardar('5')
         resp = self.guardar('0')
         self.assertEqual(self.valor(), 5)
-        self.assertEqual(self.empresa.nombre, 'Umbral-A')
         self.assertContains(resp, self.MENSAJE)
-        self.assertNotContains(resp, 'Configuración de la tienda actualizada con éxito.')
+        self.assertNotContains(resp, self.GUARDADO)
 
     def test_negativo_texto_vacio_decimal_y_demasiado_grande_se_rechazan(self):
         for malo in ('-3', 'abc', '', '1001', '2.5'):
@@ -1152,17 +1157,19 @@ class UmbralStockBajoConfiguracionTests(TestCase):
             self.assertEqual(self.valor(), 2, malo)
             self.assertContains(resp, self.MENSAJE)
 
-    def test_guardar_sin_el_campo_conserva_el_umbral(self):
-        self.guardar('9')
-        resp = self.client.post(self.url, {'nombre_empresa': 'Otro nombre'}, follow=True)
-        self.assertEqual(self.valor(), 9)
-        self.assertContains(resp, 'Configuración de la tienda actualizada con éxito.')
-
     def test_el_umbral_de_una_empresa_no_cambia_el_de_otra(self):
         otra, _ = crear_empresa_con_dueno('umbral-b')
         self.guardar('8')
         otra.refresh_from_db()
         self.assertEqual(otra.umbral_stock_bajo, 2)
+
+    def test_sin_productos_en_el_plan_no_se_entra(self):
+        from empresas.testing import plan_con_modulos
+        empresa, dueno = crear_empresa_con_dueno('umbral-sin-prod', plan=plan_con_modulos('ventas'))
+        self.client.force_login(dueno)
+        self.assertEqual(self.client.post(self.url, {'umbral_stock_bajo': '9'}).status_code, 302)
+        empresa.refresh_from_db()
+        self.assertEqual(empresa.umbral_stock_bajo, 2)
 
 
 class ColorDeMarcaPorDefectoTests(TestCase):

@@ -12,6 +12,14 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
 
     <style>
+        /* Tienda T2: enlace de cuenta del cliente en la cabecera */
+        .header-cuenta { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
+        .header-cuenta-link { background: none; border: 0; padding: .35rem .5rem; color: var(--ink); font: inherit;
+                              text-decoration: none; cursor: pointer; border-radius: 8px; }
+        .header-cuenta-link:hover { background: var(--brand-light); }
+        .header-cuenta-nombre { white-space: nowrap; }
+        @media (max-width: 575.98px) { .header-cuenta-nombre { display: none; } }
+
         /* ============================================================
            DESIGN TOKENS & RESET
         ============================================================ */
@@ -1075,6 +1083,36 @@
             to { opacity: 1; transform: translateY(0); }
         }
 
+        /* ============================================================
+           Tienda T7 (S10): temas, tipografía y variantes por tienda (solo CSS: sin costo de rendimiento)
+        ============================================================ */
+        .tema-moderno .product-card { border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,.08); }
+        .tema-minimal .product-card { border-radius: 4px; box-shadow: none; border: 1px solid var(--border); }
+        .tema-minimal .hero-grain, .tema-minimal .hero-overlay { display: none; }
+        .tema-minimal .hero-section { min-height: 320px; }
+        .tema-calido { --surface: color-mix(in srgb, #f3e3cf 45%, var(--surface)); }
+        .tema-calido .product-card { border-radius: 14px; }
+        body.letra-moderna { --font-display: 'DM Sans', system-ui, sans-serif; }
+        body.letra-redondeada { --font-display: ui-rounded, 'Nunito', system-ui, sans-serif;
+                                --font-body: ui-rounded, 'Nunito', system-ui, sans-serif; }
+        .tarjetas-compacta .product-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+        .tarjetas-lista .product-grid { grid-template-columns: 1fr; }
+        .tarjetas-lista .product-card { display: grid; grid-template-columns: 104px 1fr; align-items: center; }
+        .tarjetas-lista .product-img-wrap { aspect-ratio: 1; height: 100%; }
+        .hero-banner-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        /* Aparición al hacer scroll (la activa el JS solo si el cliente acepta movimiento) */
+        .reveal { opacity: 0; transform: translateY(16px); transition: opacity .5s ease, transform .5s ease; }
+        .reveal.visible { opacity: 1; transform: none; }
+        /* Reducir movimiento: lo pide el cliente en su sistema o lo apaga la tienda */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+                                     transition-duration: .01ms !important; scroll-behavior: auto !important; }
+            .reveal { opacity: 1 !important; transform: none !important; }
+        }
+        body.sin-animaciones *, body.sin-animaciones *::before, body.sin-animaciones *::after {
+            animation: none !important; transition: none !important; }
+        body.sin-animaciones .reveal { opacity: 1; transform: none; }
+
         /* Pulse animation for cart badge */
         @keyframes pulse {
             0%, 100% { transform: scale(1); }
@@ -1105,7 +1143,7 @@
         document.documentElement.style.setProperty('--brand-ink', getContrastColor('{{ empresa.color_primario|color_marca_seguro }}'));
     </script>
 </head>
-<body>
+<body class="tema-{{ ajustes_tienda.tema }} letra-{{ ajustes_tienda.tipografia }} tarjetas-{{ ajustes_tienda.tarjetas }} portada-{{ ajustes_tienda.portada }}{% if not ajustes_tienda.animaciones %} sin-animaciones{% endif %}">
 
 {% if suspendida %}
 <!-- ===================== SUSPENDED STATE ===================== -->
@@ -1154,6 +1192,18 @@
                 <a href="{{ empresa.x_url }}" id="socialXHeader" target="_blank" aria-label="X / Twitter" style="{% if not empresa.x_url %}display:none;{% endif %}"><i class="bi bi-twitter-x"></i></a>
             </div>
 
+            {# Tienda T2: cuenta del cliente de esta tienda #}
+            <div class="header-cuenta">
+                {% if cuenta_cliente %}
+                <span class="header-cuenta-nombre"><i class="bi bi-person-circle" aria-hidden="true"></i> {{ cuenta_cliente.nombre|truncatechars:18 }}</span>
+                <form method="post" action="{% url 'tienda_salir' empresa.slug %}" style="display:inline;">
+                    {% csrf_token %}<button type="submit" class="header-cuenta-link">Salir</button>
+                </form>
+                {% else %}
+                <a class="header-cuenta-link" href="{% url 'tienda_ingresar' empresa.slug %}"><i class="bi bi-person" aria-hidden="true"></i> Ingresar</a>
+                {% endif %}
+            </div>
+
             <button class="cart-trigger" id="cartTrigger" aria-label="Ver carrito">
                 <i class="bi bi-bag"></i>
                 <span class="cart-badge" id="cartBadge">0</span>
@@ -1170,6 +1220,7 @@
 
 <!-- HERO -->
 <section class="hero-section">
+    {% if ajustes_tienda.portada == 'banner' and empresa.hero_image %}<img class="hero-banner-img" src="{{ empresa.hero_image.url }}" alt="" fetchpriority="high">{% endif %}
     <div class="hero-grain"></div>
     <div class="hero-overlay"></div>
     <div class="hero-content">
@@ -1378,11 +1429,17 @@
             <div>
                 <label for="pedTipoEntrega">¿Cómo lo recibes?</label>
                 <select id="pedTipoEntrega" name="tipo_entrega">
-                    <option value="retiro">Retiro en el local</option>
-                    <option value="domicilio">Entrega a domicilio</option>
+                    {% if ajustes_tienda.retiro_activo %}<option value="retiro">Retiro en el local</option>{% endif %}
+                    {% if ajustes_tienda.domicilio_activo and zonas_envio %}<option value="domicilio">Entrega a domicilio</option>{% endif %}
                 </select>
             </div>
             <div id="pedDireccionWrap" hidden>
+                {# Tienda T4a: zona con tarifa fija; el servidor cobra la de la zona, no lo que diga el navegador #}
+                <label for="pedZona">Zona o barrio</label>
+                <select id="pedZona" name="zona">
+                    <option value="" data-zona-costo="0">Elige tu zona</option>
+                    {% for zona in zonas_envio %}<option value="{{ zona.pk }}" data-zona-costo="{{ zona.costo|floatformat:'2u' }}">{{ zona.nombre }} (${{ zona.costo|floatformat:'2u' }})</option>{% endfor %}
+                </select>
                 <label for="pedDireccion">Dirección de entrega</label>
                 <textarea id="pedDireccion" name="direccion_entrega" maxlength="500" autocomplete="street-address"></textarea>
             </div>
@@ -1400,6 +1457,7 @@
             <div class="order-summary" id="orderSummary" data-iva="{{ porcentaje_iva|floatformat:'2u' }}">
                 <div><span>Subtotal</span><span id="sumSubtotal">$0.00</span></div>
                 <div><span>IVA (<span id="sumIvaPct">{{ porcentaje_iva|floatformat:'-2u' }}</span>%)</span><span id="sumIva">$0.00</span></div>
+                <div id="sumEnvioFila" hidden><span>Envío</span><span id="sumEnvio">$0.00</span></div>
                 <div class="order-total"><span>Total</span><span id="sumTotal">$0.00</span></div>
             </div>
         </div>
@@ -1439,6 +1497,38 @@
         filter: { query: '', category: 'all' },
         whatsapp: '{{ empresa.telefono_whatsapp }}'
     };
+
+    // Tienda T4a: el carrito se guarda en el navegador (por tienda) para no perderlo al ingresar.
+    const CLAVE_CARRITO = 'carrito_{{ empresa.slug|escapejs }}';
+    function guardarCarrito() {
+        // Solo producto y cantidad: nombre y precio se vuelven a leer de la tienda al cargar (pueden cambiar).
+        const minimo = {};
+        for (const [id, item] of Object.entries(state.cart)) minimo[id] = item.qty;
+        try { localStorage.setItem(CLAVE_CARRITO, JSON.stringify(minimo)); } catch (_) { /* sin almacenamiento */ }
+    }
+    window.addEventListener('DOMContentLoaded', () => {
+        let guardado = {};
+        try { guardado = JSON.parse(localStorage.getItem(CLAVE_CARRITO) || '{}') || {}; } catch (_) { guardado = {}; }
+        for (const [id, qtyGuardada] of Object.entries(guardado)) {
+            const qty = parseInt(qtyGuardada, 10);
+            if (Object.hasOwn(productsMap, id) && qty > 0 && qty < 100) state.cart[id] = { ...productsMap[id], qty };
+        }
+        if (Object.keys(state.cart).length) renderCart();
+    });
+
+    // Tienda T7: aparición al hacer scroll, solo si la tienda la tiene activa y el cliente no pidió reducir movimiento.
+    window.addEventListener('DOMContentLoaded', () => {
+        const animar = !document.body.classList.contains('sin-animaciones')
+            && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window;
+        if (!animar) return;
+        const observador = new IntersectionObserver((entradas) => {
+            for (const e of entradas) if (e.isIntersecting) { e.target.classList.add('visible'); observador.unobserve(e.target); }
+        }, { rootMargin: '0px 0px -40px 0px' });
+        document.querySelectorAll('.product-card:nth-child(n+9), .hero-content, footer').forEach((el) => {
+            el.classList.add('reveal');
+            observador.observe(el);
+        });
+    });
 
     // Build product data from DOM
     const allCards = Array.from(document.querySelectorAll('.product-card[data-id]'));
@@ -1575,6 +1665,7 @@
     }
 
     function renderCart() {
+        guardarCarrito();
         const items = Object.values(state.cart);
         const empty = items.length === 0;
 
@@ -1691,7 +1782,13 @@
         const iva = Math.round(sub * pct) / 100;
         $('sumSubtotal').textContent = money(sub);
         $('sumIva').textContent = money(iva);
-        $('sumTotal').textContent = money(sub + iva);
+        // Tienda T4a: el total que ve el cliente ya incluye el envío de su zona.
+        const domicilio = tipoEntrega.value === 'domicilio';
+        const opcion = $('pedZona').selectedOptions[0];
+        const envio = domicilio && opcion ? (parseFloat(opcion.dataset.zonaCosto) || 0) : 0;
+        $('sumEnvioFila').hidden = !domicilio;
+        $('sumEnvio').textContent = money(envio);
+        $('sumTotal').textContent = money(sub + iva + envio);
     }
 
     function pad(n) { return String(n).padStart(2, '0'); }
@@ -1707,7 +1804,8 @@
         metodoPago.querySelector('option[value="efectivo"]').disabled = domicilio;
         if (domicilio && metodoPago.value === 'efectivo') metodoPago.value = 'transferencia';
     }
-    tipoEntrega.addEventListener('change', syncEntrega);
+    tipoEntrega.addEventListener('change', () => { syncEntrega(); updateOrderSummary(); });
+    $('pedZona').addEventListener('change', updateOrderSummary);
     syncEntrega();
 
     function showOrderErrors(messages) {
@@ -1765,6 +1863,12 @@
             try { body = await resp.json(); } catch (_) { /* respuesta que no es JSON */ }
             if (body && body.ok) {
                 showOrderDone(body);
+                return;
+            }
+            if (resp.status === 401 && body && typeof body.ingresar_url === 'string'
+                && body.ingresar_url.startsWith('/') && !body.ingresar_url.startsWith('//')) {
+                // Tienda T4a: hay que ingresar en esta tienda; el carrito queda guardado en el navegador.
+                window.location.href = body.ingresar_url;
                 return;
             }
             const messages = body && body.errores ? Object.values(body.errores).flat() : [];
