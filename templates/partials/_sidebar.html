@@ -109,6 +109,7 @@
                             {% endif %}
                             {% if 'crear' in permisos.ventas %}
                             <li data-ds-item><a class="ds-link" href="{% url 'crear_venta' %}"{% aria_actual menu 'crear_venta' %}><i class="bi bi-plus-circle" aria-hidden="true"></i><span>Nueva venta</span></a></li>
+                            <li data-ds-item><a class="ds-link" href="{% url 'canjear_cupon' %}"{% aria_actual menu 'canjear_cupon' %}><i class="bi bi-qr-code-scan" aria-hidden="true"></i><span>Canjear cupón</span></a></li>
                             <li data-ds-item><a class="ds-link" href="{% url 'configuracion_facturas' %}"{% aria_actual menu 'configuracion_facturas' %}><i class="bi bi-gear" aria-hidden="true"></i><span>Datos de la factura</span></a></li>
                             {% endif %}
                         </ul>

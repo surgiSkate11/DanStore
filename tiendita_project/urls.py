@@ -50,6 +50,7 @@ urlpatterns = [
     path('sorteos/', include('sorteos.urls')),
     path('empresa/', include('empresas.urls')),
     path('asistente/', include('asistente.urls')),  # Fase 2: el webhook da 404 sin ASISTENTE_ACTIVO
+    path('cupones/', include('cupones.urls')),  # Referidos R0b: canje y cupones manuales
 ]
 
 # Servir archivos media en desarrollo

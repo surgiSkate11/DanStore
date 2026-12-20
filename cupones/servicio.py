@@ -59,7 +59,7 @@ def _validar(empresa, cuenta, tipo, valor, productos, dias):
                 raise CuponError('La cantidad de cada producto debe ser al menos 1.')
         return Decimal(0)
     valor = Decimal(valor)
-    if valor <= 0:
+    if not valor.is_finite() or valor <= 0:
         raise CuponError('El valor del descuento debe ser mayor que cero.')
     if tipo == 'descuento_pct' and valor > 100:
         raise CuponError('El descuento en porcentaje no puede pasar de 100.')

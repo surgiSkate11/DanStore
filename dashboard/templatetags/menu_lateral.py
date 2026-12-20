@@ -40,6 +40,7 @@ PAGINAS = {
     'lista_deudas': ('ventas', 'lista_deudas'),
     'panel_pedidos': ('ventas', 'panel_pedidos'),
     'crear_venta': ('ventas', 'crear_venta'),
+    'canjear_cupon': ('ventas', 'canjear_cupon'),  # Referidos R0b
     'configuracion_facturas': ('ventas', 'configuracion_facturas'),
     # Sorteos
     'lista_sorteos': ('sorteos', 'lista_sorteos'),
