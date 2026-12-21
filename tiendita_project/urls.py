@@ -20,10 +20,12 @@ from django.contrib.auth import views as auth_views
 from django.conf import settings
 from django.conf.urls.static import static
 from usuarios import views as usuarios_views
+from ventas.urls import urlpatterns_tienda as ventas_urls_tienda
 
 urlpatterns = [
     path('', include('dashboard.urls')),  # Ruta para el dashboard
     path('', include('clientes.urls_tienda')),  # Tienda pública: «Mi cuenta» del cliente (P2)
+    path('', include(ventas_urls_tienda)),  # Tienda pública: «Mis pedidos» y seguimiento (P2)
     path(settings.ADMIN_URL, admin.site.urls),
     # Trampas: rutas que solo prueban los robots. Responden 404 y registran el intento.
     re_path(r'^admin/', usuarios_views.ruta_trampa),

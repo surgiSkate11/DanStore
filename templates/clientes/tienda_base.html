@@ -38,6 +38,7 @@
     <nav class="menu" aria-label="Mi cuenta">
         <a href="{% url 'tienda_publica' empresa.slug %}">← {{ empresa.nombre }}</a>
         <a href="{% url 'tienda_mi_cuenta' empresa.slug %}">Mi cuenta</a>
+        <a href="{% url 'tienda_mis_pedidos' empresa.slug %}">Mis pedidos</a>
         <form method="post" action="{% url 'tienda_salir' empresa.slug %}">{% csrf_token %}<button type="submit" class="suave">Salir</button></form>
     </nav>
     {% block contenido %}{% endblock %}

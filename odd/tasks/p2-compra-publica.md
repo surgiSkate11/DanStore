@@ -13,7 +13,7 @@ Fuente de las specs: `odd/HANDOFF.md` sección 3, punto 3 (decisión del dueño)
 - S7 (reglas del dueño, HANDOFF §4 y AGENTS.md): pedido "**solo desde la página**, sin redirigir a WhatsApp"; "Diseñar lo nuevo colgando de `CuentaCliente` para poder pasarlo a un perfil global de comprador con una migración"; filtrar siempre por empresa; toda migración con su modelo en el mismo commit; sin dependencias nuevas; textos en español.
 
 ## Tasks
-- T1 [S2, S7] Modelo `DireccionEntrega` + migración + admin mínimo; gestión desde «Mi cuenta» (agregar, editar, borrar, predeterminada). Ruta: worker. Commit: —
+- T1 [S2, S7] Modelo `DireccionEntrega` + migración + admin mínimo; gestión desde «Mi cuenta» (agregar, editar, borrar, predeterminada). Ruta: worker. Commit: fae0e47
 - T2 [S1, S2, S3, S7] Checkout con sesión: sin nombre/teléfono, elegir o agregar dirección, «Lo antes posible» por defecto u horario programado (guardado en el pedido). Sin sesión, el checkout sigue igual. Ruta: worker. Commit: —
 - T3 [S4] «Mis pedidos» del cliente (solo los suyos, de esa empresa) con «Volver a pedir» (rellena el carrito con lo disponible y avisa lo que ya no está). Ruta: worker. Commit: —
 - T4 [S5] Endpoint JSON del estado del pedido por token + refresco automático cada 20 s en la página de seguimiento. Ruta: worker. Commit: —
