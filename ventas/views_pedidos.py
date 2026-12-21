@@ -3,6 +3,9 @@
 - `pedido_crear`: POST con el carrito; responde JSON (el carrito de la tienda lo envía con fetch).
 - `pedido_publico`: página del pedido, solo por el token UUID.
 """
+import uuid
+
+from django.db import IntegrityError
 from django.db.models import Count, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -42,6 +45,33 @@ def _rechazo(errores, status=400):
 
 
 MENSAJE_INGRESAR = 'Ingresa o crea tu cuenta para hacer el pedido.'
+
+
+def _leer_clave_envio(post):
+    """UUID que generó la tienda para este intento de compra, o None si falta o no es válido (el pedido se acepta igual)."""
+    crudo = (post.get('clave_envio') or '').strip()
+    try:
+        return uuid.UUID(crudo) if len(crudo) <= 40 else None
+    except ValueError:
+        return None
+
+
+def _pedido_con_clave(empresa, clave, cuenta):
+    """El pedido de la tienda de ESTA empresa que ya se creó con esa clave (y para esa cuenta), o None."""
+    if clave is None:
+        return None
+    return Venta.objects.filter(empresa=empresa, canal='tienda', token_envio=clave, cuenta_cliente=cuenta).first()
+
+
+def _respuesta_pedido(request, venta, status):
+    url = reverse('pedido_publico', args=[venta.empresa.slug, venta.token])
+    return JsonResponse({
+        'ok': True,
+        'numero': venta.numero_factura,
+        'url': url,
+        # S12: aviso opcional; '' si el negocio no tiene WhatsApp. El pedido ya está guardado.
+        'whatsapp_url': enlace_whatsapp_pedido(venta, request.build_absolute_uri(url)),
+    }, status=status)
 
 
 def _validar_entrega(empresa, ajustes, datos, zona_id):
@@ -84,6 +114,12 @@ def pedido_crear(request, slug):
         return JsonResponse({'ok': False, 'errores': {'__all__': [MENSAJE_INGRESAR]},
                              'ingresar_url': reverse('tienda_ingresar', args=[empresa.slug])}, status=401)
 
+    # Compra robusta T1a (S3): un envío repetido (doble toque, reintento) devuelve el pedido que ya se creó.
+    clave = _leer_clave_envio(request.POST)
+    repetido = _pedido_con_clave(empresa, clave, cuenta)
+    if repetido is not None:
+        return _respuesta_pedido(request, repetido, 200)
+
     formulario = PedidoPublicoForm(request.POST)
     cantidades, errores_carrito = leer_cantidades(request.POST)
     if not formulario.is_valid() or errores_carrito:
@@ -100,18 +136,17 @@ def pedido_crear(request, slug):
         return _rechazo(errores_entrega)
 
     try:
-        venta = crear_pedido_tienda(empresa, datos, cantidades)
+        venta = crear_pedido_tienda(empresa, datos, cantidades, clave_envio=clave)
     except PedidoRechazado as rechazo:
         return _rechazo(rechazo.errores)
+    except IntegrityError:
+        # Dos envíos con la misma clave a la vez: gana el primero que confirma y el otro recibe su pedido.
+        repetido = _pedido_con_clave(empresa, clave, cuenta)
+        if repetido is None:
+            raise
+        return _respuesta_pedido(request, repetido, 200)
 
-    url = reverse('pedido_publico', args=[empresa.slug, venta.token])
-    return JsonResponse({
-        'ok': True,
-        'numero': venta.numero_factura,
-        'url': url,
-        # S12: aviso opcional; '' si el negocio no tiene WhatsApp. El pedido ya está guardado.
-        'whatsapp_url': enlace_whatsapp_pedido(venta, request.build_absolute_uri(url)),
-    }, status=201)
+    return _respuesta_pedido(request, venta, 201)
 
 
 def _pedido_de_la_tienda(slug, token):

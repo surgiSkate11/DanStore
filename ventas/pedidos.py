@@ -171,12 +171,14 @@ def _errores_de_validacion(error):
 
 
 @transaction.atomic
-def crear_pedido_tienda(empresa, datos, cantidades):
+def crear_pedido_tienda(empresa, datos, cantidades, clave_envio=None):
     """Crea el pedido de la tienda pública y devuelve la `Venta` (estado `pendiente_pago`, canal `tienda`).
 
     `datos` son los `cleaned_data` de `PedidoPublicoForm`; `cantidades` sale de `leer_cantidades`.
     Todo ocurre en una transacción: si algo falla (`PedidoRechazado`) no queda venta, detalle ni cliente.
     No descuenta stock: eso lo hace la confirmación del dueño (T5).
+    `clave_envio` (UUID o None) es la clave que generó el navegador para este intento: se guarda en
+    `Venta.token_envio` (único por empresa) para que un envío repetido no cree otro pedido.
     """
     productos = _productos_del_pedido(empresa, cantidades)
     config = ConfiguracionFactura.obtener_configuracion(empresa.id)
@@ -199,6 +201,7 @@ def crear_pedido_tienda(empresa, datos, cantidades):
         envio=datos.get('envio') or Decimal('0'),
         zona_envio=datos.get('zona_envio'),
         cuenta_cliente=datos.get('cuenta_cliente'),
+        token_envio=clave_envio,
     )
     try:
         # El número de factura lo genera save(); la unicidad (empresa, número) se revisa al guardar.
