@@ -146,6 +146,10 @@ def registrar_referido(empresa, referidor, cuenta, origen, huella=''):
     return referido
 
 
+def primer_nombre(cuenta):
+    return (cuenta.nombre.split() or [''])[0]
+
+
 def normalizar_telefono(texto):
     """Solo dígitos (y un «+» inicial): «098 765-4321» y «0987654321» son el mismo teléfono."""
     texto = (texto or '').strip()

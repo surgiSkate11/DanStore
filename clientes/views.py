@@ -139,7 +139,7 @@ def _vincular_referidor_desde_caja(request, cliente, cuenta, cuenta_nueva):
     texto = (request.POST.get('codigo_referido') or '').strip()[:40]
     if not texto:
         return
-    from referidos.servicio import RegistroRechazado, vincular_desde_caja
+    from referidos.servicio import RegistroRechazado, primer_nombre, vincular_desde_caja
     if cuenta is None:
         messages.error(request, 'No se aplicó el código de referido: este cliente no tiene cuenta en la tienda.')
         return
@@ -148,7 +148,7 @@ def _vincular_referidor_desde_caja(request, cliente, cuenta, cuenta_nueva):
     except RegistroRechazado as error:
         messages.error(request, str(error))
     else:
-        messages.success(request, f'Cliente «{cliente.nombre}» referido por {referido.referidor.nombre.split()[0]}.')
+        messages.success(request, f'Cliente «{cliente.nombre}» referido por {primer_nombre(referido.referidor)}.')
 
 
 @login_required

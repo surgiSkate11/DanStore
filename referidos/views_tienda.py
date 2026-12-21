@@ -17,6 +17,7 @@ from . import servicio
 from .forms import InvitacionForm
 
 LIMITE_REGISTROS_POR_IP = '10/m'
+LIMITE_ENLACES_POR_IP = '60/m'
 
 
 def _clave(empresa):
@@ -24,6 +25,7 @@ def _clave(empresa):
 
 
 @never_cache
+@ratelimit(group='referidos.enlace', key='ip', rate=LIMITE_ENLACES_POR_IP, method='GET', block=True)
 def referido_enlace(request, slug, codigo):
     """`/tienda/<slug>/r/<código>/`: guarda el código en la sesión (si es de ESTA empresa) y lleva a la invitación."""
     empresa = _tienda(slug)
@@ -69,4 +71,4 @@ def referido_invitacion(request, slug):
                                           'Pídelo de nuevo aquí abajo.')
             return redirect('tienda_mi_cuenta', slug=empresa.slug)
     return render(request, 'tienda/cuenta.html', {
-        'empresa': empresa, 'form': form, 'modo': 'invitacion', 'invita': referidor.nombre.split()[0]})
+        'empresa': empresa, 'form': form, 'modo': 'invitacion', 'invita': servicio.primer_nombre(referidor)})

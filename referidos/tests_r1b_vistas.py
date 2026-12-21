@@ -76,6 +76,10 @@ class EnlaceTests(BaseVistas):
         self.assertRedirects(respuesta, self.url_invitacion, fetch_redirect_response=False)
         self.assertEqual(self.client.session[self.clave_sesion()], self.codigo)
 
+    def test_el_enlace_tiene_limite_por_ip(self):
+        codigos = {self.client.get(f'/tienda/{self.empresa.slug}/r/ZZZZZZZZ/').status_code for _ in range(65)}
+        self.assertTrue(codigos & {403, 429}, codigos)
+
     def test_el_enlace_acepta_minusculas(self):
         respuesta = self.client.get(reverse('referido_enlace', args=[self.empresa.slug, self.codigo.lower()]))
         self.assertEqual(respuesta.status_code, 302)
