@@ -251,7 +251,7 @@ class EstadosDelMenuTests(BaseMenu):
     def test_el_js_guarda_el_estado_en_las_claves_del_diseno(self):
         js = JS.read_text(encoding='utf-8')
         self.assertIn("'ds.menu'", js)
-        self.assertIn("'ds.menu.grupos'", js)
+        self.assertNotIn('ds.menu.grupos', js)  # el estado de cada grupo ya no se guarda (sidebar-sin-parpadeo)
         self.assertIn('prefers-reduced-motion', js)
 
 
@@ -327,10 +327,7 @@ console.log(JSON.stringify({
   etiquetas: m.MODOS.map(m.etiquetaModo),
   guardado: [m.leerModo(almacen({ 'ds.menu': 'iconos' })), m.leerModo(almacen({ 'ds.menu': 'oculto' })),
              m.leerModo(almacen({ 'ds.menu': 'raro' })), m.leerModo(almacen({})), m.leerModo(roto)],
-  grupos: [m.leerGrupos(almacen({ 'ds.menu.grupos': '{"ventas":true}' })), m.leerGrupos(almacen({ 'ds.menu.grupos': '{rota' })),
-           m.leerGrupos(almacen({ 'ds.menu.grupos': '[1]' })), m.leerGrupos(roto)],
-  abierto: [m.grupoAbierto(false, undefined, false), m.grupoAbierto(true, false, false), m.grupoAbierto(false, true, false),
-            m.grupoAbierto(false, false, true), m.grupoAbierto(false, false, false)],
+  abierto: [m.grupoAbierto(false, false), m.grupoAbierto(true, false), m.grupoAbierto(false, true), m.grupoAbierto(true, true)],
 }));
 """
 
@@ -357,8 +354,5 @@ class LogicaDelNavegadorTests(SimpleTestCase):
     def test_leer_el_estado_guardado_y_tolerar_que_localstorage_falle(self):
         self.assertEqual(self.salida['guardado'], ['iconos', 'oculto', 'abierto', 'abierto', 'abierto'])
 
-    def test_los_grupos_guardados_toleran_datos_rotos(self):
-        self.assertEqual(self.salida['grupos'], [{'ventas': True}, {}, {}, {}])
-
-    def test_un_grupo_se_abre_si_es_el_activo_si_esta_guardado_o_mientras_se_filtra(self):
-        self.assertEqual(self.salida['abierto'], [False, True, True, True, False])
+    def test_un_grupo_se_abre_si_es_el_activo_o_mientras_se_filtra(self):
+        self.assertEqual(self.salida['abierto'], [False, True, True, True])

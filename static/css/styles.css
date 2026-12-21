@@ -714,3 +714,16 @@ footer {
     .ds-shell, .ds-grupo__cuerpo, .ds-grupo__flecha { transition: none; }
     #ds-menu.ds-sidebar, html[data-menu="oculto"] #ds-menu.ds-sidebar { transition: none !important; }
 }
+
+/* Carga de página sin animaciones: el <head> pone `ds-sin-animacion` en <html> y interfaz.js la quita tras
+   el primer cuadro. Así el menú aparece ya en su estado final (sin abrirse, cerrarse ni deslizarse); luego
+   abrir/cerrar grupos y cambiar el modo vuelven a animarse. Va al final y con más especificidad que las
+   reglas de transición del menú (algunas llevan !important). */
+html.ds-sin-animacion .ds-shell,
+html.ds-sin-animacion .ds-grupo__cuerpo,
+html.ds-sin-animacion .ds-grupo__flecha,
+html.ds-sin-animacion .ds-link,
+html.ds-sin-animacion[data-menu] #ds-menu.ds-sidebar,
+html.ds-sin-animacion[data-menu] #ds-menu .ds-grupo__cuerpo {
+    transition: none !important;
+}

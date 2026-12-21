@@ -1,5 +1,6 @@
 /* Interfaz (5.1.0): color de marca del negocio, filtro del menú lateral y menú lateral de tres estados
-   (abierto, iconos y oculto; localStorage['ds.menu']) con grupos en acordeón (localStorage['ds.menu.grupos']).
+   (abierto, iconos y oculto; localStorage['ds.menu']) con grupos en acordeón. El grupo abierto lo decide solo el servidor en cada carga (el de la página
+   actual); abrir o cerrar a mano no se guarda para la página siguiente.
    El color llega solo como texto en <body data-brand-color="...">. Aquí se valida
    (#RRGGBB) y recién entonces se convierte en variables CSS; nunca se imprime en un <style>. */
 (function () {
@@ -62,7 +63,6 @@
 
     // ---- Menú lateral: estado, grupos y tooltip -------------------------------------------------
     var CLAVE_MODO = 'ds.menu';
-    var CLAVE_GRUPOS = 'ds.menu.grupos';
     var MODOS = ['abierto', 'iconos', 'oculto'];
     // La etiqueta dice lo que hará el botón al pulsarlo (abierto → iconos → oculto → abierto).
     var ETIQUETAS = { abierto: 'Contraer menú', iconos: 'Ocultar menú', oculto: 'Mostrar menú' };
@@ -91,16 +91,9 @@
         return normalizarModo(leerAlmacen(CLAVE_MODO, almacen));
     }
 
-    function leerGrupos(almacen) {
-        try {
-            var datos = JSON.parse(leerAlmacen(CLAVE_GRUPOS, almacen) || '{}');
-            return datos && typeof datos === 'object' && !Array.isArray(datos) ? datos : {};
-        } catch (e) { return {}; }
-    }
-
-    // Un grupo se ve abierto si es el de la página actual, si el usuario lo dejó abierto o mientras se filtra.
-    function grupoAbierto(activo, guardado, filtrando) {
-        return !!(filtrando || activo || guardado === true);
+    // Un grupo se ve abierto si es el de la página actual (lo marca el servidor) o mientras se filtra.
+    function grupoAbierto(activo, filtrando) {
+        return !!(filtrando || activo);
     }
 
     function sinMovimiento() {
@@ -162,17 +155,17 @@
         cuerpo.setAttribute('data-abierto', abierto ? 'true' : 'false');
     }
 
-    // Acordeón del menú. Devuelve la función que reaplica el estado (con o sin filtro activo).
+    // Acordeón del menú. El estado inicial ya viene en el HTML del servidor: aquí NO se reaplica al cargar
+    // (restaurar grupos después del primer pintado era lo que hacía parpadear el menú).
+    // Devuelve la función que reaplica el estado al empezar o terminar un filtro.
     function iniciarGrupos(menu) {
         var grupos = Array.prototype.slice.call(menu.querySelectorAll('[data-ds-grupo]'))
             .filter(function (g) { return g.querySelector('.ds-grupo__boton'); });
-        var guardados = leerGrupos();
         var filtrando = false;
 
         function reaplicar(animar) {
             grupos.forEach(function (g) {
-                var id = g.getAttribute('data-grupo');
-                ponerGrupo(g, grupoAbierto(g.getAttribute('data-activo') === 'true', guardados[id], filtrando), animar);
+                ponerGrupo(g, grupoAbierto(g.getAttribute('data-activo') === 'true', filtrando), animar);
             });
         }
 
@@ -180,16 +173,10 @@
             var boton = g.querySelector('.ds-grupo__boton');
             boton.addEventListener('click', function () {
                 var abrir = boton.getAttribute('aria-expanded') !== 'true';
-                ponerGrupo(g, abrir, true);
-                // Mientras se filtra todo se ve abierto: esa apertura no se guarda como preferencia.
-                if (!filtrando) {
-                    guardados[g.getAttribute('data-grupo')] = abrir;
-                    guardarAlmacen(CLAVE_GRUPOS, JSON.stringify(guardados));
-                }
+                ponerGrupo(g, abrir, true); // solo durante esta página: no se guarda
             });
         });
 
-        reaplicar(false);
         return function (estaFiltrando) {
             filtrando = !!estaFiltrando;
             reaplicar(false);
@@ -259,7 +246,7 @@
             grupos.forEach(function (g) {
                 g.hidden = !g.querySelector('[data-ds-item]:not([hidden])');
             });
-            // Mientras se filtra se abren todos los grupos; al borrar el texto vuelve el estado guardado.
+            // Mientras se filtra se abren todos los grupos; al borrar el texto vuelve el grupo de la página actual.
             reaplicarGrupos(!!q);
             if (vacio) vacio.hidden = visibles > 0 || !q;
         }
@@ -285,6 +272,18 @@
         aplicarColor();
         iniciarModoDelMenu();
         iniciarFiltroDeMenu();
+        activarAnimaciones();
+    }
+
+    // El <head> pone `ds-sin-animacion` en <html> para que nada se anime mientras carga la página;
+    // se quita tras el primer cuadro pintado y desde ahí abrir/cerrar grupos y cambiar el modo animan.
+    function activarAnimaciones() {
+        var quitar = function () { document.documentElement.classList.remove('ds-sin-animacion'); };
+        if (window.requestAnimationFrame) {
+            window.requestAnimationFrame(function () { window.requestAnimationFrame(quitar); });
+        } else {
+            window.setTimeout(quitar, 50);
+        }
     }
 
     if (document.readyState === 'loading') {
@@ -301,7 +300,6 @@
         siguienteModo: siguienteModo,
         etiquetaModo: etiquetaModo,
         leerModo: leerModo,
-        leerGrupos: leerGrupos,
         grupoAbierto: grupoAbierto
     };
 })();
