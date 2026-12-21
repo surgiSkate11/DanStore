@@ -49,6 +49,8 @@ urlpatterns = [
     path('ventas/', include('ventas.urls')),
     path('sorteos/', include('sorteos.urls')),
     path('empresa/', include('empresas.urls')),
+    path('resenas/', include('resenas.urls')),  # P3: moderación de reseñas del dueño
+    path('tienda/<slug:slug>/', include('clientes.urls_tienda')),  # P3: «Mis pedidos» y reseñas del cliente
     path('asistente/', include('asistente.urls')),  # Fase 2: el webhook da 404 sin ASISTENTE_ACTIVO
 ]
 

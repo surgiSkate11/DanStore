@@ -3,6 +3,7 @@
 Las cuentas las crea el personal desde el sistema (no hay registro libre). Solo funcionan si la empresa tiene la
 tienda abierta (módulo `tienda` en el plan y acceso vigente); si no, 404. La empresa sale de la URL (slug).
 """
+from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
@@ -12,14 +13,19 @@ from django_ratelimit.decorators import ratelimit
 from empresas.models import Empresa
 from empresas.modulos import tienda_abierta
 
+from resenas.forms import ResenaForm
+from resenas.servicio import ResenaRechazada, crear_resena
+from ventas.models import Venta
+
 from .cuentas import (
-    autenticar, cerrar_sesion, cuenta_en_primer_acceso, descartar_clave_temporal, establecer_contrasena, iniciar_sesion,
-    marcar_primer_acceso, verificar_clave_temporal,
+    autenticar, cerrar_sesion, cuenta_de_la_sesion, cuenta_en_primer_acceso, descartar_clave_temporal,
+    establecer_contrasena, iniciar_sesion, marcar_primer_acceso, verificar_clave_temporal,
 )
 from .forms_tienda import CrearContrasenaForm, IngresoClienteForm
 
 LIMITE_INGRESOS_POR_IP = '10/m'
 MENSAJE_CREDENCIALES = 'Usuario o contraseña incorrectos.'
+MENSAJE_GRACIAS = '¡Gracias por tu reseña! Ya se muestra en la tienda.'
 
 
 def _tienda(slug):
@@ -78,3 +84,37 @@ def tienda_salir(request, slug):
     empresa = get_object_or_404(Empresa, slug=slug)
     cerrar_sesion(request, empresa)
     return _destino(empresa)
+
+
+@never_cache
+def tienda_mis_pedidos(request, slug):
+    """Pedidos de la cuenta que ingresó en ESTA tienda, con la reseña de cada pedido completado (P3, S1)."""
+    empresa = _tienda(slug)
+    cuenta = cuenta_de_la_sesion(request, empresa)
+    if cuenta is None:
+        return redirect('tienda_ingresar', slug=empresa.slug)
+    pedidos = (Venta.objects.filter(empresa=empresa, cuenta_cliente=cuenta)
+               .select_related('resena').order_by('-fecha', '-id'))
+    return render(request, 'tienda/mis_pedidos.html', {'empresa': empresa, 'cuenta': cuenta, 'pedidos': pedidos})
+
+
+@require_POST
+def resena_crear(request, slug, token):
+    """Reseña de un pedido propio y completado. Rechaza sin crear nada (ver `resenas.servicio`)."""
+    empresa = _tienda(slug)
+    cuenta = cuenta_de_la_sesion(request, empresa)
+    if cuenta is None:
+        return redirect('tienda_ingresar', slug=empresa.slug)
+    # El pedido se busca por su token dentro de la tienda y de la cuenta: el de otro cliente es un 404.
+    venta = get_object_or_404(Venta, token=token, empresa=empresa, cuenta_cliente=cuenta)
+    formulario = ResenaForm(request.POST)
+    if not formulario.is_valid():
+        messages.error(request, formulario.primer_error())
+        return redirect('tienda_mis_pedidos', slug=empresa.slug)
+    try:
+        crear_resena(cuenta, venta, formulario.cleaned_data['estrellas'], formulario.cleaned_data['comentario'])
+    except ResenaRechazada as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, MENSAJE_GRACIAS)
+    return redirect('tienda_mis_pedidos', slug=empresa.slug)

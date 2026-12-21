@@ -51,6 +51,7 @@ PAGINAS = {
     'entrega_tienda': ('tienda', 'entrega_tienda'),
     'horarios_tienda': ('tienda', 'horarios_tienda'),
     'cuentas_bancarias': ('tienda', 'cuentas_bancarias'),
+    'lista_resenas': ('tienda', 'lista_resenas'),  # P3: reseñas de los clientes
     # Administración del software (superadmin)
     'dashboard_saas': ('saas', 'dashboard_saas'),
     'saas_empresas': ('saas', 'saas_empresas'),
