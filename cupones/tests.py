@@ -296,6 +296,8 @@ class ValoresLimiteTests(Base):
     def test_un_valor_que_redondea_a_cero_o_desborda_se_rechaza(self):
         from .servicio import CuponError
         for valor, mensaje in (('0.004', 'El valor del descuento debe ser mayor que cero.'),
-                               ('99999999.999', 'El valor del descuento es demasiado alto.')):
+                               ('99999999.999', 'El valor del descuento es demasiado alto.'),
+                               ('1e30', 'El valor del descuento es demasiado alto.'),
+                               ('-1e30', 'El valor del descuento debe ser mayor que cero.')):
             with self.subTest(valor=valor), self.assertRaisesMessage(CuponError, mensaje):
                 emitir(self.empresa, self.cuenta, origen='manual', descripcion='X', tipo='descuento_fijo', valor=valor)

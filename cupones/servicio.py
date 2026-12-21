@@ -59,7 +59,7 @@ def _validar(empresa, cuenta, tipo, valor, productos, dias):
                 raise CuponError('La cantidad de cada producto debe ser al menos 1.')
         return Decimal(0)
     valor = Decimal(valor)
-    if valor.is_finite():
+    if valor.is_finite() and abs(valor) < Decimal('1000000000'):  # fuera de rango, quantize lanzaría (500)
         valor = valor.quantize(Decimal('0.01'))  # se valida lo que se va a guardar (0.004 → 0, 99999999.999 → 1e8)
     if not valor.is_finite() or valor <= 0:
         raise CuponError('El valor del descuento debe ser mayor que cero.')
