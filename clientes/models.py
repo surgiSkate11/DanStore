@@ -76,6 +76,10 @@ class CuentaCliente(models.Model):
     codigo_verificacion = EncryptedTextField('Código de verificación del correo', blank=True, default='')
     codigo_verificacion_vence = models.DateTimeField('El código de verificación vence', null=True, blank=True)
     intentos_verificacion = models.PositiveSmallIntegerField('Intentos fallidos de verificación', default=0)
+    # Referidos R1b (S5, S8): código para invitar (único por empresa, se crea al pedirlo) y huella del dispositivo
+    # (hash de IP + navegador, nunca el dato crudo) con la que se compara a los referidos.
+    codigo_referido = models.CharField('Código de referido', max_length=8, blank=True, default='')
+    huella_dispositivo = models.CharField('Huella del dispositivo', max_length=64, blank=True, default='')
     activa = models.BooleanField('Activa', default=True)
     cliente = models.ForeignKey('clientes.Cliente', on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name='cuentas_tienda', verbose_name='Cliente para facturar')
@@ -91,6 +95,8 @@ class CuentaCliente(models.Model):
             # Tienda T8: una sola cuenta por cédula en cada tienda (cajero y registro usan la misma regla).
             models.UniqueConstraint(fields=['empresa', 'cedula'], condition=~models.Q(cedula=''),
                                     name='clientes_cuenta_cedula_unica_por_empresa'),
+            models.UniqueConstraint(fields=['empresa', 'codigo_referido'], condition=~models.Q(codigo_referido=''),
+                                    name='clientes_cuenta_codigo_referido_unico_por_empresa'),
         ]
 
     def __str__(self):

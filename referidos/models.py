@@ -80,3 +80,35 @@ class NivelProductoPremio(models.Model):
 
     def __str__(self):
         return f'{self.cantidad} × {self.nombre}'
+
+
+class Referido(models.Model):
+    """Una persona que llegó por invitación (o por el código en caja) de un cliente de la misma empresa (R1b, S5, S6).
+
+    Un referido solo tiene un referidor y no se cambia (`OneToOne`). Los contadores de los niveles se DERIVAN de estas
+    filas (nunca se suman aparte): `verificado_en` y `primera_compra_venta` son los hechos que se cuentan.
+    """
+    ORIGENES = [('invitacion', 'Enlace de invitación'), ('caja', 'Código en caja')]
+    ESTADOS = [('valido', 'Válido'), ('en_revision', 'En revisión'), ('rechazado', 'Rechazado')]
+
+    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='referidos')
+    referidor = models.ForeignKey('clientes.CuentaCliente', on_delete=models.CASCADE, related_name='referidos_hechos')
+    referido = models.OneToOneField('clientes.CuentaCliente', on_delete=models.CASCADE, related_name='referido_por')
+    origen = models.CharField(max_length=10, choices=ORIGENES)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    verificado_en = models.DateTimeField(null=True, blank=True)
+    primera_compra_venta = models.ForeignKey('ventas.Venta', on_delete=models.SET_NULL, null=True, blank=True,
+                                             related_name='+')
+    primera_compra_en = models.DateTimeField(null=True, blank=True)
+    estado = models.CharField(max_length=12, choices=ESTADOS, default='valido', db_index=True)
+    motivo = models.CharField(max_length=200, blank=True, default='')
+    huella = models.CharField(max_length=64, blank=True, default='')  # hash de IP + navegador, nunca el dato crudo
+
+    class Meta:
+        verbose_name = 'referido'
+        verbose_name_plural = 'referidos'
+        ordering = ['-creado_en', '-id']
+        indexes = [models.Index(fields=['empresa', 'referidor', 'estado'])]
+
+    def __str__(self):
+        return f'{self.referido_id} referido por {self.referidor_id} ({self.get_estado_display()})'
