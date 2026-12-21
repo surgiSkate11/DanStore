@@ -3,6 +3,7 @@
 
 from django.urls import path
 
+from clientes import views_politicas
 from clientes import views_tienda as views_tienda_clientes
 from referidos import views_tienda as views_referidos_tienda
 from . import views
@@ -37,6 +38,9 @@ urlpatterns = [
     path('tienda/<slug:slug>/salir/', views_tienda_clientes.tienda_salir, name='tienda_salir'),
     path('tienda/<slug:slug>/activar/', views_tienda_clientes.tienda_activar, name='tienda_activar'),
     path('tienda/<slug:slug>/mi-cuenta/', views_tienda_clientes.tienda_mi_cuenta, name='tienda_mi_cuenta'),
+    # Tienda T4c: política de privacidad y términos de la tienda (públicas).
+    path('tienda/<slug:slug>/privacidad/', views_politicas.tienda_privacidad, name='tienda_privacidad'),
+    path('tienda/<slug:slug>/terminos/', views_politicas.tienda_terminos, name='tienda_terminos'),
     # Referidos R1b: enlace de invitación (guarda el código en la sesión) y registro SOLO por invitación.
     path('tienda/<slug:slug>/r/<str:codigo>/', views_referidos_tienda.referido_enlace, name='referido_enlace'),
     path('tienda/<slug:slug>/invitacion/', views_referidos_tienda.referido_invitacion, name='referido_invitacion'),

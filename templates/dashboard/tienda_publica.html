@@ -988,6 +988,8 @@
             flex-wrap: wrap;
         }
         .footer-brand { font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: var(--ink); }
+        .footer-legal { display: flex; gap: 1rem; font-size: .8rem; }
+        .footer-legal a { color: inherit; opacity: .75; text-decoration: underline; }
         .footer-powered {
             font-size: 0.78rem;
             color: var(--ink-faint);
@@ -1366,6 +1368,10 @@
             <a href="{{ empresa.youtube_url }}" id="socialYoutubeFooter" target="_blank" aria-label="YouTube" style="{% if not empresa.youtube_url %}display:none;{% endif %}"><i class="bi bi-youtube"></i></a>
             <a href="{{ empresa.sitio_web }}" id="socialWebFooter" target="_blank" aria-label="Sitio web" style="{% if not empresa.sitio_web %}display:none;{% endif %}"><i class="bi bi-globe"></i></a>
         </div>
+        <nav class="footer-legal" aria-label="Documentos legales">
+            <a href="{% url 'tienda_privacidad' empresa.slug %}">Privacidad</a>
+            <a href="{% url 'tienda_terminos' empresa.slug %}">Términos</a>
+        </nav>
         <div class="footer-powered">
             Impulsado por <a href="/">{{ app_name|default:"Tiendita SaaS" }}</a>
         </div>
