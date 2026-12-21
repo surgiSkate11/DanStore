@@ -31,6 +31,12 @@
         form.comprobante label { font-size: 0.9rem; font-weight: 600; display: grid; gap: 4px; }
         form.comprobante input { font: inherit; padding: 8px; border: 1px solid var(--border); border-radius: 8px; width: 100%; }
         form.comprobante button { font: inherit; font-weight: 600; padding: 10px 14px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; cursor: pointer; }
+        details.accion { margin-top: 12px; }
+        details.accion summary { cursor: pointer; font-weight: 600; color: var(--brand); }
+        form.accion { margin-top: 10px; display: grid; gap: 10px; }
+        form.accion label { font-size: 0.9rem; font-weight: 600; display: grid; gap: 4px; }
+        form.accion input, form.accion textarea { font: inherit; padding: 8px; border: 1px solid var(--border); border-radius: 8px; width: 100%; }
+        form.accion button { font: inherit; font-weight: 600; padding: 10px 14px; border: 0; border-radius: 8px; background: #b91c1c; color: #fff; cursor: pointer; }
         a.whatsapp { display: inline-block; margin-top: 12px; padding: 10px 14px; border-radius: 8px; background: #25D366; color: #fff; font-weight: 600; text-decoration: none; }
         a.volver { display: inline-block; margin-top: 20px; color: var(--brand); }
     </style>
@@ -40,6 +46,9 @@
     <h1>Pedido {{ venta.numero_factura }}</h1>
     <p class="muted">{{ empresa.nombre }}</p>
     <p><span class="estado">{{ estado_cliente }}</span></p>
+    {% for mensaje in messages %}
+    <p class="{% if mensaje.tags == 'error' %}error-subida{% else %}recibido{% endif %}" role="status">{{ mensaje }}</p>
+    {% endfor %}
 
     <section class="card" aria-labelledby="titulo-detalle">
         <h2 id="titulo-detalle">Detalle</h2>
@@ -115,6 +124,20 @@
             {% endif %}
         {% endif %}
     </section>
+
+    {% if puede_cancelar %}
+    <details class="accion">
+        <summary>Cancelar mi pedido</summary>
+        <form class="accion" method="post" action="{% url 'pedido_cancelar_cliente' empresa.slug venta.token %}">
+            {% csrf_token %}
+            <p class="muted" style="margin:0">Solo puedes cancelar mientras el negocio no confirme tu pedido. Esto no se puede deshacer.</p>
+            <label>¿Por qué cancelas? (opcional)
+                <input type="text" name="motivo" maxlength="300">
+            </label>
+            <button type="submit">Sí, cancelar mi pedido</button>
+        </form>
+    </details>
+    {% endif %}
 
     {% if whatsapp_url %}
     <p class="muted" style="margin:16px 0 0">Tu pedido ya está guardado. Si quieres, avisa al negocio por WhatsApp.</p>

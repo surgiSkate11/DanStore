@@ -351,6 +351,22 @@ def estado_para_cliente(venta):
         return 'Listo para enviar' if venta.tipo_entrega == 'domicilio' else 'Listo para retirar'
     return ESTADO_PARA_CLIENTE.get(venta.estado, venta.get_estado_display())
 
+# Compra robusta T1c (S3): el cliente solo cancela mientras el negocio no confirmó nada. En `pendiente_pago` ni el pago
+# se aprobó (eso lo pasa a `pagado`) ni el efectivo se aceptó (eso lo pasa a `en_preparacion`): ver TRANSICIONES_PEDIDO.
+ESTADOS_CANCELABLES_POR_CLIENTE = ('pendiente_pago',)
+MAX_MOTIVO_CANCELACION = 300
+MENSAJE_CLIENTE_NO_CANCELA = 'Este pedido ya no se puede cancelar desde aquí. Contacta al negocio.'
+MENSAJE_MOTIVO_LARGO = f'El motivo es demasiado largo (máximo {MAX_MOTIVO_CANCELACION} caracteres).'
+
+
+def cliente_puede_cancelar(venta):
+    """True si el cliente puede cancelar este pedido ahora (la misma tabla de transiciones decide si es válido)."""
+    return (
+        venta.estado in ESTADOS_CANCELABLES_POR_CLIENTE
+        and TRANSICIONES_PEDIDO.get(('cancelar', venta.estado)) is not None
+    )
+
+
 MENSAJE_ACCION_NO_VALIDA = 'Esa acción no se puede hacer con el pedido en su estado actual. No se cambió nada.'
 MENSAJE_SIN_COMPROBANTE_EN_REVISION = 'El pedido no tiene un comprobante en revisión. No se cambió nada.'
 MENSAJE_METODO_NO_VALIDO = 'Esa acción no corresponde al método de pago de este pedido. No se cambió nada.'
@@ -446,7 +462,8 @@ def _devolver_stock(productos, unidades):
         producto.save(update_fields=['estado', 'stock', 'vendido_a', 'actualizado_en'])
 
 
-def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None, comprobante_id=None):
+def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None, comprobante_id=None,
+                          actor='negocio', motivo=''):
     """Aplica una acción del dueño a un pedido de SU empresa y devuelve el mensaje de éxito.
 
     `estado_actual` y `comprobante_id` son lo que el dueño tenía en pantalla (campos ocultos del formulario).
@@ -455,6 +472,8 @@ def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None
 
     - Otra empresa, venta de mostrador o id inexistente: `Http404` (nada se revela ni cambia).
     - Acción no válida para el estado, método de pago, entrega, comprobante o stock: `AccionRechazada`, sin cambios.
+    - `actor='cliente'` (T1c) es el cliente desde su página del pedido: solo puede `cancelar` y solo antes de la
+      confirmación (`ESTADOS_CANCELABLES_POR_CLIENTE`); el motivo opcional queda en la auditoría y en las notas.
 
     Orden de bloqueos (el mismo que la venta de mostrador, productos y luego venta, para no cruzarse con ella):
     1. se leen sin bloquear la venta y sus unidades por producto, y se decide si la acción mueve stock;
@@ -487,6 +506,9 @@ def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None
         if _unidades_del_pedido(venta) != unidades:
             raise AccionRechazada(MENSAJE_PRODUCTOS_CAMBIARON)
 
+        if actor == 'cliente' and (accion != 'cancelar' or not cliente_puede_cancelar(venta)):
+            raise AccionRechazada(MENSAJE_CLIENTE_NO_CANCELA)
+
         comprobante = ultimo_comprobante(venta)
         problema = _problema_de_transicion(venta, transicion, comprobante)
         if problema:
@@ -516,11 +538,18 @@ def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None
             comprobante.save(update_fields=['estado', 'revisado_por', 'revisado_en'])
         if transicion.hasta != venta.estado:
             venta.estado = transicion.hasta
-            venta.save(update_fields=['estado', 'actualizado_en'])
+            campos = ['estado', 'actualizado_en']
+            if actor == 'cliente' and motivo:
+                venta.notas = '\n'.join(filter(None, [venta.notas, f'Cancelado por el cliente. Motivo: {motivo}']))
+                campos.append('notas')
+            venta.save(update_fields=campos)
             if transicion.hasta == 'pagado':
                 programar_aviso_pedido_pagado(venta)  # 4.3.0: después del commit, sin poder revertirlo
         # Lote 3c (S4): cada acción del panel deja constancia, en la misma transacción.
+        datos_auditoria = {'de': estado_previo, 'a': venta.estado, 'stock': 'descontado' if retiene and not retenia else
+                           'devuelto' if retenia and not retiene else 'sin cambios'}
+        if actor == 'cliente':
+            datos_auditoria.update(actor='cliente', motivo=motivo)
         auditar(empresa, usuario, f'pedido_{accion}', venta, f'Pedido {venta.numero_factura}: {transicion.mensaje}',
-                {'de': estado_previo, 'a': venta.estado, 'stock': 'descontado' if retiene and not retenia else
-                 'devuelto' if retenia and not retiene else 'sin cambios'})
+                datos_auditoria)
     return transicion.mensaje

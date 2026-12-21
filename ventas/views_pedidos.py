@@ -6,6 +6,7 @@
 import uuid
 
 from django.db import IntegrityError
+from django.contrib import messages
 from django.db.models import Count, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -25,6 +26,7 @@ from .forms_pedidos import (
 )
 from .models import MENSAJE_DIRECCION_DOMICILIO, Venta
 from .pedidos import (
+    AccionRechazada, MAX_MOTIVO_CANCELACION, MENSAJE_MOTIVO_LARGO, aplicar_accion_pedido, cliente_puede_cancelar,
     estado_para_cliente,
     MENSAJE_TIENDA_SUSPENDIDA, MENSAJE_TIENDA_SUSPENDIDA_COMPROBANTE, ComprobanteRechazado, PedidoRechazado,
     crear_pedido_tienda, enlace_whatsapp_pedido, leer_cantidades, motivo_sin_comprobante, registrar_comprobante, ultimo_comprobante,
@@ -35,6 +37,8 @@ from .pedidos import (
 LIMITE_PEDIDOS_POR_IP = '10/m'
 # T4: subir comprobantes tiene su propio grupo (contador aparte) con el mismo límite.
 LIMITE_COMPROBANTES_POR_IP = '10/m'
+# T1c: cancelar el pedido tiene su propio contador, con el mismo límite.
+LIMITE_CANCELAR_POR_IP = '10/m'
 # Un envío con el cuerpo más grande que esto no puede traer un archivo de 5 MB: se corta sin leerlo.
 # El margen cubre la cabecera multipart y el campo del monto.
 MAX_BYTES_ENVIO_COMPROBANTE = MAX_BYTES_COMPROBANTE + 256 * 1024
@@ -176,6 +180,7 @@ def _pagina_del_pedido(request, venta, errores_subida=(), monto_previo='', statu
         # T4: solo el último comprobante de ESTE pedido; la imagen no se muestra, solo su estado.
         'comprobante': None if paga_al_retirar else ultimo_comprobante(venta),
         'puede_subir': recibe_pagos and motivo_sin_comprobante(venta) is None,
+        'puede_cancelar': cliente_puede_cancelar(venta),
         'errores_subida': list(errores_subida),
         'monto_previo': monto_previo,
         'whatsapp_url': enlace_whatsapp_pedido(
@@ -222,3 +227,29 @@ def comprobante_subir(request, slug, token):
     except ComprobanteRechazado as rechazo:
         return _pagina_del_pedido(request, venta, [rechazo.mensaje], status=400)
     return redirect('pedido_publico', slug=venta.empresa.slug, token=venta.token)
+
+
+@never_cache
+@ratelimit(group='ventas.pedido_cancelar', key='ip', rate=LIMITE_CANCELAR_POR_IP, method='POST', block=True)
+@require_POST
+def pedido_cancelar_cliente(request, slug, token):
+    """El cliente cancela su pedido mientras el negocio no lo haya confirmado (T1c, S3).
+
+    Reutiliza la acción `cancelar` del panel (misma tabla de transiciones, bloqueos y auditoría) con actor «cliente».
+    Siempre vuelve a la página del pedido (302) con un aviso; si el pedido ya no se puede cancelar no cambia nada.
+    """
+    venta = _pedido_de_la_tienda(slug, token)
+    destino = redirect('pedido_publico', slug=venta.empresa.slug, token=venta.token)
+    motivo = ' '.join((request.POST.get('motivo') or '').split())
+    if len(motivo) > MAX_MOTIVO_CANCELACION:
+        messages.error(request, MENSAJE_MOTIVO_LARGO)
+        return destino
+    try:
+        aplicar_accion_pedido(
+            venta.empresa, venta.pk, 'cancelar', None, estado_actual=venta.estado, actor='cliente', motivo=motivo,
+        )
+    except AccionRechazada as rechazo:
+        messages.error(request, rechazo.mensaje)
+    else:
+        messages.success(request, 'Tu pedido fue cancelado.')
+    return destino

@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_panel_pedidos
+from . import views, views_panel_pedidos, views_pedidos
 
 urlpatterns = [
     # Lista de ventas
@@ -17,6 +17,9 @@ urlpatterns = [
     # Panel de pedidos del dueño (T5): lista y acciones (POST)
     path('pedidos/', views_panel_pedidos.panel_pedidos, name='panel_pedidos'),
     path('pedidos/<int:venta_id>/<str:accion>/', views_panel_pedidos.panel_pedido_accion, name='panel_pedido_accion'),
+
+    # Páginas públicas del pedido de la tienda (solo por el token UUID): el cliente cancela o reclama (T1c, T1d).
+    path('pedido/<slug:slug>/<uuid:token>/cancelar/', views_pedidos.pedido_cancelar_cliente, name='pedido_cancelar_cliente'),
 
     # Editar venta
     path('<int:venta_id>/editar/', views.editar_venta, name='editar_venta'),

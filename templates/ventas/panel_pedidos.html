@@ -56,6 +56,10 @@
                 <dt>Dirección</dt>
                 <dd>{{ venta.direccion_entrega }}</dd>
                 {% endif %}
+                {% if venta.notas %}
+                <dt>Notas</dt>
+                <dd>{{ venta.notas|linebreaksbr }}</dd>
+                {% endif %}
             </dl>
             <dl>
                 <dt>Productos</dt>
