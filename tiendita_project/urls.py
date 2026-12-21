@@ -23,6 +23,7 @@ from usuarios import views as usuarios_views
 
 urlpatterns = [
     path('', include('dashboard.urls')),  # Ruta para el dashboard
+    path('', include('clientes.urls_tienda')),  # Tienda pública: «Mi cuenta» del cliente (P2)
     path(settings.ADMIN_URL, admin.site.urls),
     # Trampas: rutas que solo prueban los robots. Responden 404 y registran el intento.
     re_path(r'^admin/', usuarios_views.ruta_trampa),

@@ -100,3 +100,39 @@ class CuentaCliente(models.Model):
     def tiene_contrasena(self):
         from django.contrib.auth.hashers import is_password_usable
         return bool(self.password) and is_password_usable(self.password)
+
+
+class DireccionEntrega(models.Model):
+    """Dirección de entrega guardada de una cuenta de la tienda online (P2 T1: S2).
+
+    Cuelga de `CuentaCliente` (y por ella de la empresa) para poder pasarla a un perfil global de comprador con
+    una migración. Cada cuenta tiene como mucho una predeterminada.
+    """
+    MAXIMO_POR_CUENTA = 10
+
+    cuenta = models.ForeignKey(CuentaCliente, on_delete=models.CASCADE, related_name='direcciones',
+                               verbose_name='Cuenta')
+    alias = models.CharField('Nombre de la dirección', max_length=60, help_text='Por ejemplo: Casa, Trabajo.')
+    direccion = models.CharField('Dirección', max_length=250)
+    zona = models.ForeignKey('empresas.ZonaEnvio', on_delete=models.SET_NULL, null=True, blank=True,
+                             related_name='direcciones_entrega', verbose_name='Zona de entrega')
+    referencia = models.CharField('Referencia', max_length=200, blank=True, default='')
+    predeterminada = models.BooleanField('Predeterminada', default=False)
+    creado_en = models.DateTimeField('Creada', auto_now_add=True)
+    actualizado_en = models.DateTimeField('Actualizada', auto_now=True)
+
+    class Meta:
+        verbose_name = 'dirección de entrega'
+        verbose_name_plural = 'direcciones de entrega'
+        ordering = ['-predeterminada', 'alias', 'id']
+        constraints = [
+            models.UniqueConstraint(fields=['cuenta'], condition=models.Q(predeterminada=True),
+                                    name='clientes_direccion_una_predeterminada_por_cuenta'),
+        ]
+
+    def __str__(self):
+        return f'{self.alias}: {self.direccion}'
+
+    @property
+    def empresa(self):
+        return self.cuenta.empresa

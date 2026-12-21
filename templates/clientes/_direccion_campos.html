@@ -1,0 +1,10 @@
+{% if form.non_field_errors %}<div class="aviso" role="alert">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
+{% for campo in form %}
+    {% if campo.name == 'predeterminada' %}
+    <label class="check" for="{{ campo.id_for_label }}">{{ campo }} {{ campo.label }}</label>
+    {% else %}
+    <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+    {{ campo }}
+    {% endif %}
+    {% for e in campo.errors %}<div class="error">{{ e }}</div>{% endfor %}
+{% endfor %}
