@@ -79,6 +79,9 @@
             <p class="recibido rechazado" role="status"><strong>Comprobante rechazado.</strong> El negocio no pudo confirmar tu pago con esa foto.{% if puede_subir %} Sube otro comprobante.{% endif %}</p>
             {% endif %}
         {% endif %}
+        {% if comprobante and comprobante.estado != 'aprobado' and comprobante.monto_no_coincide %}
+        <p class="aviso" role="alert" style="margin:0 0 12px"><strong>El monto que declaraste no coincide con el total.</strong> Declaraste ${{ comprobante.monto_declarado|floatformat:"2u" }} y el total es ${{ venta.total|floatformat:"2u" }}. El negocio revisará tu pago; si te equivocaste, sube otro comprobante con el monto correcto.</p>
+        {% endif %}
         {% if errores_subida %}
         <div class="error-subida" role="alert">{% for error in errores_subida %}<div>{{ error }}</div>{% endfor %}</div>
         {% endif %}

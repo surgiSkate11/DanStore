@@ -429,6 +429,11 @@ class ComprobantePago(models.Model):
     def __str__(self):
         return f'Comprobante {self.get_estado_display()} de {self.venta.numero_factura} (${self.monto_declarado})'
 
+    @property
+    def monto_no_coincide(self):
+        """True si el monto que declaró el cliente no es el total del pedido (T1b). Solo avisa: no cambia el estado."""
+        return redondear_dinero(self.monto_declarado) != redondear_dinero(self.venta.total)
+
 
 class ConfiguracionFactura(models.Model):
     """Configuración personalizable para facturas"""

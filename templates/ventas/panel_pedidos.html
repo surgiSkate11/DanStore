@@ -75,6 +75,12 @@
                         Declaró ${{ venta.comprobante.monto_declarado|floatformat:2 }} ·
                         <span class="fw-semibold">{{ venta.comprobante.get_estado_display }}</span>
                     </div>
+                    {% if venta.comprobante.estado == 'pendiente' and venta.comprobante.monto_no_coincide %}
+                    <div class="alert alert-warning py-2 px-2 small mt-2 mb-0" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        El monto declarado (${{ venta.comprobante.monto_declarado|floatformat:2 }}) no coincide con el total (${{ venta.total|floatformat:2 }}). Revisa el comprobante antes de confirmar.
+                    </div>
+                    {% endif %}
                     {% else %}
                     <p class="text-muted small mb-0">El cliente aún no subió su comprobante.</p>
                     {% endif %}
