@@ -45,6 +45,7 @@ PAGINAS = {
     'lista_sorteos': ('sorteos', 'lista_sorteos'),
     'crear_sorteo': ('sorteos', 'crear_sorteo'),
     # Tienda en línea
+    'datos_tienda': ('tienda', 'datos_tienda'),
     'configuracion_tienda': ('tienda', 'configuracion_tienda'),
     # Tienda en línea: pantallas del módulo (Tienda T1/T3/T7)
     'diseno_tienda': ('tienda', 'diseno_tienda'),

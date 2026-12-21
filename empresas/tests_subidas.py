@@ -69,13 +69,14 @@ class LogoDeLaTiendaTests(TestCase):
         self.empresa.refresh_from_db()
         self.assertTrue(self.empresa.logo.name.endswith('.png'))
         self.assertNotEqual(self.empresa.logo.name, self.logo_anterior)
-        self.assertEqual(self.empresa.nombre, 'Nombre Nuevo')
+        # Pulido T1: el nombre del negocio ya no se edita en este editor (solo en Perfil).
+        self.assertNotEqual(self.empresa.nombre, 'Nombre Nuevo')
 
     def test_sin_logo_el_resto_de_la_configuracion_se_guarda(self):
-        respuesta = self.client.post(self.url, {'nombre_empresa': 'Nombre Nuevo'})
+        respuesta = self.client.post(self.url, {'landing_titulo': 'Título nuevo'})
         self.assertRedirects(respuesta, self.url, fetch_redirect_response=False)
         self.empresa.refresh_from_db()
-        self.assertEqual(self.empresa.nombre, 'Nombre Nuevo')
+        self.assertEqual(self.empresa.landing_titulo, 'Título nuevo')
         self.assertEqual(self.empresa.logo.name, self.logo_anterior)
 
 
