@@ -49,6 +49,9 @@ class PedidoRechazado(Exception):
 def enlace_whatsapp_pedido(venta, url_pedido):
     """Enlace `wa.me` para que el cliente avise al negocio de su pedido (S12), o '' si no hay número.
 
+    Pulido T2 (S3, decisión del dueño): el pedido se hace solo desde la página; las vistas públicas ya NO exponen
+    este enlace al cliente. La función se conserva (con su prueba) por si el negocio vuelve a usarla.
+
     El número es solo el de `venta.empresa` (nunca otro) y se reduce a dígitos, como pide wa.me. `url_pedido`
     debe ser absoluta. El pedido ya está guardado: el aviso es opcional y no cambia nada en el servidor.
     """

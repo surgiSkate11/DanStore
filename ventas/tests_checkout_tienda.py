@@ -1,7 +1,6 @@
 """Tienda T4a (S4, S5, S6): checkout con cuenta de la tienda, entrega configurada, zona y total con envío."""
 from decimal import Decimal
 from unittest import mock
-from urllib.parse import unquote
 
 from django.core.cache import caches
 from django.test import TestCase
@@ -89,11 +88,9 @@ class EntregaYEnvioTests(Base):
         venta = Venta.objects.get()
         self.assertEqual((venta.envio, venta.zona_envio), (Decimal('2.50'), self.zona))
         self.assertEqual(venta.total, venta.subtotal + venta.iva + Decimal('2.50'))
-        mensaje = unquote(respuesta.json()['whatsapp_url'])
-        self.assertIn('wa.me/593991112222', respuesta.json()['whatsapp_url'])
-        self.assertIn(venta.numero_factura, mensaje)
-        self.assertIn(f'Total: ${venta.total}', mensaje)
-        self.assertIn('Envío: $2.50 (Centro)', mensaje)
+        # Pulido T2 (S3): ya no se expone el enlace de WhatsApp; la confirmación trae número y estado.
+        self.assertNotIn('whatsapp_url', respuesta.json())
+        self.assertEqual(respuesta.json()['numero'], venta.numero_factura)
 
     def test_retiro_no_cobra_envio_aunque_llegue_una_zona(self):
         self.pedir(zona=str(self.zona.pk))

@@ -672,11 +672,11 @@ class LimiteYSuspensionTests(PedidoBase):
 class TiendaPublicaSigueFuncionandoTests(PedidoBase):
     """PRESERVE: la tienda pública sigue renderizando y conserva el botón de WhatsApp."""
 
-    def test_la_tienda_publica_renderiza_con_su_carrito_y_el_boton_de_whatsapp(self):
+    def test_la_tienda_publica_renderiza_con_su_carrito(self):
         respuesta = self.client.get(reverse('tienda_publica', args=[self.empresa.slug]))
         self.assertEqual(respuesta.status_code, 200)
         self.assertFalse(respuesta.context['suspendida'])
-        self.assertContains(respuesta, 'Pedir por WhatsApp')
+        self.assertContains(respuesta, 'Hacer pedido')  # Pulido T2: ya no hay «Pedir por WhatsApp»
         self.assertContains(respuesta, 'Pan de yuca')
 
     def test_la_tienda_publica_apunta_el_formulario_a_la_ruta_del_pedido_con_csrf(self):

@@ -527,6 +527,40 @@
         }
         .product-card:hover .product-img-wrap img { transform: scale(1.06); }
 
+        /* Pulido T2 (S2): cantidad elegida de cada producto, arriba a la derecha de su imagen */
+        .card-qty-badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            z-index: 3;
+            min-width: 26px;
+            height: 26px;
+            padding: 0 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 999px;
+            background: var(--brand);
+            color: var(--brand-ink);
+            font-size: 0.8rem;
+            font-weight: 700;
+            line-height: 1;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), 0 0 0 2px #fff;
+            pointer-events: none;
+        }
+        .card-qty-badge[hidden] { display: none; }
+        @media (max-width: 640px) {
+            .card-qty-badge { top: 6px; right: 6px; min-width: 24px; height: 24px; font-size: 0.75rem; }
+        }
+        @keyframes card-qty-pop {
+            0% { transform: scale(0.6); }
+            60% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            .card-qty-badge.pop { animation: card-qty-pop 0.3s var(--easing); }
+        }
+
         .product-img-placeholder {
             width: 100%;
             height: 100%;
@@ -1308,6 +1342,7 @@
                 {% endif %}
 
                 {% if producto.estado == 'disponible' %}
+                <span class="card-qty-badge" data-id="{{ producto.id }}" aria-live="polite" hidden></span>
                 <div class="product-quick-add">
                     <button class="btn-quick-add" onclick="addToCart(this)" data-id="{{ producto.id }}">
                         <i class="bi bi-bag-plus"></i> Agregar al carrito
@@ -1398,14 +1433,10 @@
             <span>Total estimado</span>
             <span id="cartTotal">$0.00</span>
         </div>
-        <p class="cart-note"><i class="bi bi-info-circle me-1"></i>Haz tu pedido aquí o escríbenos por WhatsApp</p>
+        <p class="cart-note"><i class="bi bi-info-circle me-1"></i>Haz tu pedido aquí mismo: recibirás tu número de pedido y podrás seguirlo.</p>
         <button type="button" class="btn-checkout" id="btnPedido">
             <i class="bi bi-bag-check"></i>
             Hacer pedido
-        </button>
-        <button class="btn-checkout btn-secondary-checkout" id="btnCheckout">
-            <i class="bi bi-whatsapp"></i>
-            Pedir por WhatsApp
         </button>
     </div>
 
@@ -1472,14 +1503,12 @@
         </div>
     </form>
 
-    <!-- Pedido enviado (T7, S12): el pedido ya está guardado; el aviso por WhatsApp es opcional. -->
+    <!-- Pedido enviado (Pulido T2, S3): la confirmación se queda en la página; no se redirige a WhatsApp. -->
     <div class="order-done" id="orderDone" role="status">
         <h3>¡Pedido <span id="doneNumero"></span> recibido!</h3>
+        <p>Estado: <strong id="doneEstado"></strong></p>
         <p>Ya quedó guardado. Ahora puedes pagar y seguirlo en la página de tu pedido.</p>
         <a class="btn-checkout" id="doneLink" href="#"><i class="bi bi-receipt"></i> Ver mi pedido</a>
-        <a class="btn-checkout btn-secondary-checkout" id="doneWhatsapp" href="#" target="_blank" rel="noopener" hidden>
-            <i class="bi bi-whatsapp"></i> Avisar por WhatsApp
-        </a>
     </div>
 </aside>
 
@@ -1494,8 +1523,7 @@
     // ─── STATE ───────────────────────────────────────────────
     const state = {
         cart: {},       // { id: { name, price, img, qty } }
-        filter: { query: '', category: 'all' },
-        whatsapp: '{{ empresa.telefono_whatsapp }}'
+        filter: { query: '', category: 'all' }
     };
 
     // Tienda T4a: el carrito se guarda en el navegador (por tienda) para no perderlo al ingresar.
@@ -1559,7 +1587,6 @@
     const cartFooter = $('cartFooter');
     const cartTotal = $('cartTotal');
     const cartTitleCount = $('cartTitleCount');
-    const btnCheckout = $('btnCheckout');
     const mainSearch = $('mainSearch');
     const mobileSearch = $('mobileSearch');
     const mobileSearchToggle = $('mobileSearchToggle');
@@ -1702,6 +1729,30 @@
 
         cartTotal.textContent = `$${getCartTotal().toFixed(2)}`;
         updateBadge();
+        syncCardBadges();
+    }
+
+    // Pulido T2 (S2): la insignia de cada tarjeta refleja state.cart (agregar, sumar, restar, quitar, restaurar, vaciar).
+    function syncCardBadges() {
+        document.querySelectorAll('.card-qty-badge').forEach(badge => {
+            const qty = state.cart[badge.dataset.id] ? state.cart[badge.dataset.id].qty : 0;
+            const anterior = parseInt(badge.dataset.qty || '0', 10);
+            badge.dataset.qty = String(qty);
+            if (qty <= 0) {
+                badge.hidden = true;
+                badge.textContent = '';
+                badge.removeAttribute('aria-label');
+                return;
+            }
+            badge.hidden = false;
+            badge.textContent = qty;
+            badge.setAttribute('aria-label', `${qty} en el carrito`);
+            if (qty !== anterior) {
+                badge.classList.remove('pop');
+                void badge.offsetWidth; // reinicia la animación
+                badge.classList.add('pop');
+            }
+        });
     }
 
     // Exposed globally for onclick handlers
@@ -1746,25 +1797,6 @@
         renderCart();
         showToast(`<i class="bi bi-trash3"></i> ${escHtml(name.substring(0, 28))} eliminado`);
     };
-
-    // ─── CHECKOUT → WHATSAPP ──────────────────────────────────
-    btnCheckout.addEventListener('click', () => {
-        const items = Object.values(state.cart);
-        if (!items.length) return;
-
-        let msg = `¡Hola! 👋 Me gustaría hacer el siguiente pedido:\n\n`;
-        items.forEach((item, i) => {
-            msg += `*${i + 1}. ${item.name}*\n   Cantidad: ${item.qty} × $${item.price.toFixed(2)} = $${(item.price * item.qty).toFixed(2)}\n\n`;
-        });
-        msg += `━━━━━━━━━━━━\n*Total: $${getCartTotal().toFixed(2)}*\n\nPor favor, ¿me pueden confirmar disponibilidad y forma de pago? ¡Gracias! 🙏`;
-
-        const wa = state.whatsapp || '';
-        if (!wa) {
-            showToast('<i class="bi bi-exclamation-triangle"></i> No hay WhatsApp configurado');
-            return;
-        }
-        window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, '_blank');
-    });
 
     // ─── PEDIDO EN LÍNEA (T3) ─────────────────────────────────
     // Se envían solo ids y cantidades: el servidor toma precios, IVA y total de Producto. El resumen es una estimación.
@@ -1826,14 +1858,11 @@
     });
     $('btnVolverCarrito').addEventListener('click', () => cartDrawer.classList.remove('checkout-mode'));
 
-    // S12: el pedido ya está guardado; el enlace de WhatsApp lo arma el servidor y es opcional.
+    // Pulido T2 (S3): el pedido ya está guardado y la confirmación se queda aquí (número, estado y enlace al pedido).
     function showOrderDone(body) {
         $('doneNumero').textContent = body.numero;
+        $('doneEstado').textContent = typeof body.estado === 'string' ? body.estado : '';
         $('doneLink').href = body.url;
-        const wa = $('doneWhatsapp');
-        const waUrl = typeof body.whatsapp_url === 'string' && body.whatsapp_url.startsWith('https://wa.me/') ? body.whatsapp_url : '';
-        wa.hidden = !waUrl;
-        if (waUrl) wa.href = waUrl;
         state.cart = {};
         renderCart();
         orderForm.reset();
