@@ -112,6 +112,8 @@ def dar_acceso_desde_caja(empresa, cliente):
 
 
 def _cuenta_bloqueada_o_nueva(empresa, cliente, cedula):
+    # Tienda T3: un registro propio sin verificar con esa cédula no reserva la cuenta; el alta en caja manda.
+    CuentaCliente.objects.filter(empresa=empresa, cedula=cedula, pendiente_verificacion=True).delete()
     cuenta = CuentaCliente.objects.select_for_update().filter(empresa=empresa, cedula=cedula).first()
     if cuenta is not None:
         return cuenta

@@ -3,7 +3,7 @@
 
 from django.urls import path
 
-from clientes import views_politicas
+from clientes import views_politicas, views_registro
 from clientes import views_tienda as views_tienda_clientes
 from referidos import views_tienda as views_referidos_tienda
 from . import views
@@ -37,6 +37,8 @@ urlpatterns = [
     path('tienda/<slug:slug>/ingresar/', views_tienda_clientes.tienda_ingresar, name='tienda_ingresar'),
     path('tienda/<slug:slug>/salir/', views_tienda_clientes.tienda_salir, name='tienda_salir'),
     path('tienda/<slug:slug>/activar/', views_tienda_clientes.tienda_activar, name='tienda_activar'),
+    path('tienda/<slug:slug>/registro/', views_registro.tienda_registro, name='tienda_registro'),
+    path('tienda/<slug:slug>/registro/verificar/', views_registro.tienda_registro_verificar, name='tienda_registro_verificar'),
     path('tienda/<slug:slug>/mi-cuenta/', views_tienda_clientes.tienda_mi_cuenta, name='tienda_mi_cuenta'),
     # Tienda T4c: política de privacidad y términos de la tienda (públicas).
     path('tienda/<slug:slug>/privacidad/', views_politicas.tienda_privacidad, name='tienda_privacidad'),

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
-    <title>{% if modo == 'activacion' %}Crea tu contraseña{% elif modo == 'invitacion' %}Crea tu cuenta{% else %}Ingresar{% endif %} | {{ empresa.nombre }}</title>
+    <title>{% if modo == 'activacion' %}Crea tu contraseña{% elif modo == 'invitacion' or modo == 'registro' %}Crea tu cuenta{% elif modo == 'verificacion' %}Verifica tu correo{% else %}Ingresar{% endif %} | {{ empresa.nombre }}</title>
     <style>
         :root {
             --brand: {{ empresa.color_primario|color_marca_seguro }};
@@ -26,10 +26,18 @@
         label { display: block; font-weight: 600; font-size: .88rem; margin: .85rem 0 .3rem; }
         input { width: 100%; padding: .7rem .8rem; border: 1px solid var(--border); border-radius: 10px; font-size: 1rem; }
         input:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+        .casilla { display: flex; gap: .6rem; align-items: flex-start; font-weight: 400; margin-top: 1rem; line-height: 1.4; }
+        .casilla input { width: 1.2rem; height: 1.2rem; margin-top: .1rem; flex: none; }
+        .casilla a { color: var(--brand); }
         .error { color: #b42318; font-size: .84rem; margin-top: .3rem; }
         .aviso { background: #fef3f2; color: #b42318; border-radius: 10px; padding: .65rem .8rem; font-size: .9rem; }
+        .mensaje { border-radius: 10px; padding: .65rem .8rem; font-size: .9rem; margin: 0 0 .75rem; }
+        .mensaje.error { background: #fef3f2; color: #b42318; }
+        .mensaje.warning { background: #fffaeb; color: #b54708; }
+        .mensaje.success { background: #ecfdf3; color: #067647; }
         button { width: 100%; margin-top: 1.25rem; padding: .8rem; border: 0; border-radius: 12px; font-size: 1rem;
                  font-weight: 700; color: #fff; background: var(--brand); cursor: pointer; }
+        button.secundario { background: none; color: var(--brand); border: 1px solid var(--border); margin-top: .75rem; }
         .alterna { margin-top: 1rem; text-align: center; font-size: .9rem; }
         .alterna a { color: var(--brand); font-weight: 600; }
         @media (prefers-reduced-motion: no-preference) { button { transition: filter .15s ease; } button:hover { filter: brightness(.95); } }
@@ -47,25 +55,67 @@
     {% elif modo == 'invitacion' %}
         <h1>Crea tu cuenta</h1>
         <p class="sub">{{ invita }} te invitó a {{ empresa.nombre }}. Te enviaremos un código para verificar tu correo.</p>
+    {% elif modo == 'registro' %}
+        <h1>Crea tu cuenta</h1>
+        <p class="sub">Guarda tus datos para comprar más rápido en {{ empresa.nombre }}. Te enviaremos un código para verificar tu correo.</p>
+    {% elif modo == 'verificacion' %}
+        <h1>Verifica tu correo</h1>
+        <p class="sub">Escribe el código de 6 dígitos que enviamos a <strong>{{ correo }}</strong>. Vence en 30 minutos.</p>
     {% else %}
         <h1>Ingresa a tu cuenta</h1>
     {% endif %}
 
-    {% for e in form.non_field_errors %}<p class="aviso" role="alert">{{ e }}</p>{% endfor %}
+    {% for mensaje in messages %}
+        <p class="mensaje {{ mensaje.tags }}" role="{% if mensaje.level >= 40 %}alert{% else %}status{% endif %}">{{ mensaje }}</p>
+    {% endfor %}
+    {% for e in form.non_field_errors %}<p class="aviso" role="alert">{{ e }}{% if modo == 'registro' %} <a href="{% url 'tienda_ingresar' empresa.slug %}">Ingresar</a>{% endif %}</p>{% endfor %}
     {% if error %}<p class="aviso" role="alert">{{ error }}</p>{% endif %}
 
+    {% if modo == 'verificacion' %}
+    <form method="post" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="verificar">
+        <label for="id_codigo">Código recibido</label>
+        <input type="text" id="id_codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus>
+        <button type="submit">Activar mi cuenta</button>
+    </form>
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="reenviar">
+        <button type="submit" class="secundario">Enviarme otro código</button>
+    </form>
+    {% else %}
     <form method="post" novalidate>
         {% csrf_token %}
         {% for campo in form %}
+            {% if campo.name != 'acepta_terminos' and campo.name != 'acepta_promociones' %}
             <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
             {{ campo }}
             {% for e in campo.errors %}<div class="error">{{ e }}</div>{% endfor %}
+            {% endif %}
         {% endfor %}
-        <button type="submit">{% if modo == 'activacion' %}Guardar y entrar{% elif modo == 'invitacion' %}Crear mi cuenta{% else %}Ingresar{% endif %}</button>
+        {% if modo == 'registro' or modo == 'invitacion' %}
+        <label class="casilla" for="{{ form.acepta_terminos.id_for_label }}">
+            {{ form.acepta_terminos }}
+            <span>Acepto los <a href="{% url 'tienda_terminos' empresa.slug %}" target="_blank" rel="noopener">términos</a> y la
+                <a href="{% url 'tienda_privacidad' empresa.slug %}" target="_blank" rel="noopener">política de privacidad</a>.</span>
+        </label>
+        {% for e in form.acepta_terminos.errors %}<div class="error">{{ e }}</div>{% endfor %}
+        <label class="casilla" for="{{ form.acepta_promociones.id_for_label }}">
+            {{ form.acepta_promociones }}
+            <span>Quiero recibir promociones y participar en sorteos de {{ empresa.nombre }} <em>(opcional)</em>.</span>
+        </label>
+        {% endif %}
+        <button type="submit">{% if modo == 'activacion' %}Guardar y entrar{% elif modo == 'invitacion' or modo == 'registro' %}Crear mi cuenta{% else %}Ingresar{% endif %}</button>
     </form>
+    {% endif %}
 
     {% if modo == 'invitacion' %}
         <p class="alterna">¿Ya eres cliente? <a href="{% url 'tienda_ingresar' empresa.slug %}">Ingresa con tu cuenta</a></p>
+    {% elif modo == 'registro' %}
+        <p class="alterna">¿Ya tienes cuenta? <a href="{% url 'tienda_ingresar' empresa.slug %}">Ingresar</a></p>
+    {% elif modo == 'ingreso' %}
+        <p class="alterna">¿Aún no tienes cuenta? <a href="{% url 'tienda_registro' empresa.slug %}">Crear cuenta</a></p>
     {% endif %}
 </main>
 </body>

@@ -11,21 +11,19 @@
 import hashlib
 import hmac
 import logging
-import re
 import secrets
 from datetime import timedelta
 from urllib.parse import quote
 
 from django.conf import settings
-from django.contrib.auth.hashers import make_password
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
 from clientes.cuentas import ALFABETO_CODIGO, LARGO_CODIGO, normalizar_codigo
-from clientes import verificacion
-from clientes.models import CuentaCliente, normalizar_cedula
+from clientes import registro as registro_cuentas
+from clientes.models import CuentaCliente, normalizar_cedula, normalizar_telefono  # noqa: F401 (se reexporta)
 from cupones.models import Cupon
 from cupones.servicio import CuponError, emitir
 from empresas.modulos import empresa_tiene_modulo
@@ -150,12 +148,6 @@ def primer_nombre(cuenta):
     return (cuenta.nombre.split() or [''])[0]
 
 
-def normalizar_telefono(texto):
-    """Solo dígitos (y un «+» inicial): «098 765-4321» y «0987654321» son el mismo teléfono."""
-    texto = (texto or '').strip()
-    return ('+' if texto.startswith('+') else '') + re.sub(r'\D', '', texto)
-
-
 def _rechazar_si_ya_es_cliente(empresa, referidor, cedula, email, telefono):
     """Quien ya tiene cuenta en la empresa no puede ser referido; usar los datos del referidor es auto-referido."""
     if (cedula == referidor.cedula or email == referidor.email.lower()
@@ -168,10 +160,11 @@ def _rechazar_si_ya_es_cliente(empresa, referidor, cedula, email, telefono):
         raise RegistroRechazado(MSG_YA_CLIENTE)
 
 
-def registrar_por_invitacion(empresa, referidor, datos, huella=''):
+def registrar_por_invitacion(empresa, referidor, datos, huella='', ip=''):
     """Registro con invitación: crea la cuenta, la liga a su referidor y manda el código de verificación del correo.
 
-    `datos` ya viene validado en su forma (nombre, cedula, email, telefono, password). Devuelve `(cuenta, envio)`,
+    `datos` ya viene validado en su forma (nombre, cedula, email, telefono, password, acepta_promociones) y el cliente
+    aceptó términos y privacidad. Comparte con el registro libre `clientes.registro`. Devuelve `(cuenta, envio)`,
     con `envio` 'enviado', 'fallo', etc. Lanza `RegistroRechazado` sin dejar nada guardado. Un fallo del correo
     NUNCA rompe el registro: la cuenta queda creada y el cliente pide otro código en «Mi cuenta».
     """
@@ -179,19 +172,11 @@ def registrar_por_invitacion(empresa, referidor, datos, huella=''):
     telefono = normalizar_telefono(datos['telefono'])
     _rechazar_si_ya_es_cliente(empresa, referidor, cedula, email, telefono)
     try:
-        with transaction.atomic():
-            cuenta = CuentaCliente.objects.create(
-                empresa=empresa, nombre=datos['nombre'], telefono=telefono, email=email, cedula=cedula,
-                password=make_password(datos['password']), huella_dispositivo=huella or '')
-            registrar_referido(empresa, referidor, cuenta, 'invitacion', huella)
-    except IntegrityError:  # otra persona tomó ese correo o cédula en el mismo instante
+        return registro_cuentas.crear_cuenta_de_registro(
+            empresa, dict(datos, cedula=cedula, email=email, telefono=telefono), pendiente=False, huella=huella, ip=ip,
+            al_crear=lambda cuenta: registrar_referido(empresa, referidor, cuenta, 'invitacion', huella))
+    except registro_cuentas.CuentaYaExiste:  # otra persona tomó ese correo o cédula en el mismo instante
         raise RegistroRechazado(MSG_YA_CLIENTE) from None
-    try:
-        envio = verificacion.enviar_codigo(cuenta, email)
-    except Exception:
-        registro.exception('No se pudo enviar el código de verificación a la cuenta %s', cuenta.pk)
-        envio = 'fallo'
-    return cuenta, envio
 
 
 def vincular_desde_caja(empresa, cuenta, texto, cuenta_nueva):

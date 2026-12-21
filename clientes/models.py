@@ -1,3 +1,5 @@
+import re
+
 from django.db import models
 from django.utils import timezone
 from django.db.models.functions import Lower
@@ -45,6 +47,12 @@ class Cliente(models.Model):
             cliente=self, empresa=empresa, estado__in=ESTADOS_COBRADOS,
         ).aggregate(total=Sum('total'))['total'] or 0
 
+def normalizar_telefono(texto):
+    """Solo dígitos (y un «+» inicial): «098 765-4321» y «0987654321» son el mismo teléfono."""
+    texto = (texto or '').strip()
+    return ('+' if texto.startswith('+') else '') + re.sub(r'\D', '', texto)
+
+
 def normalizar_cedula(valor):
     """Cédula, RUC o pasaporte sin espacios ni guiones y en mayúsculas: una sola forma para no duplicar cuentas."""
     return ''.join(c for c in (valor or '').upper() if c.isalnum())
@@ -82,6 +90,9 @@ class CuentaCliente(models.Model):
     codigo_referido = models.CharField('Código de referido', max_length=8, blank=True, default='')
     huella_dispositivo = models.CharField('Huella del dispositivo', max_length=64, blank=True, default='')
     activa = models.BooleanField('Activa', default=True)
+    # Tienda T3: registro libre. La cuenta queda inactiva y pendiente hasta que el cliente verifica el código del
+    # correo; una pendiente que nadie verifica se descarta (ver `clientes.registro`). No es lo mismo que desactivada.
+    pendiente_verificacion = models.BooleanField('Pendiente de verificar el correo', default=False)
     cliente = models.ForeignKey('clientes.Cliente', on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name='cuentas_tienda', verbose_name='Cliente para facturar')
     creado_en = models.DateTimeField('Creada', auto_now_add=True)

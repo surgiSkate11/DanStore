@@ -13,6 +13,8 @@ from django_ratelimit.decorators import ratelimit
 from clientes.cuentas import cuenta_de_la_sesion, iniciar_sesion
 from clientes.views_tienda import _tienda
 
+from tiendita_project.utils import obtener_ip_cliente
+
 from . import servicio
 from .forms import InvitacionForm
 
@@ -58,7 +60,8 @@ def referido_invitacion(request, slug):
     if request.method == 'POST' and form.is_valid():
         try:
             cuenta, envio = servicio.registrar_por_invitacion(empresa, referidor, form.cleaned_data,
-                                                              servicio.huella_de(request))
+                                                              servicio.huella_de(request),
+                                                              obtener_ip_cliente(request))
         except servicio.RegistroRechazado as error:
             form.add_error(None, str(error))
         else:

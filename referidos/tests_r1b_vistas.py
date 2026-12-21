@@ -47,7 +47,7 @@ class BaseVistas(Base):
 
     def datos(self, **extra):
         datos = {'nombre': 'Nora Nueva', 'cedula': '0912345678', 'email': 'nora@example.com',
-                 'telefono': '0987654321', 'password': CLAVE, 'password2': CLAVE}
+                 'telefono': '0987654321', 'password': CLAVE, 'password2': CLAVE, 'acepta_terminos': 'on'}
         datos.update(extra)
         return datos
 
@@ -162,6 +162,18 @@ class InvitacionTests(BaseVistas):
         self.assertEqual([(e[0], e[1]) for e in self.enviados], [('verificacion_correo', 'nora@example.com')])
         self.assertEqual(len(self.enviados[0][2]['codigo']), 6)
         self.assertEqual(self.auditoria('referido_registrado').count(), 1)
+
+    def test_la_invitacion_pide_aceptar_terminos_y_guarda_el_consentimiento(self):
+        antes = self.estado_db()
+        respuesta = self.registrar(Client(), acepta_terminos='')
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'Debes aceptar los términos y la política de privacidad para crear tu cuenta.')
+        self.assertEqual(self.estado_db(), antes)
+        self.registrar(Client(), acepta_promociones='on')
+        cuenta = CuentaCliente.objects.get(cedula='0912345678')
+        self.assertEqual(
+            sorted(cuenta.consentimientos.values_list('finalidad', flat=True)),
+            ['promociones', 'sorteos_ranking', 'terminos_privacidad'])
 
     def test_flujo_completo_enlace_registro_verificacion_liberacion_y_un_solo_premio(self):
         self.registrar()
