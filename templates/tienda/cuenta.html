@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
-    <title>{% if modo == 'activacion' %}Crea tu contraseña{% else %}Ingresar{% endif %} | {{ empresa.nombre }}</title>
+    <title>{% if modo == 'activacion' %}Crea tu contraseña{% elif modo == 'invitacion' %}Crea tu cuenta{% else %}Ingresar{% endif %} | {{ empresa.nombre }}</title>
     <style>
         :root {
             --brand: {{ empresa.color_primario|color_marca_seguro }};
@@ -44,10 +44,14 @@
     {% if modo == 'activacion' %}
         <h1>Crea tu contraseña</h1>
         <p class="sub">Tu clave temporal es correcta. Elige una contraseña propia para entrar a {{ empresa.nombre }}.</p>
+    {% elif modo == 'invitacion' %}
+        <h1>Crea tu cuenta</h1>
+        <p class="sub">{{ invita }} te invitó a {{ empresa.nombre }}. Te enviaremos un código para verificar tu correo.</p>
     {% else %}
         <h1>Ingresa a tu cuenta</h1>
     {% endif %}
 
+    {% for e in form.non_field_errors %}<p class="aviso" role="alert">{{ e }}</p>{% endfor %}
     {% if error %}<p class="aviso" role="alert">{{ error }}</p>{% endif %}
 
     <form method="post" novalidate>
@@ -57,9 +61,12 @@
             {{ campo }}
             {% for e in campo.errors %}<div class="error">{{ e }}</div>{% endfor %}
         {% endfor %}
-        <button type="submit">{% if modo == 'activacion' %}Guardar y entrar{% else %}Ingresar{% endif %}</button>
+        <button type="submit">{% if modo == 'activacion' %}Guardar y entrar{% elif modo == 'invitacion' %}Crear mi cuenta{% else %}Ingresar{% endif %}</button>
     </form>
 
+    {% if modo == 'invitacion' %}
+        <p class="alterna">¿Ya eres cliente? <a href="{% url 'tienda_ingresar' empresa.slug %}">Ingresa con tu cuenta</a></p>
+    {% endif %}
 </main>
 </body>
 </html>

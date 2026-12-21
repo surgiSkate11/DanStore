@@ -133,6 +133,24 @@ def lista_clientes(request):
     return render(request, 'clientes/lista_clientes.html', context)
 
 
+def _vincular_referidor_desde_caja(request, cliente, cuenta, cuenta_nueva):
+    """Referidos R1b (S5): «Código de quien lo recomendó». Solo liga cuentas recién creadas; un código malo avisa
+    con un toast pero nunca impide crear al cliente."""
+    texto = (request.POST.get('codigo_referido') or '').strip()[:40]
+    if not texto:
+        return
+    from referidos.servicio import RegistroRechazado, vincular_desde_caja
+    if cuenta is None:
+        messages.error(request, 'No se aplicó el código de referido: este cliente no tiene cuenta en la tienda.')
+        return
+    try:
+        referido = vincular_desde_caja(request.empresa, cuenta, texto, cuenta_nueva)
+    except RegistroRechazado as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, f'Cliente «{cliente.nombre}» referido por {referido.referidor.nombre.split()[0]}.')
+
+
 @login_required
 @requiere_modulo('clientes', accion='crear')
 def crear_cliente(request):
@@ -149,11 +167,15 @@ def crear_cliente(request):
                 cliente.empresas.add(request.empresa)
                 # Tienda T10: su cuenta de la tienda se crea sola; la clave temporal sale en su próxima factura.
                 from clientes.cuentas import asegurar_acceso_tienda
+                from clientes.models import CuentaCliente, normalizar_cedula
                 from ventas.auditoria import auditar
+                existia = CuentaCliente.objects.filter(
+                    empresa=request.empresa, cedula=normalizar_cedula(cliente.ruc_cedula)).exists()
                 cuenta, codigo = asegurar_acceso_tienda(request.empresa, cliente)
                 if codigo:
                     auditar(request.empresa, request.user, 'acceso_tienda', cuenta,
                             f'Clave temporal de la tienda para {cliente.nombre}', {'origen': 'automatico'})
+                _vincular_referidor_desde_caja(request, cliente, cuenta, cuenta_nueva=cuenta is not None and not existia)
 
             return redirect('lista_clientes')
         else:
@@ -161,7 +183,9 @@ def crear_cliente(request):
     else:
         form = ClienteForm()
 
-    return render(request, 'clientes/crear_cliente.html', {'form': form})
+    from referidos.servicio import programa_activo
+    return render(request, 'clientes/crear_cliente.html', {
+        'form': form, 'pedir_codigo_referido': programa_activo(getattr(request, 'empresa', None)) is not None})
 
 @login_required
 @requiere_modulo('clientes')

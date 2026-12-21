@@ -11,14 +11,20 @@
 import hashlib
 import hmac
 import logging
+import re
 import secrets
 from datetime import timedelta
+from urllib.parse import quote
 
 from django.conf import settings
+from django.contrib.auth.hashers import make_password
 from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 
 from clientes.cuentas import ALFABETO_CODIGO, LARGO_CODIGO, normalizar_codigo
+from clientes import verificacion
 from clientes.models import CuentaCliente, normalizar_cedula
 from cupones.models import Cupon
 from cupones.servicio import CuponError, emitir
@@ -36,6 +42,8 @@ MSG_YA_CLIENTE = 'Ya eres cliente de esta tienda: ingresa con tu cuenta.'
 MSG_AUTO_REFERIDO = 'No puedes referirte a ti mismo.'
 MSG_YA_REFERIDO = 'Esta persona ya fue referida por otro cliente: no se puede cambiar.'
 MSG_CODIGO_INVALIDO = 'El código de referido no es válido en esta tienda.'
+MSG_PROGRAMA_INACTIVO = 'El programa de referidos no está activo.'
+MSG_CUENTA_EXISTENTE_EN_CAJA = 'Ese cliente ya tenía cuenta en la tienda: el código de referido no se aplicó.'
 MSG_OTRA_EMPRESA = 'La cuenta no pertenece a esta tienda.'
 MOTIVO_LIMITE_DIA = 'Superó el límite de referidos por día.'
 MOTIVO_MISMA_HUELLA = 'Mismo dispositivo que el referidor.'
@@ -138,10 +146,88 @@ def registrar_referido(empresa, referidor, cuenta, origen, huella=''):
     return referido
 
 
+def normalizar_telefono(texto):
+    """Solo dígitos (y un «+» inicial): «098 765-4321» y «0987654321» son el mismo teléfono."""
+    texto = (texto or '').strip()
+    return ('+' if texto.startswith('+') else '') + re.sub(r'\D', '', texto)
+
+
+def _rechazar_si_ya_es_cliente(empresa, referidor, cedula, email, telefono):
+    """Quien ya tiene cuenta en la empresa no puede ser referido; usar los datos del referidor es auto-referido."""
+    if (cedula == referidor.cedula or email == referidor.email.lower()
+            or (telefono and telefono == normalizar_telefono(referidor.telefono))):
+        raise RegistroRechazado(MSG_AUTO_REFERIDO)
+    filtro = Q(cedula=cedula) | Q(email__iexact=email)
+    if telefono:
+        filtro |= Q(telefono=telefono)
+    if CuentaCliente.objects.filter(empresa=empresa).filter(filtro).exists():
+        raise RegistroRechazado(MSG_YA_CLIENTE)
+
+
+def registrar_por_invitacion(empresa, referidor, datos, huella=''):
+    """Registro con invitación: crea la cuenta, la liga a su referidor y manda el código de verificación del correo.
+
+    `datos` ya viene validado en su forma (nombre, cedula, email, telefono, password). Devuelve `(cuenta, envio)`,
+    con `envio` 'enviado', 'fallo', etc. Lanza `RegistroRechazado` sin dejar nada guardado. Un fallo del correo
+    NUNCA rompe el registro: la cuenta queda creada y el cliente pide otro código en «Mi cuenta».
+    """
+    cedula, email = normalizar_cedula(datos['cedula']), datos['email'].strip().lower()
+    telefono = normalizar_telefono(datos['telefono'])
+    _rechazar_si_ya_es_cliente(empresa, referidor, cedula, email, telefono)
+    try:
+        with transaction.atomic():
+            cuenta = CuentaCliente.objects.create(
+                empresa=empresa, nombre=datos['nombre'], telefono=telefono, email=email, cedula=cedula,
+                password=make_password(datos['password']), huella_dispositivo=huella or '')
+            registrar_referido(empresa, referidor, cuenta, 'invitacion', huella)
+    except IntegrityError:  # otra persona tomó ese correo o cédula en el mismo instante
+        raise RegistroRechazado(MSG_YA_CLIENTE) from None
+    try:
+        envio = verificacion.enviar_codigo(cuenta, email)
+    except Exception:
+        registro.exception('No se pudo enviar el código de verificación a la cuenta %s', cuenta.pk)
+        envio = 'fallo'
+    return cuenta, envio
+
+
+def vincular_desde_caja(empresa, cuenta, texto, cuenta_nueva):
+    """Alta en caja: liga a la cuenta recién creada con el código de quien la recomendó. Devuelve el `Referido`.
+
+    Solo vincula cuentas NUEVAS de la persona: quien ya era cliente de la tienda no puede pasar a ser referido.
+    """
+    if not cuenta_nueva:
+        raise RegistroRechazado(MSG_CUENTA_EXISTENTE_EN_CAJA)
+    if programa_activo(empresa) is None:
+        raise RegistroRechazado(MSG_PROGRAMA_INACTIVO)
+    referidor = cuenta_por_codigo(empresa, texto)
+    if referidor is None:
+        raise RegistroRechazado(MSG_CODIGO_INVALIDO)
+    return registrar_referido(empresa, referidor, cuenta, 'caja')
+
+
+def panel_de_invitacion(request, empresa, cuenta):
+    """Lo que ve el cliente en «Mi cuenta»: su enlace, el texto para WhatsApp y el QR. None si no hay programa activo.
+
+    De paso guarda la huella del dispositivo desde el que comparte y evalúa sus premios pendientes (respaldo perezoso
+    para los que esperan los días de liberación); un fallo de referidos nunca rompe «Mi cuenta».
+    """
+    if programa_activo(empresa) is None:
+        return None
+    try:
+        recordar_dispositivo(cuenta, huella_de(request))
+        enlace = request.build_absolute_uri(reverse('referido_enlace', args=[empresa.slug, codigo_de(cuenta)]))
+        evaluar(cuenta)
+    except Exception:
+        registro.exception('No se pudo preparar la invitación de la cuenta %s', cuenta.pk)
+        return None
+    texto = f'¡Te invito a {empresa.nombre}! Regístrate con mi enlace: {enlace}'
+    return {'enlace': enlace, 'whatsapp': f'https://wa.me/?text={quote(texto)}'}
+
+
 # ── Eventos (ganchos) ───────────────────────────────────────────────────────────────────────────────────────────
 
-def _evaluar_al_confirmar(referidor_id):
-    cuenta = CuentaCliente.objects.filter(pk=referidor_id).select_related('empresa').first()
+def _evaluar_al_confirmar(empresa_id, referidor_id):
+    cuenta = CuentaCliente.objects.filter(pk=referidor_id, empresa=empresa_id).select_related('empresa').first()
     if cuenta is not None:
         try:
             evaluar(cuenta)
@@ -162,8 +248,8 @@ def _seguro(funcion):
 
 
 def _programar_evaluacion(referido):
-    referidor_id = referido.referidor_id
-    transaction.on_commit(lambda: _evaluar_al_confirmar(referidor_id))
+    empresa_id, referidor_id = referido.empresa_id, referido.referidor_id
+    transaction.on_commit(lambda: _evaluar_al_confirmar(empresa_id, referidor_id))
 
 
 @_seguro

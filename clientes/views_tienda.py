@@ -112,4 +112,6 @@ def tienda_mi_cuenta(request, slug):
             else:
                 messages.error(request, 'El código no es correcto o venció. Pide uno nuevo.')
         return redirect('tienda_mi_cuenta', slug=empresa.slug)
-    return render(request, 'tienda/mi_cuenta.html', {'empresa': empresa, 'cuenta': cuenta})
+    from referidos.servicio import panel_de_invitacion  # Referidos R1b: su enlace, QR y botón de WhatsApp
+    return render(request, 'tienda/mi_cuenta.html', {
+        'empresa': empresa, 'cuenta': cuenta, 'invitacion': panel_de_invitacion(request, empresa, cuenta)})
