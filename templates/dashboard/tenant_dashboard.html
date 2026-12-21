@@ -157,8 +157,8 @@
     <!-- Aviso del asistente de configuración (solo el dueño, mientras falte algo obligatorio) -->
     <div class="ds-setup-banner mb-4">
         <div>
-            <strong><i class="bi bi-rocket-takeoff"></i> Configura tu tienda ({{ configuracion.completos }} de {{ configuracion.total }})</strong>
-            <div class="small">Te faltan pasos obligatorios para empezar a vender. Toma pocos minutos.</div>
+            <strong><i class="bi bi-rocket-takeoff"></i> Configura tu tienda (falta{{ configuracion.faltan_obligatorios|pluralize:"n" }} {{ configuracion.faltan_obligatorios }} paso{{ configuracion.faltan_obligatorios|pluralize }} obligatorio{{ configuracion.faltan_obligatorios|pluralize }})</strong>
+            <div class="small">Completa lo obligatorio para empezar a vender. Toma pocos minutos.</div>
         </div>
         <a href="{% url 'configuracion_inicial' %}" class="ds-btn">Completar configuración</a>
     </div>

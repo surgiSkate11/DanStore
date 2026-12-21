@@ -9,8 +9,7 @@ from .modulos import modulos_del_plan
 
 from productos.models import Producto
 
-from .models import CuentaBancaria, HorarioAtencion
-
+from .models import AjustesTienda
 
 
 def _tienda_completa(empresa):
@@ -24,15 +23,11 @@ def _tienda_completa(empresa):
     )
 
 
-def _cuenta_bancaria_completa(empresa):
-    # Solo cuentan las activas: son las únicas que ve el cliente al pagar por transferencia.
-    return CuentaBancaria.activas_de(empresa).exists()
-
-
 def _horario_completo(empresa):
-    # Abrir Mi Perfil crea los 7 días con el horario inicial (HorarioAtencion.semana), y guardarlos
-    # los deja confirmados. Basta con que la empresa tenga filas: sin leerlas no hay horario revisado.
-    return HorarioAtencion.objects.filter(empresa=empresa).exists()
+    # Solo cuenta cuando el dueño GUARDA los horarios (AjustesTienda.horario_confirmado_en). Abrir la
+    # pantalla crea los 7 días con el horario inicial (HorarioAtencion.semana) pero no confirma nada.
+    # Se consulta sin crear la fila de ajustes: calcular el estado no escribe.
+    return AjustesTienda.objects.filter(empresa=empresa, horario_confirmado_en__isnull=False).exists()
 
 
 def _primer_producto_completo(empresa):
@@ -40,9 +35,9 @@ def _primer_producto_completo(empresa):
 
 
 def estado_configuracion(empresa):
-    """Estado de los 4 pasos de `empresa` (y solo de ella), en orden.
+    """Estado de los 3 pasos de `empresa` (y solo de ella), en orden.
 
-    Devuelve {'pasos': [...], 'completos': int, 'total': 4, 'faltan_obligatorios': int,
+    Devuelve {'pasos': [...], 'completos': int, 'total': int (3 con todos los módulos), 'faltan_obligatorios': int,
     'obligatorios_completos': bool, 'porcentaje': int}. Cada paso es un dict con codigo, titulo,
     descripcion, obligatorio, completo y url.
     """
@@ -50,18 +45,10 @@ def estado_configuracion(empresa):
         {
             'codigo': 'tienda',
             'titulo': 'Datos de tu tienda',
-            'descripcion': 'Nombre, dirección de la tienda y teléfono o WhatsApp para que tus clientes te escriban.',
+            'descripcion': 'Tu WhatsApp, tus redes y tu sitio web para que tus clientes te escriban.',
             'obligatorio': True,
             'completo': _tienda_completa(empresa),
-            'url': reverse('configuracion_tienda'),
-        },
-        {
-            'codigo': 'cuenta_bancaria',
-            'titulo': 'Cuenta bancaria',
-            'descripcion': 'Agrega una cuenta activa donde tus clientes pagarán por transferencia.',
-            'obligatorio': True,
-            'completo': _cuenta_bancaria_completa(empresa),
-            'url': reverse('cuentas_bancarias'),
+            'url': reverse('datos_tienda'),
         },
         {
             'codigo': 'horario',
@@ -82,7 +69,7 @@ def estado_configuracion(empresa):
     ]
     # Tienda T1 (S2): la guía solo enlaza a módulos que el plan incluye.
     modulos = modulos_del_plan(empresa)
-    de_la_tienda = {'tienda', 'cuenta_bancaria', 'horario'}
+    de_la_tienda = {'tienda', 'horario'}
     pasos = [p for p in pasos
              if (p['codigo'] in de_la_tienda and 'tienda' in modulos)
              or (p['codigo'] == 'primer_producto' and 'productos' in modulos)]
