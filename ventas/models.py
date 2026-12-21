@@ -435,6 +435,39 @@ class ComprobantePago(models.Model):
         return redondear_dinero(self.monto_declarado) != redondear_dinero(self.venta.total)
 
 
+MAX_TEXTO_RECLAMO = 1000
+
+
+class ReclamoPedido(models.Model):
+    """Reclamo simple del cliente sobre un pedido entregado o cancelado (T1d, S3).
+
+    Se crea solo desde la página del pedido (token UUID). Un pedido tiene a lo sumo un reclamo abierto
+    (`atendido=False`); cuando el dueño lo marca atendido el cliente puede enviar otro.
+    """
+    venta = models.ForeignKey(Venta, on_delete=models.CASCADE, related_name='reclamos', verbose_name='Pedido')
+    texto = models.TextField(max_length=MAX_TEXTO_RECLAMO, verbose_name='Reclamo')
+    atendido = models.BooleanField(default=False, verbose_name='Atendido')
+    atendido_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reclamos_atendidos', verbose_name='Atendido por',
+    )
+    atendido_en = models.DateTimeField(null=True, blank=True, verbose_name='Atendido en')
+    creado_en = models.DateTimeField(auto_now_add=True, verbose_name='Enviado en')
+
+    class Meta:
+        verbose_name = 'Reclamo de pedido'
+        verbose_name_plural = 'Reclamos de pedidos'
+        ordering = ['-creado_en', '-id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['venta'], condition=models.Q(atendido=False), name='reclamo_abierto_unico_por_pedido',
+            ),
+        ]
+
+    def __str__(self):
+        return f'Reclamo {"atendido" if self.atendido else "abierto"} de {self.venta.numero_factura}'
+
+
 class ConfiguracionFactura(models.Model):
     """Configuración personalizable para facturas"""
     empresa = models.OneToOneField(Empresa, on_delete=models.CASCADE, related_name='configuracion_factura')

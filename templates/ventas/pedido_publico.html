@@ -139,6 +139,30 @@
     </details>
     {% endif %}
 
+    {% if reclamo %}
+    <section class="card" aria-labelledby="titulo-reclamo">
+        <h2 id="titulo-reclamo">Tu reclamo</h2>
+        {% if reclamo.atendido %}
+        <p class="recibido" role="status" style="margin:0 0 8px"><strong>El negocio marcó tu reclamo como atendido.</strong></p>
+        {% else %}
+        <p class="aviso" role="status" style="margin:0 0 8px"><strong>Tu reclamo está en revisión.</strong> El negocio lo atenderá lo antes posible.</p>
+        {% endif %}
+        <p class="muted" style="margin:0">{{ reclamo.texto|linebreaksbr }}</p>
+    </section>
+    {% endif %}
+    {% if puede_reclamar %}
+    <details class="accion">
+        <summary>Tengo un problema con mi pedido</summary>
+        <form class="accion reclamo" method="post" action="{% url 'pedido_reclamo_enviar' empresa.slug venta.token %}">
+            {% csrf_token %}
+            <label>Cuéntanos qué pasó (máximo 1000 caracteres)
+                <textarea name="texto" rows="4" maxlength="1000" required></textarea>
+            </label>
+            <button type="submit" style="background: var(--brand)">Enviar reclamo</button>
+        </form>
+    </details>
+    {% endif %}
+
     {% if whatsapp_url %}
     <p class="muted" style="margin:16px 0 0">Tu pedido ya está guardado. Si quieres, avisa al negocio por WhatsApp.</p>
     <a class="whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Avisar por WhatsApp</a>

@@ -93,6 +93,21 @@
                 {% endif %}
             </div>
         </div>
+        {% for reclamo in venta.reclamos_lista %}
+        <div class="pedido-reclamo px-3 py-2 border-top {% if reclamo.atendido %}bg-light{% else %}bg-warning-subtle{% endif %}">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <strong><i class="bi bi-chat-left-text"></i> Reclamo del cliente
+                    <span class="badge {% if reclamo.atendido %}bg-success{% else %}bg-danger{% endif %}">{% if reclamo.atendido %}Atendido{% else %}Sin atender{% endif %}</span></strong>
+                <span class="small text-muted">{{ reclamo.creado_en|date:"d/m/Y H:i" }}</span>
+            </div>
+            <p class="mb-2 mt-1">{{ reclamo.texto|linebreaksbr }}</p>
+            <form method="post" action="{% url 'panel_reclamo_alternar' reclamo.id %}" class="m-0">
+                {% csrf_token %}
+                <input type="hidden" name="filtro" value="{{ filtro }}">
+                <button type="submit" class="btn btn-sm {% if reclamo.atendido %}btn-outline-secondary{% else %}btn-success{% endif %}">{% if reclamo.atendido %}Reabrir reclamo{% else %}Marcar como atendido{% endif %}</button>
+            </form>
+        </div>
+        {% endfor %}
         {% if venta.acciones %}
         <div class="pedido-acciones">
             {% for accion in venta.acciones %}

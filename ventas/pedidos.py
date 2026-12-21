@@ -13,7 +13,7 @@ from decimal import Decimal
 from urllib.parse import quote
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.utils import timezone
 
@@ -23,8 +23,8 @@ from .auditoria import auditar
 from clientes.models import Cliente
 from productos.models import Producto
 from ventas.models import (
-    CANALES_PEDIDO, CONSUMIDOR_FINAL_SRI, ComprobantePago, ConfiguracionFactura, DetalleVenta, Venta,
-    solo_nueves, validar_tope_consumidor_final,
+    CANALES_PEDIDO, CONSUMIDOR_FINAL_SRI, MAX_TEXTO_RECLAMO, ComprobantePago, ConfiguracionFactura, DetalleVenta,
+    ReclamoPedido, Venta, solo_nueves, validar_tope_consumidor_final,
 )
 
 # Cada unidad es una fila de DetalleVenta (L3): se limita el pedido para que un solo envío no cree miles de filas.
@@ -553,3 +553,80 @@ def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None
         auditar(empresa, usuario, f'pedido_{accion}', venta, f'Pedido {venta.numero_factura}: {transicion.mensaje}',
                 datos_auditoria)
     return transicion.mensaje
+
+
+# ── Reclamos (T1d: S3) ───────────────────────────────────────────────────────────────────────────────
+ESTADOS_CON_RECLAMO = ('completada', 'anulada')
+MENSAJE_RECLAMO_RECIBIDO = 'Recibimos tu reclamo. El negocio lo revisará.'
+MENSAJE_RECLAMO_AUN_NO = 'Puedes enviar un reclamo cuando tu pedido ya fue entregado o cancelado.'
+MENSAJE_RECLAMO_ABIERTO = 'Ya enviaste un reclamo y el negocio lo está revisando.'
+MENSAJE_RECLAMO_VACIO = 'Escribe qué pasó con tu pedido.'
+MENSAJE_RECLAMO_LARGO = f'El reclamo es demasiado largo (máximo {MAX_TEXTO_RECLAMO} caracteres).'
+
+
+class ReclamoRechazado(Exception):
+    """El reclamo no se registró. `mensaje` está listo para mostrarse a quien lo envió."""
+
+    def __init__(self, mensaje):
+        super().__init__(mensaje)
+        self.mensaje = mensaje
+
+
+def cliente_puede_reclamar(venta):
+    """True si el pedido ya terminó (entregado o cancelado) y el cliente aún puede enviar un reclamo."""
+    return venta.estado in ESTADOS_CON_RECLAMO
+
+
+def crear_reclamo(venta, texto):
+    """Registra el reclamo del cliente sobre `venta` (un solo reclamo abierto por pedido) y lo audita.
+
+    Con el pedido bloqueado se vuelve a revisar el estado y que no haya otro reclamo abierto; la restricción
+    única de la base cubre el caso de dos envíos a la vez en bases que no emiten FOR UPDATE.
+    """
+    texto = (texto or '').strip()
+    if not texto:
+        raise ReclamoRechazado(MENSAJE_RECLAMO_VACIO)
+    if len(texto) > MAX_TEXTO_RECLAMO:
+        raise ReclamoRechazado(MENSAJE_RECLAMO_LARGO)
+    try:
+        with transaction.atomic():
+            actual = Venta.objects.select_for_update().get(pk=venta.pk)
+            if not cliente_puede_reclamar(actual):
+                raise ReclamoRechazado(MENSAJE_RECLAMO_AUN_NO)
+            if actual.reclamos.filter(atendido=False).exists():
+                raise ReclamoRechazado(MENSAJE_RECLAMO_ABIERTO)
+            reclamo = ReclamoPedido.objects.create(venta=actual, texto=texto)
+            auditar(actual.empresa, None, 'pedido_reclamo', actual,
+                    f'Pedido {actual.numero_factura}: el cliente envió un reclamo',
+                    {'actor': 'cliente', 'reclamo': reclamo.pk, 'estado': actual.estado})
+    except IntegrityError:
+        raise ReclamoRechazado(MENSAJE_RECLAMO_ABIERTO)
+    return reclamo
+
+
+def alternar_reclamo(empresa, reclamo_id, usuario):
+    """El dueño marca un reclamo de SU empresa como atendido o lo reabre; devuelve el mensaje de éxito.
+
+    Otra empresa o id inexistente: `Http404`. Reabrir con otro reclamo ya abierto en el pedido: `ReclamoRechazado`.
+    """
+    try:
+        with transaction.atomic():
+            reclamo = ReclamoPedido.objects.select_for_update().select_related('venta').filter(
+                pk=reclamo_id, venta__empresa=empresa).first()
+            if reclamo is None:
+                raise Http404('Reclamo no encontrado.')
+            venta = reclamo.venta
+            if reclamo.atendido:
+                if venta.reclamos.filter(atendido=False).exists():
+                    raise ReclamoRechazado('El pedido ya tiene otro reclamo abierto. Atiéndelo primero.')
+                reclamo.atendido, reclamo.atendido_por, reclamo.atendido_en = False, None, None
+                accion, mensaje = 'reclamo_reabierto', 'Reclamo reabierto.'
+            else:
+                reclamo.atendido, reclamo.atendido_por, reclamo.atendido_en = True, usuario, timezone.now()
+                accion, mensaje = 'reclamo_atendido', 'Reclamo marcado como atendido.'
+            reclamo.save(update_fields=['atendido', 'atendido_por', 'atendido_en'])
+            auditar(empresa, usuario, accion, venta, f'Pedido {venta.numero_factura}: {mensaje}',
+                    {'reclamo': reclamo.pk})
+    except IntegrityError:
+        raise ReclamoRechazado('El pedido ya tiene otro reclamo abierto. Atiéndelo primero.')
+    return mensaje

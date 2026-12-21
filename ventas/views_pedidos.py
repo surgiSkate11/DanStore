@@ -26,7 +26,8 @@ from .forms_pedidos import (
 )
 from .models import MENSAJE_DIRECCION_DOMICILIO, Venta
 from .pedidos import (
-    AccionRechazada, MAX_MOTIVO_CANCELACION, MENSAJE_MOTIVO_LARGO, aplicar_accion_pedido, cliente_puede_cancelar,
+    AccionRechazada, MAX_MOTIVO_CANCELACION, MENSAJE_RECLAMO_RECIBIDO, ReclamoRechazado, cliente_puede_reclamar,
+    crear_reclamo, MAX_MOTIVO_CANCELACION, MENSAJE_MOTIVO_LARGO, aplicar_accion_pedido, cliente_puede_cancelar,
     estado_para_cliente,
     MENSAJE_TIENDA_SUSPENDIDA, MENSAJE_TIENDA_SUSPENDIDA_COMPROBANTE, ComprobanteRechazado, PedidoRechazado,
     crear_pedido_tienda, enlace_whatsapp_pedido, leer_cantidades, motivo_sin_comprobante, registrar_comprobante, ultimo_comprobante,
@@ -39,6 +40,8 @@ LIMITE_PEDIDOS_POR_IP = '10/m'
 LIMITE_COMPROBANTES_POR_IP = '10/m'
 # T1c: cancelar el pedido tiene su propio contador, con el mismo límite.
 LIMITE_CANCELAR_POR_IP = '10/m'
+# T1d: enviar un reclamo, igual.
+LIMITE_RECLAMO_POR_IP = '10/m'
 # Un envío con el cuerpo más grande que esto no puede traer un archivo de 5 MB: se corta sin leerlo.
 # El margen cubre la cabecera multipart y el campo del monto.
 MAX_BYTES_ENVIO_COMPROBANTE = MAX_BYTES_COMPROBANTE + 256 * 1024
@@ -168,6 +171,7 @@ def _pagina_del_pedido(request, venta, errores_subida=(), monto_previo='', statu
         .order_by('producto__nombre')
     )
     recibe_pagos = tienda_abierta(empresa)
+    reclamo = venta.reclamos.first()  # el más reciente (Meta.ordering)
     paga_al_retirar = venta.metodo_pago == 'efectivo'
     context = {
         'empresa': empresa,
@@ -181,6 +185,8 @@ def _pagina_del_pedido(request, venta, errores_subida=(), monto_previo='', statu
         'comprobante': None if paga_al_retirar else ultimo_comprobante(venta),
         'puede_subir': recibe_pagos and motivo_sin_comprobante(venta) is None,
         'puede_cancelar': cliente_puede_cancelar(venta),
+        'reclamo': reclamo,
+        'puede_reclamar': cliente_puede_reclamar(venta) and (reclamo is None or reclamo.atendido),
         'errores_subida': list(errores_subida),
         'monto_previo': monto_previo,
         'whatsapp_url': enlace_whatsapp_pedido(
@@ -253,3 +259,21 @@ def pedido_cancelar_cliente(request, slug, token):
     else:
         messages.success(request, 'Tu pedido fue cancelado.')
     return destino
+
+
+@never_cache
+@ratelimit(group='ventas.pedido_reclamo', key='ip', rate=LIMITE_RECLAMO_POR_IP, method='POST', block=True)
+@require_POST
+def pedido_reclamo_enviar(request, slug, token):
+    """El cliente envía un reclamo corto sobre su pedido entregado o cancelado (T1d, S3).
+
+    Siempre vuelve a la página del pedido (302) con un aviso; un reclamo rechazado no guarda nada.
+    """
+    venta = _pedido_de_la_tienda(slug, token)
+    try:
+        crear_reclamo(venta, request.POST.get('texto', ''))
+    except ReclamoRechazado as rechazo:
+        messages.error(request, rechazo.mensaje)
+    else:
+        messages.success(request, MENSAJE_RECLAMO_RECIBIDO)
+    return redirect('pedido_publico', slug=venta.empresa.slug, token=venta.token)
