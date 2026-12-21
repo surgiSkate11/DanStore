@@ -927,6 +927,8 @@ class AjustesTienda(models.Model):
     dominio_personalizado = models.CharField(
         'Dominio propio (todavía no activo)', max_length=253, null=True, blank=True, unique=True,
         validators=[validar_dominio], error_messages={'unique': 'Ese dominio ya lo usa otra tienda.'})
+    # Compra robusta T1e (S1): QR de pago gratuito del negocio (Deuna, banco); la imagen la sube el dueño.
+    qr_pago = models.ImageField('QR de pago', upload_to='tienda/qr/', null=True, blank=True)
     actualizado_en = models.DateTimeField(auto_now=True)
 
     MENSAJE_SIN_ENTREGA = 'Deja activo al menos el retiro en el local o el envío a domicilio.'

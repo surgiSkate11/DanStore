@@ -99,15 +99,19 @@
         {% elif paga_al_retirar %}
             <p style="margin:0"><strong>Pagas al retirar.</strong> Paga en efectivo cuando recojas tu pedido.</p>
         {% else %}
-            <p class="muted" style="margin-top:0">Transfiere ${{ venta.total|floatformat:"2u" }} a una de estas cuentas:</p>
+            <p class="muted" style="margin-top:0">{% if cuentas or not qr_pago %}Transfiere ${{ venta.total|floatformat:"2u" }} a una de estas cuentas:{% else %}Total a pagar: ${{ venta.total|floatformat:"2u" }}{% endif %}</p>
             {% if cuentas %}
             <ul class="cuentas">
                 {% for cuenta in cuentas %}
                 <li><strong>{{ cuenta.banco }}</strong> · {{ cuenta.get_tipo_display }}<br>N.º {{ cuenta.numero }}<br>Titular: {{ cuenta.titular }}</li>
                 {% endfor %}
             </ul>
-            {% else %}
+            {% elif not qr_pago %}
             <p class="aviso" style="margin:0">El negocio aún no ha publicado sus cuentas. Contáctalo para coordinar el pago.</p>
+            {% endif %}
+            {% if qr_pago %}
+            <p class="muted" style="margin:14px 0 6px"><strong>Paga con el QR</strong> de {{ empresa.nombre }} (Deuna o tu banco) y sube tu comprobante:</p>
+            <img src="{{ qr_pago.url }}" alt="Código QR para pagar a {{ empresa.nombre }}" style="max-width:220px; width:100%; height:auto; border:1px solid var(--border); border-radius:8px; background:#fff; padding:6px">
             {% endif %}
             {% if puede_subir %}
             <form class="comprobante" method="post" enctype="multipart/form-data" action="{% url 'comprobante_subir' empresa.slug venta.token %}">

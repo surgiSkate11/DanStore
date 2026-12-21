@@ -181,6 +181,9 @@ def _pagina_del_pedido(request, venta, errores_subida=(), monto_previo='', statu
         'paga_al_retirar': paga_al_retirar,
         'cuentas': CuentaBancaria.activas_de(empresa) if venta.metodo_pago == 'transferencia' and recibe_pagos else [],
         'recibe_pagos': recibe_pagos,
+        # T1e (S1): el QR gratuito del negocio (Deuna, banco), solo de ESTA empresa y solo al pagar por transferencia.
+        'qr_pago': (AjustesTienda.objects.filter(empresa=empresa).first() or AjustesTienda()).qr_pago
+        if venta.metodo_pago == 'transferencia' and recibe_pagos else None,
         # T4: solo el último comprobante de ESTE pedido; la imagen no se muestra, solo su estado.
         'comprobante': None if paga_al_retirar else ultimo_comprobante(venta),
         'puede_subir': recibe_pagos and motivo_sin_comprobante(venta) is None,

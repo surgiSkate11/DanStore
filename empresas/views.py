@@ -455,8 +455,10 @@ def entrega_tienda(request):
 @login_required
 @requiere_modulo('tienda', accion='editar')
 def cuentas_bancarias(request):
-    """Lista las cuentas del negocio y agrega una nueva (S5)."""
+    """Lista las cuentas del negocio y agrega una nueva (S5). También guarda o quita el QR de pago (T1e)."""
     empresa = _empresa_de_la_sesion(request)
+    if request.method == 'POST' and request.POST.get('accion') in ('guardar_qr', 'quitar_qr'):
+        return _guardar_qr_pago(request, empresa)
     form = CuentaBancariaForm(request.POST or None)
     if request.method == 'POST':
         form.instance.empresa = empresa
@@ -467,7 +469,37 @@ def cuentas_bancarias(request):
     cuentas = CuentaBancaria.objects.filter(empresa=empresa)
     return render(request, 'empresas/cuentas_bancarias.html', {
         'empresa': empresa, 'cuentas': cuentas, 'form': form, 'editando': None,
+        'qr_pago': AjustesTienda.de(empresa).qr_pago,
     })
+
+
+def _guardar_qr_pago(request, empresa):
+    """Sube, reemplaza o quita el QR de pago de ESTA empresa (opcional; misma validación de imagen que el logo)."""
+    ajustes = AjustesTienda.de(empresa)
+    anterior = ajustes.qr_pago.name if ajustes.qr_pago else ''
+    almacen = ajustes.qr_pago.storage
+    if request.POST.get('accion') == 'quitar_qr':
+        if anterior:
+            ajustes.qr_pago = None
+            ajustes.save(update_fields=['qr_pago', 'actualizado_en'])
+            almacen.delete(anterior)
+        messages.success(request, 'QR de pago quitado.')
+        return redirect('cuentas_bancarias')
+    archivo = request.FILES.get('qr_pago')
+    if archivo is None:
+        messages.error(request, 'Elige la imagen de tu QR de pago.')
+        return redirect('cuentas_bancarias')
+    try:
+        extension = validar_imagen(archivo, permitidas=('jpg', 'png', 'webp'))
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+        return redirect('cuentas_bancarias')
+    ajustes.qr_pago = renombrar_con_extension(archivo, extension)
+    ajustes.save(update_fields=['qr_pago', 'actualizado_en'])
+    if anterior and anterior != ajustes.qr_pago.name:
+        almacen.delete(anterior)
+    messages.success(request, 'QR de pago guardado.')
+    return redirect('cuentas_bancarias')
 
 
 @login_required
@@ -483,6 +515,7 @@ def cuenta_bancaria_editar(request, pk):
     cuentas = CuentaBancaria.objects.filter(empresa=empresa)
     return render(request, 'empresas/cuentas_bancarias.html', {
         'empresa': empresa, 'cuentas': cuentas, 'form': form, 'editando': cuenta,
+        'qr_pago': AjustesTienda.de(empresa).qr_pago,
     })
 
 
