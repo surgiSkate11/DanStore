@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 from django.db.models.functions import Lower
 from empresas.fields import EncryptedTextField
 from empresas.models import Empresa
@@ -111,3 +112,44 @@ class CuentaCliente(models.Model):
     def tiene_contrasena(self):
         from django.contrib.auth.hashers import is_password_usable
         return bool(self.password) and is_password_usable(self.password)
+
+
+class ConsentimientoCliente(models.Model):
+    """Tienda T4 (S4, LOPDP): un consentimiento demostrable de una cuenta, por finalidad. Solo se agrega.
+
+    Cada vez que la persona acepta se guarda una fila con la versión del texto, la fecha y la IP. Revocar no borra:
+    marca `revocado_en`. Aceptar otra vez después de revocar agrega una fila nueva. Usar `clientes.consentimientos`.
+    """
+    TERMINOS = 'terminos_privacidad'
+    PROMOCIONES = 'promociones'
+    SORTEOS = 'sorteos_ranking'
+    FINALIDAD_CHOICES = [
+        (TERMINOS, 'Términos y política de privacidad'),
+        (PROMOCIONES, 'Recibir promociones'),
+        (SORTEOS, 'Sorteos y ranking de clientes'),
+    ]
+    cuenta = models.ForeignKey(CuentaCliente, on_delete=models.CASCADE, related_name='consentimientos')
+    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='consentimientos_clientes')
+    finalidad = models.CharField('Finalidad', max_length=30, choices=FINALIDAD_CHOICES)
+    version = models.CharField('Versión del texto', max_length=20)
+    otorgado_en = models.DateTimeField('Otorgado', default=timezone.now)
+    ip = models.CharField('IP', max_length=45, blank=True, default='')
+    revocado_en = models.DateTimeField('Revocado', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'consentimiento de cliente'
+        verbose_name_plural = 'consentimientos de clientes'
+        ordering = ['-otorgado_en', '-id']
+        indexes = [models.Index(fields=['cuenta', 'finalidad'])]
+
+    def __str__(self):
+        return f'{self.finalidad} de la cuenta {self.cuenta_id}'
+
+    def save(self, *args, **kwargs):
+        # Historial que solo se agrega: una fila existente únicamente puede marcarse como revocada.
+        if self.pk and kwargs.get('update_fields') != ['revocado_en']:
+            raise ValueError('El historial de consentimientos no se edita.')
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError('El historial de consentimientos no se borra.')
