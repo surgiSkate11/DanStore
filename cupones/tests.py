@@ -288,3 +288,14 @@ class CanjeEnCajaTests(Base):
             anular(self.empresa, cupon.pk, 'otra vez', self.dueno)
         self.assertEqual(str(contexto.exception), 'Este cupón fue anulado.')
         self.assertEqual(self.auditoria('cupon_anulado').count(), 1)
+
+
+class ValoresLimiteTests(Base):
+    """Revisión nativa de R0b: el redondeo se valida antes de guardar (nunca un 500 ni un cupón de $0)."""
+
+    def test_un_valor_que_redondea_a_cero_o_desborda_se_rechaza(self):
+        from .servicio import CuponError
+        for valor, mensaje in (('0.004', 'El valor del descuento debe ser mayor que cero.'),
+                               ('99999999.999', 'El valor del descuento es demasiado alto.')):
+            with self.subTest(valor=valor), self.assertRaisesMessage(CuponError, mensaje):
+                emitir(self.empresa, self.cuenta, origen='manual', descripcion='X', tipo='descuento_fijo', valor=valor)

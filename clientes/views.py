@@ -457,7 +457,13 @@ def anular_cupon(request, cliente_id, cupon_id):
     empresa = request.empresa
     cliente = get_object_or_404(clientes_de_empresa(empresa), pk=cliente_id)
     try:
-        anular(empresa, cupon_id, request.POST.get('motivo', ''), request.user)  # el servicio filtra por empresa
+        from clientes.cuentas import normalizar_cedula
+        from clientes.models import CuentaCliente
+        cuenta = CuentaCliente.objects.filter(empresa=empresa, cedula=normalizar_cedula(cliente.ruc_cedula)).first()
+        if cuenta is None:
+            raise CuponError('No encontramos ese cupón en esta tienda.')
+        # Solo un cupón de ESTE cliente: la auditoría y la ficha apuntan al dueño real del cupón.
+        anular(empresa, cupon_id, request.POST.get('motivo', ''), request.user, cuenta=cuenta)
     except CuponError as e:
         messages.error(request, str(e))
     else:

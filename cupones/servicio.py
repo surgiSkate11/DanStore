@@ -59,6 +59,8 @@ def _validar(empresa, cuenta, tipo, valor, productos, dias):
                 raise CuponError('La cantidad de cada producto debe ser al menos 1.')
         return Decimal(0)
     valor = Decimal(valor)
+    if valor.is_finite():
+        valor = valor.quantize(Decimal('0.01'))  # se valida lo que se va a guardar (0.004 → 0, 99999999.999 → 1e8)
     if not valor.is_finite() or valor <= 0:
         raise CuponError('El valor del descuento debe ser mayor que cero.')
     if tipo == 'descuento_pct' and valor > 100:
@@ -209,10 +211,13 @@ def canjear_en_caja(empresa, texto, usuario):
     return Canje(cupon, resumen_del_premio(cupon))
 
 
-def anular(empresa, cupon_id, motivo, usuario):
-    """Anula un cupón disponible de ESTA empresa. `CuponError` si no existe o ya no está disponible."""
+def anular(empresa, cupon_id, motivo, usuario, cuenta=None):
+    """Anula un cupón disponible de ESTA empresa (y de `cuenta`, si se indica). `CuponError` si no."""
     with transaction.atomic():
-        cupon = Cupon.objects.select_for_update().filter(pk=cupon_id, empresa=empresa).first()
+        cupones = Cupon.objects.select_for_update().filter(pk=cupon_id, empresa=empresa)
+        if cuenta is not None:
+            cupones = cupones.filter(cuenta=cuenta)
+        cupon = cupones.first()
         if cupon is None:
             raise CuponError(MSG_NO_ENCONTRADO)
         if cupon.estado != 'disponible':

@@ -300,3 +300,15 @@ class FichaDelClienteTests(Base):
         sin_cuenta.empresas.add(self.empresa)
         self.assertNotContains(self.client.get(reverse('detalle_cliente', args=[sin_cuenta.pk])),
                                reverse('otorgar_cupon', args=[sin_cuenta.pk]))
+
+
+class AnularLigadoAlClienteTests(Base):
+    def test_no_se_anula_por_la_ficha_de_otro_cliente(self):
+        from clientes.models import Cliente
+        from .models import Cupon
+        otro = Cliente.objects.create(nombre='Otra Persona', ruc_cedula='1712345678')
+        otro.empresas.add(self.empresa)
+        cupon = self.cupon()
+        self.client.force_login(self.dueno)
+        self.client.post(reverse('anular_cupon', args=[otro.pk, cupon.pk]), {'motivo': 'x'})
+        self.assertEqual(Cupon.objects.get(pk=cupon.pk).estado, 'disponible')
