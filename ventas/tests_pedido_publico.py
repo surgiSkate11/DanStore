@@ -670,7 +670,7 @@ class LimiteYSuspensionTests(PedidoBase):
 
 
 class TiendaPublicaSigueFuncionandoTests(PedidoBase):
-    """PRESERVE: la tienda pública sigue renderizando y conserva el botón de WhatsApp."""
+    """PRESERVE: la tienda pública sigue renderizando con su carrito (sin botón de WhatsApp para pedir, Pulido T2)."""
 
     def test_la_tienda_publica_renderiza_con_su_carrito(self):
         respuesta = self.client.get(reverse('tienda_publica', args=[self.empresa.slug]))

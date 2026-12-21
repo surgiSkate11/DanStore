@@ -14,7 +14,7 @@ Ramas desde `integracion/entrega-final` (incluye #51 y #52): `feat/pulido-config
 ## Tasks
 
 - T1 · S1, S5 · configuración de la tienda sin duplicados · rama feat/pulido-config · commit: pendiente
-- T2 · S2, S3, S5 · indicador de cantidad por tarjeta y pedido solo desde la página (sin WhatsApp; ver L3) · rama feat/pulido-compra · commit: pendiente
+- T2 · S2, S3, S5 · indicador de cantidad por tarjeta y pedido solo desde la página (sin WhatsApp; ver L3) · rama feat/pulido-compra · commit: 17628a5
 - T3 · S4, S5 · Nuevo producto y Nuevo cliente en modal · rama feat/modales-creacion · commit: pendiente
 - P2 y P3 (direcciones guardadas, «Lo antes posible», Mis pedidos, seguimiento automático, reseñas): siguiente fase, no en estas ramas.
 
