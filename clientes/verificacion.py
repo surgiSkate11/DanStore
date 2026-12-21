@@ -72,4 +72,7 @@ def verificar(cuenta, codigo):
         actual.intentos_verificacion = 0
         actual.save(update_fields=['email_verificado_en', 'codigo_verificacion', 'codigo_verificacion_vence',
                                    'intentos_verificacion'])
+        # Referidos R1b (S6): verificar la cuenta es un evento que cuenta; un fallo de referidos nunca lo deshace.
+        from referidos.servicio import al_verificar_correo
+        al_verificar_correo(actual)
         return True

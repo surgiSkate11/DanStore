@@ -18,6 +18,7 @@ from django.http import Http404
 from django.utils import timezone
 
 from asistente.avisos import programar_aviso_pedido_pagado
+from referidos import servicio as referidos_servicio
 
 from .auditoria import auditar
 from clientes.models import Cliente
@@ -499,6 +500,7 @@ def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None
             from .factura_correo import enviar_factura_por_id
             transaction.on_commit(lambda venta_id=venta.pk: enviar_factura_por_id(venta_id))
             _descontar_stock(venta, productos, unidades)
+            referidos_servicio.al_confirmar_venta(venta)  # Referidos R1b (S6): primera compra confirmada
         elif retenia and not retiene:
             _devolver_stock(productos, unidades)
 
@@ -516,6 +518,8 @@ def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None
             venta.save(update_fields=['estado', 'actualizado_en'])
             if transicion.hasta == 'pagado':
                 programar_aviso_pedido_pagado(venta)  # 4.3.0: después del commit, sin poder revertirlo
+            if transicion.hasta == 'anulada':
+                referidos_servicio.al_anular_venta(venta)  # Referidos R1b (S6): cancelado, deja de contar
         # Lote 3c (S4): cada acción del panel deja constancia, en la misma transacción.
         auditar(empresa, usuario, f'pedido_{accion}', venta, f'Pedido {venta.numero_factura}: {transicion.mensaje}',
                 {'de': estado_previo, 'a': venta.estado, 'stock': 'descontado' if retiene and not retenia else

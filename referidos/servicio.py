@@ -290,8 +290,10 @@ def evaluar(referidor):
                     continue
                 if programa.premios_por_mes and emitidos_mes >= programa.premios_por_mes:
                     return nuevos  # tope de la empresa: el resto se emite en una evaluación posterior
-                if nivel.limite_mes and del_mes.filter(reglas__nivel__id=nivel.pk).count() >= nivel.limite_mes:
-                    break  # tope del nivel: sigue con los demás niveles
+                if nivel.limite_mes and del_mes.filter(
+                        reglas__nivel__evento=nivel.evento,
+                        reglas__nivel__cantidad=nivel.cantidad).count() >= nivel.limite_mes:
+                    break  # tope de la meta este mes (aunque el dueño haya guardado las reglas otra vez)
                 cupon = _emitir(empresa, programa, referidor, nivel, filas, ciclo, n, origen_id)
                 if cupon is not None:
                     nuevos.append(cupon)
