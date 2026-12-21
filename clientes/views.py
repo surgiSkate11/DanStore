@@ -136,13 +136,16 @@ def lista_clientes(request):
 @login_required
 @requiere_modulo('clientes', accion='crear')
 def crear_cliente(request):
-    """Vista para crear un nuevo cliente desde un template dedicado (sin modal)."""
+    """Crea un cliente. Página completa o, por AJAX (cabecera o ?modal=1), el modal de Clientes (Pulido T3):
+    GET devuelve solo el formulario y POST responde JSON ({ok, id, mensaje} o {ok: False, errores} con 400)."""
+    modal = (request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.GET.get('modal') == '1')
     if request.method == 'POST':
         form = ClienteForm(request.POST)
         if form.is_valid():
             # La validación de unicidad ahora está en el form. Simplemente guardamos.
             cliente = form.save()
-            messages.success(request, f'Cliente "{cliente.nombre}" creado exitosamente.')
+            mensaje = f'Cliente "{cliente.nombre}" creado exitosamente.'
+            messages.success(request, mensaje)
 
             # Asociar la empresa (multitenancy)
             if hasattr(request, 'empresa') and request.empresa:
@@ -155,11 +158,20 @@ def crear_cliente(request):
                     auditar(request.empresa, request.user, 'acceso_tienda', cuenta,
                             f'Clave temporal de la tienda para {cliente.nombre}', {'origen': 'automatico'})
 
+            if modal:
+                # El aviso queda en la sesión: la lista lo muestra como toast al recargarse.
+                return JsonResponse({'ok': True, 'id': cliente.pk, 'mensaje': mensaje})
             return redirect('lista_clientes')
+        elif modal:
+            errores = {campo: [str(e) for e in lista] for campo, lista in form.errors.items()}
+            return JsonResponse({'ok': False, 'errores': errores}, status=400)
         else:
             form_errors_to_messages(request, form)
     else:
         form = ClienteForm()
+
+    if modal:
+        return render(request, 'clientes/_form_cliente.html', {'form': form, 'en_modal': True})
 
     return render(request, 'clientes/crear_cliente.html', {'form': form})
 
