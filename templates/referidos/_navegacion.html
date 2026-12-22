@@ -1,0 +1,7 @@
+{# Pestañas del módulo Referidos (R3). `activa`: programa | panel | revision. #}
+<ul class="nav nav-pills mb-3" aria-label="Secciones de referidos">
+    <li class="nav-item"><a class="nav-link{% if activa == 'programa' %} active{% endif %}" href="{% url 'programa_referidos' %}">Programa</a></li>
+    {% if 'editar' in permisos.referidos %}
+    <li class="nav-item"><a class="nav-link{% if activa == 'revision' %} active{% endif %}" href="{% url 'revision_referidos' %}">Por revisar</a></li>
+    {% endif %}
+</ul>

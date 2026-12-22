@@ -397,3 +397,51 @@ def _emitir(empresa, programa, referidor, nivel, filas, ciclo, contados, origen_
         _avisar_pendiente(empresa, referidor, nivel, ciclo, str(error))
         return None
     return cupon if creado else None
+
+
+# ── Revisión manual del dueño (R3, S8) ──────────────────────────────────────────────────────────────────────────
+
+MSG_REFERIDO_NO_ENCONTRADO = 'No encontramos ese referido en esta tienda.'
+MSG_YA_REVISADO = 'Este referido ya fue revisado.'
+ACCIONES_REVISION = {'aprobar': ('valido', 'referido_aprobado', 'Referido aprobado por el dueño'),
+                     'rechazar': ('rechazado', 'referido_rechazado', 'Referido rechazado por el dueño')}
+
+
+class RevisionError(Exception):
+    """La revisión no procede; el mensaje está en español y listo para mostrarse."""
+
+
+def resolver_revision(empresa, referido_id, accion, usuario):
+    """Aprueba o rechaza un referido `en_revision` de ESTA empresa. Devuelve el `Referido` ya actualizado.
+
+    Aprobar lo hace contar y evalúa los premios del referidor; rechazar es definitivo y conserva la fila y su motivo
+    (historial). Solo se resuelve lo que sigue en revisión: repetir la acción no cambia nada. Nunca se bloquea ni se
+    desactiva a ningún cliente. La auditoría lleva ids y estados, nunca datos personales.
+    """
+    if accion not in ACCIONES_REVISION:
+        raise RevisionError('Elige aprobar o rechazar.')
+    estado, clave, descripcion = ACCIONES_REVISION[accion]
+    with transaction.atomic():
+        referido = Referido.objects.select_for_update().filter(pk=referido_id, empresa=empresa).first()
+        if referido is None:
+            raise RevisionError(MSG_REFERIDO_NO_ENCONTRADO)
+        if referido.estado != 'en_revision':
+            raise RevisionError(MSG_YA_REVISADO)
+        referido.estado, referido.revisado_en, referido.revisado_por = estado, timezone.now(), usuario
+        referido.save(update_fields=['estado', 'revisado_en', 'revisado_por'])
+        auditar(empresa, usuario, clave, referido, descripcion,
+                {'referidor': referido.referidor_id, 'referido': referido.referido_id, 'motivo': referido.motivo[:150]})
+    if estado == 'valido':
+        # Después del commit (aunque haya una transacción externa): un fallo de la evaluación no deshace la revisión.
+        transaction.on_commit(lambda: _evaluar_al_confirmar(empresa.pk, referido.referidor_id))
+    return referido
+
+
+def referidos_en_revision(empresa):
+    return Referido.objects.filter(empresa=empresa, estado='en_revision').select_related('referidor', 'referido')
+
+
+def referidos_revisados(empresa, limite=20):
+    """Los últimos resueltos por el dueño (aprobados o rechazados), como historial de la pantalla."""
+    return (Referido.objects.filter(empresa=empresa, revisado_en__isnull=False).select_related('referidor', 'referido')
+            .order_by('-revisado_en', '-id')[:limite])

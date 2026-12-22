@@ -18,6 +18,7 @@ from productos.models import Producto
 from .configuracion import (ConfiguracionError, cambiar_estado, guardar_configuracion, niveles_desde_post,
                             parametros_desde_post)
 from .models import EVENTOS, MAX_NIVELES, TIPOS_PREMIO, NivelProductoPremio, ProgramaReferidos
+from .servicio import RevisionError, referidos_en_revision, referidos_revisados, resolver_revision
 
 RESULTADOS_BUSQUEDA = 20
 LIMITE_BUSQUEDAS_POR_MINUTO = '120/m'
@@ -132,3 +133,27 @@ def buscar_productos(request):
         {'id': p.pk, 'nombre': p.nombre, 'stock': p.stock, 'precio': str(p.precio),
          'disponible': p.estado == 'disponible' and p.stock > 0}
         for p in productos.order_by('nombre', 'pk')[:RESULTADOS_BUSQUEDA]]})
+
+
+@login_required
+@requiere_modulo('referidos', accion='editar')
+@require_GET
+def revision(request):
+    """Cola de referidos que el antifraude dejó `en_revision` (R3, S8): el dueño aprueba o rechaza cada uno."""
+    return render(request, 'referidos/revision.html', {
+        'empresa': request.empresa, 'pendientes': list(referidos_en_revision(request.empresa)),
+        'revisados': list(referidos_revisados(request.empresa))})
+
+
+@login_required
+@requiere_modulo('referidos', accion='editar')
+@require_POST
+def resolver(request, referido_id):
+    try:
+        referido = resolver_revision(request.empresa, referido_id, request.POST.get('accion', ''), request.user)
+    except RevisionError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, 'Referido aprobado: ya cuenta para los premios.' if referido.estado == 'valido'
+                         else 'Referido rechazado. Queda en el historial.')
+    return redirect('revision_referidos')
