@@ -12,7 +12,7 @@
                     <h1 class="mb-2">
                         <i class="bi bi-cloud-download"></i> Sincronizar con Google Sheets
                     </h1>
-                    <p class="mb-0 opacity-90">Importa productos automáticamente desde tu hoja de cálculo.</p>
+                    <p class="mb-0 opacity-90">Importa productos desde tu hoja de cálculo.</p>
                 </div>
             </div>
         </div>
@@ -24,7 +24,7 @@
         <div class="mb-3 mb-md-0 me-md-4">
             <h5 class="fw-bold text-dark"><i class="bi bi-google text-danger"></i> Conecta tu cuenta de Google</h5>
             <p class="mb-0 text-muted">
-                Para sincronizar tus productos, debes iniciar sesión con la cuenta de Google donde tienes tu hoja de cálculo.
+                Inicia sesión con la cuenta de Google que tiene tu hoja.
             </p>
         </div>
         <a href="?action=login" class="btn btn-primary btn-lg text-nowrap" style="background-color: #4285F4; border: none;">
@@ -105,7 +105,7 @@
                                 placeholder="https://docs.google.com/spreadsheets/d/..." 
                                 required>
                             <small class="form-text text-muted">
-                                Pega la URL completa de tu Google Sheets
+                                Pega la URL completa de tu hoja.
                             </small>
                         </div>
 
@@ -118,9 +118,9 @@
                                 class="form-control" 
                                 id="rango_celdas" 
                                 name="rango_celdas" 
-                                placeholder="Ejemplo: A1:H201 (incluye cabecera + datos)">
+                                placeholder="Ej: A1:H201 (cabecera + datos)">
                             <small class="form-text text-muted">
-                                Define el rango exacto para evitar columnas de totales. <strong>Siempre incluye la fila 1</strong> (cabecera). Si lo dejas vacío, se leerá toda la hoja.
+                                Evita columnas de totales. <strong>Incluye la fila 1</strong> (cabecera). Vacío = toda la hoja.
                             </small>
                         </div>
 
@@ -139,7 +139,7 @@
                                 <div class="col-12 col-md-6">
                                     <ul class="mb-0 small">
                                         <li><strong>Precio Venta:</strong> Precio final de venta (número). <span class="text-danger fw-bold">Obligatorio.</span></li>
-                                        <li><strong>Precio de Oferta:</strong> Precio con descuento (opcional). Debe ser menor al precio de venta o se ignora.</li>
+                                        <li><strong>Precio de Oferta:</strong> Precio con descuento (opcional); debe ser menor al de venta.</li>
                                         <li><strong>Estado:</strong> disponible, separado, o vendido</li>
                                         <li><strong>Observación:</strong> Descripción adicional</li>
                                         <li><strong>Vendido A:</strong> Cliente (uso interno)</li>
@@ -148,10 +148,7 @@
                                 </div>
                             </div>
                             <div class="alert alert-warning mt-2 mb-0">
-                                <small><i class="bi bi-exclamation-triangle"></i> <strong>Importante:</strong> 
-                                <br>• Siempre incluye la fila 1 (cabecera) en el rango
-                                <br>• Excluye columnas de totales especificando hasta qué columna leer
-                                <br>• Ejemplo: <code>A1:J201</code> lee 10 columnas (A-J), 1 cabecera + 200 productos</small>
+                                <small><i class="bi bi-exclamation-triangle"></i> <strong>Importante:</strong> incluye la fila 1 (cabecera). Ej: <code>A1:J201</code> = cabecera + 200 productos.</small>
                             </div>
                         </div>
 
@@ -176,27 +173,27 @@
                 <div class="card-body">
                     <ol>
                         <li class="mb-2">
-                            <strong>Inicia Sesión:</strong> Conecta tu cuenta de Google haciendo clic en el botón superior (solo la primera vez).
+                            <strong>Inicia Sesión:</strong> Conecta tu cuenta de Google (solo la primera vez).
                         </li>
                         <li class="mb-2">
-                            <strong>Define el rango:</strong> Si tienes columnas de totales, especifica el rango (ej: A1:H200)
+                            <strong>Define el rango:</strong> Si hay columnas de totales, indica el rango (ej: A1:H200).
                         </li>
                         <li class="mb-2">
-                            <strong>Sincroniza:</strong> Pega la URL y haz clic en "Sincronizar"
+                            <strong>Sincroniza:</strong> Pega la URL y pulsa «Sincronizar».
                         </li>
                         <li class="mb-2">
-                            <strong>Sube fotos:</strong> Los productos se crearán sin imagen, luego sube las fotos
+                            <strong>Sube fotos:</strong> Los productos se crean sin imagen; súbelas después.
                         </li>
                     </ol>
                     
                     <div class="alert alert-success mt-3 mb-2">
-                        <strong><i class="bi bi-lightning"></i> Sincronización inteligente:</strong> 
-                        La app importará todo tal y como esté en tu hoja de Google. Si creas categorías nuevas en tu Excel (ej: "Lácteos", "Limpieza"), se registrarán automáticamente.
+                        <strong><i class="bi bi-lightning"></i> Sincronización:</strong> 
+                        Se importa tal cual tu hoja; las categorías nuevas se crean solas.
                     </div>
                     
                     <div class="alert alert-info mt-2">
                         <strong><i class="bi bi-shield-check"></i> Privacidad:</strong> 
-                        Los campos internos como "Vendido A" y "Precio Real" NO se mostrarán en el catálogo PDF.
+                        «Vendido A» y «Precio Real» no aparecen en el catálogo PDF.
                     </div>
                 </div>
             </div>

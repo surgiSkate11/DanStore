@@ -60,7 +60,7 @@
         <div class="list-header">
             <div>
                 <h2 class="fw-bolder mb-1" style="letter-spacing: -0.5px;">{{ titulo }}</h2>
-                <p class="mb-0 opacity-75">Visualizando los registros más recientes en el sistema.</p>
+                <p class="mb-0 opacity-75">Registros más recientes.</p>
             </div>
             <a href="{% url 'saas_crear_registro' app_label model_name %}" class="btn btn-action-add px-4 py-2 rounded-pill fw-bold shadow-sm">
                 <i class="bi bi-plus-lg me-1"></i> Añadir Nuevo
@@ -69,7 +69,7 @@
         
         <div class="p-4 bg-white border-bottom">
             <form method="GET" class="d-flex gap-2" style="max-width: 500px;">
-                <input type="text" name="q" class="form-control bg-light border-0 shadow-sm" placeholder="Buscar en todos los campos..." value="{{ request.GET.q|default:'' }}" style="border-radius: 10px;">
+                <input type="text" name="q" class="form-control bg-light border-0 shadow-sm" placeholder="Buscar en todos los campos" value="{{ request.GET.q|default:'' }}" style="border-radius: 10px;">
                 <button type="submit" class="btn btn-primary px-4 shadow-sm fw-bold" style="border-radius: 10px;"><i class="bi bi-search"></i></button>
                 {% if request.GET.q %}
                 <a href="{% url 'saas_listar_registros' app_label model_name %}" class="btn btn-light px-3 border shadow-sm" style="border-radius: 10px;" title="Limpiar filtro"><i class="bi bi-x-lg"></i></a>

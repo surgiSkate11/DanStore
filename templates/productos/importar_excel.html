@@ -44,7 +44,7 @@
                             <h1 class="mb-2">
                                 <i class="bi bi-file-earmark-spreadsheet"></i> Importar Productos
                             </h1>
-                            <p class="mb-0 opacity-90">Sube un archivo Excel o CSV con tu inventario.</p>
+                            <p class="mb-0 opacity-90">Sube tu inventario en Excel o CSV.</p>
                         </div>
                         <div class="col-auto">
                             <a href="{% url 'descargar_plantilla' %}" class="btn btn-primary-soft btn-lg">
@@ -69,7 +69,7 @@
                     <h5 class="mb-0"><i class="bi bi-layout-text-window-reverse"></i> Estructura del Archivo</h5>
                 </div>
                 <div class="card-body p-4 bg-white">
-                    <p class="mb-4 text-muted">Asegúrate de que las columnas en tu archivo sigan exactamente este orden (de izquierda a derecha):</p>
+                    <p class="mb-4 text-muted">Respeta este orden de columnas (de izquierda a derecha):</p>
                     <div class="table-responsive rounded shadow-sm border border-light">
                         <table class="table table-hover align-middle mb-0">
                             <thead style="background-color: #f8fafc; color: #475569; border-bottom: 2px solid #e2e8f0;">
@@ -89,7 +89,7 @@
                                             <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill mt-1" style="width: max-content; font-size: 0.70rem;">Obligatorio</span>
                                         </div>
                                     </td>
-                                    <td class="small text-muted">Identificador principal. Si un producto ya existe con este nombre exacto, se actualizarán sus datos automáticamente.</td>
+                                    <td class="small text-muted">Identificador. Si el nombre ya existe, se actualiza el producto.</td>
                                     <td class="small text-secondary">Detergente Líquido 1L</td>
                                 </tr>
                                 <tr>
@@ -100,7 +100,7 @@
                                             <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill mt-1" style="width: max-content; font-size: 0.70rem;">Opcional</span>
                                         </div>
                                     </td>
-                                    <td class="small text-muted">Clasificación totalmente libre. Si escribes una categoría que no existe, <span class="text-primary">¡se creará sola!</span></td>
+                                    <td class="small text-muted">Libre. Si no existe, <span class="text-primary">se crea sola</span>.</td>
                                     <td class="small text-secondary">Limpieza, Lácteos, Verano</td>
                                 </tr>
                                 <tr>
@@ -111,7 +111,7 @@
                                             <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill mt-1" style="width: max-content; font-size: 0.70rem;">Obligatorio</span>
                                         </div>
                                     </td>
-                                    <td class="small text-muted">Valor para venta al público (usa números, con punto o coma según tu país). Si falta, esa fila se salta y se te avisa.</td>
+                                    <td class="small text-muted">Precio de venta (número, con punto o coma). Sin precio, se omite la fila y se avisa.</td>
                                     <td class="small text-secondary">3.50</td>
                                 </tr>
                                 <tr>
@@ -122,7 +122,7 @@
                                             <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill mt-1" style="width: max-content; font-size: 0.70rem;">Opcional</span>
                                         </div>
                                     </td>
-                                    <td class="small text-muted">Disponibilidad actual. Usa palabras como: <code>disponible</code>, <code>separado</code>, o <code>vendido</code>.</td>
+                                    <td class="small text-muted">Usa <code>disponible</code>, <code>separado</code> o <code>vendido</code>.</td>
                                     <td class="small text-secondary">disponible</td>
                                 </tr>
                                 <tr>
@@ -133,7 +133,7 @@
                                             <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill mt-1" style="width: max-content; font-size: 0.70rem;">Opcional</span>
                                         </div>
                                     </td>
-                                    <td class="small text-muted">Cualquier detalle extra que tus clientes deban saber.</td>
+                                    <td class="small text-muted">Detalle extra para tus clientes.</td>
                                     <td class="small text-secondary">Aroma brisa primaveral</td>
                                 </tr>
                                 <tr>
@@ -144,7 +144,7 @@
                                             <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill mt-1" style="width: max-content; font-size: 0.70rem;">Opcional</span>
                                         </div>
                                     </td>
-                                    <td class="small text-muted">Un modelo, sabor específico, peso o presentación.</td>
+                                    <td class="small text-muted">Modelo, sabor, peso o presentación.</td>
                                     <td class="small text-secondary">Envase ecológico</td>
                                 </tr>
                                 <tr>
@@ -155,7 +155,7 @@
                                             <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill mt-1" style="width: max-content; font-size: 0.70rem;">Opcional</span>
                                         </div>
                                     </td>
-                                    <td class="small text-muted">¿Quién fabrica o distribuye este artículo?</td>
+                                    <td class="small text-muted">Fabricante o distribuidor.</td>
                                     <td class="small text-secondary">CleanHouse</td>
                                 </tr>
                                 <tr>
@@ -166,7 +166,7 @@
                                             <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill mt-1" style="width: max-content; font-size: 0.70rem;">Opcional</span>
                                         </div>
                                     </td>
-                                    <td class="small text-muted">Número entero que indica las unidades que tienes (si lo dejas vacío, será 1). Un producto vendido queda siempre en 0, y uno disponible necesita al menos 1: si no coinciden, se ajusta y te avisamos.</td>
+                                    <td class="small text-muted">Unidades (entero). Vacío = 1. Vendido = 0 y disponible ≥ 1: si no coinciden, se ajusta y se avisa.</td>
                                     <td class="small text-secondary">15</td>
                                 </tr>
                                 <tr>
@@ -177,7 +177,7 @@
                                             <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill mt-1" style="width: max-content; font-size: 0.70rem;">Opcional</span>
                                         </div>
                                     </td>
-                                    <td class="small text-muted">Precio especial de descuento. <span class="text-primary">Debe ser menor al precio normal</span> o se ignora automáticamente. Si lo dejas vacío, el producto no aparece como "en oferta".</td>
+                                    <td class="small text-muted"><span class="text-primary">Menor al precio normal</span> o se ignora. Vacío = sin oferta.</td>
                                     <td class="small text-secondary">19.99</td>
                                 </tr>
                                 <tr>
@@ -188,7 +188,7 @@
                                             <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill mt-1" style="width: max-content; font-size: 0.70rem;">Opcional</span>
                                         </div>
                                     </td>
-                                    <td class="small text-muted">Color del producto, si aplica a tu negocio.</td>
+                                    <td class="small text-muted">Color del producto, si aplica.</td>
                                     <td class="small text-secondary">Rojo</td>
                                 </tr>
                             </tbody>
@@ -198,10 +198,10 @@
                     <div class="alert mt-4 mb-0 alert-custom d-flex align-items-center gap-3" style="border-radius: 8px; background-color: #fffbeb; color: #b45309; border: 1px solid #fde68a;">
                         <i class="bi bi-exclamation-circle-fill" style="font-size: 1.5rem;"></i>
                         <div class="small">
-                            <strong>¡Para tener en cuenta!</strong>
+                            <strong>Ten en cuenta</strong>
                             <ul class="mb-0 mt-1 ps-3">
-                                <li>La <strong>fila 1</strong> de tu archivo debe ser la cabecera (nombres de las columnas). El sistema siempre se saltará esa primera fila.</li>
-                                <li>Formatos aceptados: <code>.xlsx</code> (Excel moderno), <code>.xls</code> (Excel antiguo) y <code>.csv</code>.</li>
+                                <li>La <strong>fila 1</strong> es la cabecera y siempre se omite.</li>
+                                <li>Formatos: <code>.xlsx</code>, <code>.xls</code> y <code>.csv</code>.</li>
                             </ul>
                         </div>
                     </div>
@@ -248,12 +248,12 @@
 
             <!-- Tips -->
             <div class="alert mt-4 shadow-sm" role="alert" style="background-color: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; border-radius: 12px;">
-                <h6 class="alert-heading fw-bold mb-3"><i class="bi bi-lightbulb-fill text-warning"></i> Consejos Estelares:</h6>
+                <h6 class="alert-heading fw-bold mb-3"><i class="bi bi-lightbulb-fill text-warning"></i> Consejos:</h6>
                 <ul class="mb-0 small" style="line-height: 1.8;">
-                    <li><strong>Descarga nuestra plantilla oficial</strong> haciendo clic en "Descargar Plantilla" para tener el formato perfecto preparado para ti.</li>
-                    <li>Prepara todos los datos en tu Excel con comodidad; al final, guárdalo <strong>.xlsx</strong> o <strong>.csv</strong> para subirlo.</li>
-                    <li>Escribe las <strong>Categorías</strong> con total libertad ("Verduras", "Ropa Ejecutiva", "Limpieza", "Electrónicos"). El sistema es inteligente creará y organizará tu tienda con esas palabras precisas.</li>
-                    <li>Si cometes algún error en una fila, no te preocupes, el importador te dará un reporte en pantalla sobre las filas que necesitan revisión.</li>
+                    <li>Usa la <strong>plantilla oficial</strong> con "Descargar Plantilla".</li>
+                    <li>Sube tu archivo en <strong>.xlsx</strong> o <strong>.csv</strong>.</li>
+                    <li>Las <strong>categorías</strong> nuevas se crean con el nombre que escribas.</li>
+                    <li>Las filas con errores se listan en un reporte al terminar.</li>
                 </ul>
             </div>
         </div>

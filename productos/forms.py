@@ -141,7 +141,7 @@ class ProductoFiltroForm(forms.Form):
             'class': 'form-control',
             'placeholder': 'Ej: General, Mujer, Electrónica, Postres...'
         }),
-        help_text='Valores válidos: general (recomendado), bebe, nina, nino, joven, adulto_hombre, adulto_mujer, o cualquier categoría personalizada'
+        help_text='general (recomendado), bebe, nina, nino, joven, adulto_hombre, adulto_mujer o una categoría propia'
     )
     
     tipo_producto = forms.ModelChoiceField(
