@@ -74,3 +74,10 @@ class PerfilCompradorForm(forms.Form):
 
     def clean_nombre(self):
         return _nombre_limpio(self.cleaned_data.get('nombre'))
+
+
+class EnlazarNegocioForm(forms.Form):
+    """Credenciales del negocio para vincular una cuenta que ya existía. Todo opcional: los fallos dan un solo mensaje."""
+    usuario = forms.CharField(max_length=254, strip=True, required=False)
+    password = forms.CharField(max_length=128, required=False, widget=forms.PasswordInput)
+    acepto_enlace = forms.BooleanField(required=False)

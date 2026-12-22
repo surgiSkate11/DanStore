@@ -372,17 +372,53 @@ class ConsentimientoCompradorQuerySet(models.QuerySet):
         raise ValueError(MENSAJE_CONSENTIMIENTO_FIJO)
 
 
+class VinculoComprador(models.Model):
+    """Enlace voluntario de un comprador con SU cuenta en UN negocio (F7). ES el registro del consentimiento por negocio.
+
+    La `CuentaCliente` sigue siendo del negocio (sus pedidos y facturas se conservan aunque el vínculo se revoque).
+    `empresa` es una copia de `cuenta.empresa` para filtrar sin joins; `save()` la fuerza, así nunca discrepan.
+    Revocar marca `revocado_en` (no se borra); reactivarlo con el mismo comprador reutiliza la misma fila.
+    Una cuenta de negocio solo se vincula a UN comprador, para siempre (1-1).
+    """
+    comprador = models.ForeignKey(Comprador, on_delete=models.PROTECT, related_name='vinculos')
+    cuenta = models.OneToOneField('clientes.CuentaCliente', on_delete=models.CASCADE, related_name='vinculo_comprador')
+    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='vinculos_compradores')
+    creado_en = models.DateTimeField('Creado', auto_now_add=True)
+    revocado_en = models.DateTimeField('Revocado', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'vínculo de comprador'
+        verbose_name_plural = 'vínculos de compradores'
+        constraints = [
+            # Un solo vínculo vigente por comprador y negocio.
+            models.UniqueConstraint(fields=['comprador', 'empresa'], condition=models.Q(revocado_en__isnull=True),
+                                    name='mega_vinculo_vigente_unico'),
+        ]
+
+    def __str__(self):
+        return f'Vínculo {self.pk}'
+
+    def save(self, *args, **kwargs):
+        self.empresa_id = self.cuenta.empresa_id  # la copia no puede discrepar de la cuenta
+        super().save(*args, **kwargs)
+
+
 class ConsentimientoComprador(models.Model):
-    """Consentimiento demostrable del comprador, por finalidad (F6, LOPDP). Solo se agrega; revocar marca la fecha.
+    """Consentimiento demostrable del comprador, por finalidad (F6/F7, LOPDP). Solo se agrega; revocar marca la fecha.
 
     Guarda la finalidad, la versión del texto aceptado y la fecha. No guarda IP (decisión de minimización: la prueba
-    es la cuenta con correo verificado, la versión y la fecha). Usar `megasistema.consentimientos`.
+    es la cuenta con correo verificado, la versión y la fecha). `enlace_negocio` va siempre ligado a su
+    `VinculoComprador` (uno por negocio); `terminos_plataforma`, nunca. Usar `megasistema.consentimientos`.
     """
     TERMINOS_PLATAFORMA = 'terminos_plataforma'
-    FINALIDADES = [(TERMINOS_PLATAFORMA, 'Términos y política de privacidad de la plataforma')]
+    ENLACE_NEGOCIO = 'enlace_negocio'
+    FINALIDADES = [(TERMINOS_PLATAFORMA, 'Términos y política de privacidad de la plataforma'),
+                   (ENLACE_NEGOCIO, 'Compartir nombre, correo y teléfono con un negocio')]
 
     comprador = models.ForeignKey(Comprador, on_delete=models.PROTECT, related_name='consentimientos')
     finalidad = models.CharField('Finalidad', max_length=30, choices=FINALIDADES)
+    vinculo = models.ForeignKey(VinculoComprador, on_delete=models.CASCADE, null=True, blank=True,
+                                related_name='consentimientos')
     version = models.CharField('Versión del texto', max_length=20)
     otorgado_en = models.DateTimeField('Otorgado', default=timezone.now)
     revocado_en = models.DateTimeField('Revocado', null=True, blank=True)
@@ -395,9 +431,19 @@ class ConsentimientoComprador(models.Model):
         ordering = ['-otorgado_en', '-id']
         indexes = [models.Index(fields=['comprador', 'finalidad'], name='mega_consent_comp_fin_idx')]
         constraints = [
-            # Un solo consentimiento vigente por persona y finalidad (protege contra dos envíos simultáneos).
-            models.UniqueConstraint(fields=['comprador', 'finalidad'], condition=models.Q(revocado_en__isnull=True),
+            # Un solo consentimiento vigente por persona y finalidad sin vínculo (los términos)...
+            models.UniqueConstraint(fields=['comprador', 'finalidad'],
+                                    condition=models.Q(revocado_en__isnull=True, vinculo__isnull=True),
                                     name='mega_consent_vigente_unico'),
+            # ...y uno por vínculo (un negocio). Protege contra dos envíos simultáneos.
+            models.UniqueConstraint(fields=['vinculo'],
+                                    condition=models.Q(revocado_en__isnull=True, vinculo__isnull=False),
+                                    name='mega_consent_enlace_vigente_unico'),
+            # El enlace siempre lleva su vínculo; los términos nunca.
+            models.CheckConstraint(
+                condition=(models.Q(finalidad='enlace_negocio', vinculo__isnull=False)
+                           | (~models.Q(finalidad='enlace_negocio') & models.Q(vinculo__isnull=True))),
+                name='mega_consent_vinculo_segun_finalidad'),
         ]
 
     def __str__(self):

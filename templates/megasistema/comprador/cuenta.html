@@ -13,6 +13,10 @@
         {% include 'megasistema/comprador/_campo.html' with campo=form.telefono tipo='tel' conservar=True autocompletar='tel' %}
         <button type="submit" class="btn btn-primary w-100 rounded-pill">Guardar mis datos</button>
     </form>
+    <h2 class="h6 fw-bold mt-4">Mis negocios</h2>
+    {% for vinculo in vinculos %}<p class="mb-1 texto-largo"><i class="bi bi-shop me-1" aria-hidden="true"></i>{{ vinculo.empresa.nombre }}</p>
+    {% empty %}<p class="text-muted small mb-1">Todavía no vinculaste ningún negocio.</p>{% endfor %}
+    <a href="{% url 'comprador_pedidos' %}" class="btn btn-outline-primary w-100 rounded-pill mt-2">Mis pedidos</a>
     <form method="post" action="{% url 'comprador_salir' %}" class="mt-2">
         {% csrf_token %}
         <button type="submit" class="btn btn-outline-secondary w-100 rounded-pill">Salir</button>

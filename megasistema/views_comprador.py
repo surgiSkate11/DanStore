@@ -7,19 +7,26 @@ cuando el directorio está abierto. Ninguna vista toca `request.user`, `tienda_c
 from functools import wraps
 
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.http import Http404
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 from django_ratelimit.decorators import ratelimit
 
+from empresas.models import Empresa
+from empresas.modulos import tienda_abierta
 from usuarios.utils import es_superadmin
+from ventas.pedidos import estado_para_cliente
 
-from . import codigos, compradores, consentimientos
-from .forms import IngresoCompradorForm, PerfilCompradorForm, RegistroCompradorForm
+from . import codigos, compradores, consentimientos, enlace
+from .forms import EnlazarNegocioForm, IngresoCompradorForm, PerfilCompradorForm, RegistroCompradorForm
 from .models import AjustesMega, Comprador
 
 LIMITE_POR_IP = '10/m'
+LIMITE_ENLACES_POR_COMPRADOR = '20/h'
+PEDIDOS_POR_PAGINA = 20
 MENSAJE_REGISTRO = 'Si el correo puede registrarse, te enviamos un código de 6 dígitos.'
 MENSAJE_CODIGO = 'El código no es correcto o venció. Pide uno nuevo.'
 MENSAJE_ESPERA = 'Espera un minuto antes de pedir otro código.'
@@ -159,7 +166,8 @@ def cuenta(request):
         comprador.save(update_fields=['nombre', 'telefono'])
         messages.success(request, 'Guardamos tus datos.')
         return redirect('comprador_cuenta')
-    return _pagina(request, 'megasistema/comprador/cuenta.html', form=form, comprador=comprador)
+    return _pagina(request, 'megasistema/comprador/cuenta.html', form=form, comprador=comprador,
+                   vinculos=enlace.negocios_vinculados(comprador))
 
 
 @never_cache
@@ -174,3 +182,55 @@ def terminos(request):
 @require_http_methods(['GET', 'HEAD'])
 def privacidad(request):
     return _pagina(request, 'megasistema/comprador/privacidad.html', version=consentimientos.VERSION_TEXTOS)
+
+
+def clave_del_comprador(group, request):
+    """Clave del límite por comprador (además del límite por IP): cambiar de IP no reinicia los intentos."""
+    return str(request.session.get(compradores.CLAVE_SESION) or 'anonimo')
+
+
+@never_cache
+@registro_abierto
+@require_http_methods(['GET', 'HEAD', 'POST'])
+@ratelimit(group='megasistema.comprador_enlazar', key='ip', rate=LIMITE_POR_IP, method='POST', block=True)
+@ratelimit(group='megasistema.comprador_enlazar_comprador', key=clave_del_comprador,
+           rate=LIMITE_ENLACES_POR_COMPRADOR, method='POST', block=True)
+def enlazar(request, slug):
+    """Vincula la cuenta que el comprador YA tenía en un negocio: solo con las credenciales de ese negocio.
+
+    El negocio sale del slug de la URL y el comprador, de la sesión: nada de lo que mande el formulario los cambia.
+    """
+    comprador = compradores.comprador_de_la_sesion(request)
+    if comprador is None:
+        return redirect('comprador_ingresar')
+    empresa = get_object_or_404(Empresa, slug=slug)
+    if not tienda_abierta(empresa):
+        raise Http404('Página no encontrada')
+    if request.method != 'POST':
+        if enlace.vinculo_activo(comprador, empresa) is not None:
+            messages.info(request, f'Ya vinculaste tu cuenta con {empresa.nombre}.')
+            return redirect('comprador_pedidos')
+        return _pagina(request, 'megasistema/comprador/enlazar.html', empresa=empresa, error=None)
+    form = EnlazarNegocioForm(request.POST)
+    datos = form.cleaned_data if form.is_valid() else {}
+    resultado = enlace.enlazar_cuenta_existente(
+        comprador, empresa, datos.get('usuario', ''), datos.get('password', ''), bool(datos.get('acepto_enlace')))
+    if resultado.ok:
+        messages.success(request, f'Listo: ya ves los pedidos de {empresa.nombre} en tu cuenta.')
+        return redirect('comprador_pedidos')
+    return _pagina(request, 'megasistema/comprador/enlazar.html', empresa=empresa, error=resultado.mensaje)
+
+
+@never_cache
+@registro_abierto
+@require_http_methods(['GET', 'HEAD'])
+def pedidos(request):
+    """«Mis pedidos» global, solo lectura: los de las cuentas vinculadas y vigentes del comprador, de todos sus negocios."""
+    comprador = compradores.comprador_de_la_sesion(request)
+    if comprador is None:
+        return redirect('comprador_ingresar')
+    pagina = Paginator(enlace.pedidos_del_comprador(comprador), PEDIDOS_POR_PAGINA).get_page(request.GET.get('pagina'))
+    filas = [{'venta': v, 'estado': estado_para_cliente(v),
+              'url': reverse('pedido_publico', args=[v.empresa.slug, v.token]) if v.canal == 'tienda' else ''}
+             for v in pagina.object_list]
+    return _pagina(request, 'megasistema/comprador/pedidos.html', pagina=pagina, filas=filas)

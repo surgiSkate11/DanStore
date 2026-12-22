@@ -15,4 +15,6 @@ urlpatterns = [
     path('cuenta/verificar/', views_comprador.verificar, name='comprador_verificar'),
     path('cuenta/ingresar/', views_comprador.ingresar, name='comprador_ingresar'),
     path('cuenta/salir/', views_comprador.salir, name='comprador_salir'),
+    path('cuenta/pedidos/', views_comprador.pedidos, name='comprador_pedidos'),
+    path('cuenta/negocios/<slug:slug>/enlazar/', views_comprador.enlazar, name='comprador_enlazar'),
 ]

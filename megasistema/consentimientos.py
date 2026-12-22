@@ -14,32 +14,43 @@ VERSION_TEXTOS = '2026-12-22'
 FINALIDADES = [codigo for codigo, _ in ConsentimientoComprador.FINALIDADES]
 
 
-def _vigentes(comprador, finalidad):
-    return ConsentimientoComprador.objects.filter(comprador=comprador, finalidad=finalidad, revocado_en__isnull=True)
+def _vigentes(comprador, finalidad, vinculo=None):
+    return ConsentimientoComprador.objects.filter(comprador=comprador, finalidad=finalidad, vinculo=vinculo,
+                                                  revocado_en__isnull=True)
 
 
-def vigente(comprador, finalidad):
-    """True si el comprador tiene hoy ese consentimiento (otorgado y no revocado)."""
-    return _vigentes(comprador, finalidad).exists()
-
-
-def otorgar(comprador, finalidad):
-    """Registra el consentimiento con la versión actual. Si ya estaba vigente no agrega otra fila."""
+def _validar(comprador, finalidad, vinculo):
     if finalidad not in FINALIDADES:
         raise ValueError(f'Finalidad desconocida: {finalidad}')
+    # `enlace_negocio` es por negocio: siempre con el vínculo (del mismo comprador); los demás, nunca.
+    if (finalidad == ConsentimientoComprador.ENLACE_NEGOCIO) != (vinculo is not None):
+        raise ValueError('El consentimiento de enlace lleva su vínculo; los demás no.')
+    if vinculo is not None and vinculo.comprador_id != comprador.pk:
+        raise ValueError('El vínculo no es de este comprador.')
+
+
+def vigente(comprador, finalidad, vinculo=None):
+    """True si el comprador tiene hoy ese consentimiento (otorgado y no revocado). El de enlace, por vínculo."""
+    return _vigentes(comprador, finalidad, vinculo).exists()
+
+
+def otorgar(comprador, finalidad, vinculo=None):
+    """Registra el consentimiento con la versión actual. Si ya estaba vigente no agrega otra fila."""
+    _validar(comprador, finalidad, vinculo)
     with transaction.atomic():
-        existente = _vigentes(comprador, finalidad).first()
+        existente = _vigentes(comprador, finalidad, vinculo).first()
         if existente is not None:
             return existente
-        return ConsentimientoComprador.objects.create(comprador=comprador, finalidad=finalidad, version=VERSION_TEXTOS)
+        return ConsentimientoComprador.objects.create(comprador=comprador, finalidad=finalidad, vinculo=vinculo,
+                                                      version=VERSION_TEXTOS)
 
 
-def revocar(comprador, finalidad):
+def revocar(comprador, finalidad, vinculo=None):
     """Marca como revocado el consentimiento vigente. Devuelve False si no había ninguno."""
     ahora = timezone.now()
     revocado = False
     with transaction.atomic():
-        for fila in _vigentes(comprador, finalidad).select_for_update():
+        for fila in _vigentes(comprador, finalidad, vinculo).select_for_update():
             fila.revocado_en = ahora
             fila.save(update_fields=['revocado_en'])
             revocado = True
