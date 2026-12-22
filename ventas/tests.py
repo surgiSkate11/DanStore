@@ -24,6 +24,8 @@ from usuarios.models import UserProfile
 from ventas.models import ConfiguracionFactura, DetalleVenta, Venta
 from ventas.views import crear_venta
 
+MENSAJE_CEDULA_YA_REGISTRADA = 'Esa cédula o RUC ya está registrada. Revisa el número o búscalo en tus clientes.'
+
 
 class VentaFlowTests(TestCase):
     def setUp(self):
@@ -362,9 +364,9 @@ class AislamientoVentasTests(TestCase):
         self.assertVentaBIntacta()
 
     def test_comprobante_de_deuda_con_cliente_de_otra_empresa_no_muestra_sus_datos(self):
-        respuesta = self.client.get(reverse('generar_comprobante_deuda_pdf', args=['Beto Cafetero']))
-        # Sin productos separados propios con ese nombre, la vista redirige a la lista de deudas
-        self.assertRedirects(respuesta, reverse('lista_deudas'), fetch_redirect_response=False)
+        respuesta = self.client.get(reverse('generar_comprobante_deuda_pdf', args=[self.cliente_b.pk]))
+        # El cliente se busca por id solo entre los de la empresa: el ajeno da 404.
+        self.assertEqual(respuesta.status_code, 404)
         self.assertNotEqual(respuesta.get('Content-Type'), 'application/pdf')
 
     def test_crear_venta_con_producto_de_otra_empresa_no_crea_venta_ni_toca_su_stock(self):
@@ -410,7 +412,19 @@ class AislamientoVentasTests(TestCase):
         })
         self.assertEqual(respuesta.status_code, 409)
         self.assertFalse(respuesta.json()['success'])
+        self.assertEqual(respuesta.json()['error'], MENSAJE_CEDULA_YA_REGISTRADA)
         self.assertNotIn('Carlos', respuesta.content.decode())
+        self.assertNotIn('otra empresa', respuesta.content.decode().lower())
+        self.assertClienteBIntacto()
+
+    def test_factura_sin_datos_con_ruc_de_otra_empresa_avisa_generico(self):
+        respuesta = self.client.post(reverse('crear_venta'), self.datos_venta(
+            factura_sin_datos='1', ruc_cliente=self.cliente_b.ruc_cedula,
+            productos=[str(self.producto_a.pk)],
+        ), follow=True)
+        textos = ' '.join(str(m) for m in respuesta.context['messages'])
+        self.assertIn(MENSAJE_CEDULA_YA_REGISTRADA, textos)
+        self.assertNotIn('otra empresa', textos.lower())
         self.assertClienteBIntacto()
 
 
@@ -438,7 +452,7 @@ class CrearVentaRevisionGGATests(TestCase):
         self.client.force_login(self.dueno_a)
         with mock.patch.object(Cliente.objects, 'create', side_effect=IntegrityError('duplicate key value')):
             respuesta = self.client.post(reverse('crear_venta'), {
-                'action': 'crear_cliente', 'nombre': 'Nuevo', 'ruc_cedula': '4444444444',
+                'action': 'crear_cliente', 'nombre': 'Nuevo', 'ruc_cedula': '1710034065',
             })
         cuerpo = respuesta.json()
         self.assertFalse(cuerpo['success'])

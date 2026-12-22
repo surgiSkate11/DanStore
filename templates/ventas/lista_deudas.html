@@ -204,10 +204,11 @@
                                 </a>
                                 {% endif %}
                                 <!-- Botón Compartir -->
+                                {% if deuda.cliente_id %}
                                 <button type="button" 
                                    class="btn btn-outline-secondary d-flex align-items-center gap-2 shadow-sm"
                                    style="white-space: nowrap;"
-                                   data-url="{% url 'generar_comprobante_deuda_pdf' deuda.cliente %}"
+                                   data-url="{% url 'generar_comprobante_deuda_pdf' deuda.cliente_id %}"
                                    data-filename="Comprobante_Deuda.pdf"
                                    data-title="Comprobante de Deuda"
                                    data-text="{% if config.mensaje_deuda %}{{ config.mensaje_deuda }}{% else %}Hola, te adjunto el comprobante de los productos pendientes.{% endif %}"
@@ -216,7 +217,7 @@
                                     <span class="d-none d-sm-inline">Compartir</span>
                                 </button>
                                 <!-- Botón de Imprimir -->
-                                <a href="{% url 'generar_comprobante_deuda_pdf' deuda.cliente %}" 
+                                <a href="{% url 'generar_comprobante_deuda_pdf' deuda.cliente_id %}" 
                                    target="_blank"
                                    class="btn btn-outline-primary d-flex align-items-center gap-2 shadow-sm"
                                    style="white-space: nowrap;">
@@ -224,6 +225,7 @@
                                     <span class="d-none d-sm-inline">Descargar PDF</span>
                                     <span class="d-inline d-sm-none">PDF</span>
                                 </a>
+                                {% endif %}
                             </div>
                         </div>
                     </div>
