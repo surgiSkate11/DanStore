@@ -22,6 +22,12 @@ from .models import Referido
 CLAVE = 'Clave-segura-123'
 
 
+def cedula_valida(base):
+    """Completa 9 dígitos con el verificador: el alta en caja valida la cédula (Compra robusta T2)."""
+    from clientes.validadores import es_cedula_valida
+    return next(base + str(d) for d in range(10) if es_cedula_valida(base + str(d)))
+
+
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])  # pruebas más rápidas
 class Base(TestCase):
     def setUp(self):
@@ -36,7 +42,7 @@ class Base(TestCase):
         self.contador += 1
         return crear_cuenta(empresa or self.empresa, nombre, f'09911{self.contador:05d}',
                             f'persona{self.contador}-{(empresa or self.empresa).slug}@example.com', CLAVE,
-                            cedula=f'01{self.contador:08d}')
+                            cedula=cedula_valida(f'01{self.contador:07d}'))
 
     def nivel(self, **extra):
         datos = dict(nombre='Plata', evento='verificacion', cantidad=2, tipo_premio='productos', valor='',

@@ -337,7 +337,7 @@ class AltaEnCajaTests(BaseVistas):
         super().setUp()
         self.client.force_login(self.dueno)
 
-    def crear(self, cedula='0955555555', **extra):
+    def crear(self, cedula='0955555552', **extra):
         datos = {'nombre': 'Carlos Caja', 'tipo_identificacion': 'cedula', 'ruc_cedula': cedula,
                  'email': '', 'telefono': '', 'direccion': '', 'notas': '', **extra}
         return self.client.post(reverse('crear_cliente'), datos, follow=True)
@@ -347,7 +347,7 @@ class AltaEnCajaTests(BaseVistas):
 
     def test_el_codigo_del_referidor_vincula_a_la_cuenta_recien_creada(self):
         respuesta = self.crear(codigo_referido=self.codigo.lower())
-        cuenta = CuentaCliente.objects.get(empresa=self.empresa, cedula='0955555555')
+        cuenta = CuentaCliente.objects.get(empresa=self.empresa, cedula='0955555552')
         referido = Referido.objects.get(referido=cuenta)
         self.assertEqual((referido.referidor, referido.origen, referido.estado, referido.huella),
                          (self.referidor, 'caja', 'valido', ''))
@@ -356,7 +356,7 @@ class AltaEnCajaTests(BaseVistas):
     def test_sin_codigo_no_se_crea_referido(self):
         self.crear()
         self.assertEqual(Referido.objects.count(), 0)
-        self.assertTrue(CuentaCliente.objects.filter(cedula='0955555555').exists())
+        self.assertTrue(CuentaCliente.objects.filter(cedula='0955555552').exists())
 
     def test_una_cuenta_que_ya_existia_no_se_vincula(self):
         existente = self.cuenta('Ya tenia cuenta')
@@ -367,9 +367,9 @@ class AltaEnCajaTests(BaseVistas):
 
     def test_un_codigo_invalido_no_impide_crear_al_cliente(self):
         for i, codigo in enumerate(['ZZZZZZZZ', 'basura!!', 'x' * 300]):
-            respuesta = self.crear(cedula=f'09000000{i:02d}', codigo_referido=codigo)
+            respuesta = self.crear(cedula=('0900000001', '0900000019', '0900000027')[i], codigo_referido=codigo)
             self.assertIn('El código de referido no es válido en esta tienda.', self.textos(respuesta))
-            self.assertTrue(CuentaCliente.objects.filter(cedula=f'09000000{i:02d}').exists())
+            self.assertTrue(CuentaCliente.objects.filter(cedula=('0900000001', '0900000019', '0900000027')[i]).exists())
         self.assertEqual(Referido.objects.count(), 0)
 
     def test_el_codigo_de_otra_empresa_no_vincula(self):
@@ -394,7 +394,7 @@ class AltaEnCajaTests(BaseVistas):
 
     def test_el_referido_de_caja_cuenta_al_verificar_su_correo(self):
         self.crear(codigo_referido=self.codigo)
-        cuenta = CuentaCliente.objects.get(cedula='0955555555')
+        cuenta = CuentaCliente.objects.get(cedula='0955555552')
         with mock.patch('clientes.verificacion.enviar_transaccional', return_value=True):
             verificacion.enviar_codigo(cuenta, 'carlos@example.com')
         cuenta.refresh_from_db()
@@ -403,7 +403,7 @@ class AltaEnCajaTests(BaseVistas):
         self.assertIsNotNone(Referido.objects.get(referido=cuenta).verificado_en)
 
     def test_crear_el_cliente_sigue_funcionando_como_antes(self):
-        respuesta = self.crear(cedula='0966666666', nombre='Pedro Previo')
-        self.assertTrue(Cliente.objects.filter(ruc_cedula='0966666666').exists())
+        respuesta = self.crear(cedula='0926666660', nombre='Pedro Previo')
+        self.assertTrue(Cliente.objects.filter(ruc_cedula='0926666660').exists())
         self.assertIn('Cliente "Pedro Previo" creado exitosamente.', self.textos(respuesta))
         self.assertEqual(Referido.objects.count(), 0)
