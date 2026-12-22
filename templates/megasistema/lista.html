@@ -15,6 +15,8 @@
             <span class="badge rounded-pill {% if directorio_publico %}text-bg-success{% else %}text-bg-secondary{% endif %} fs-6">
                 Directorio {% if directorio_publico %}abierto{% else %}apagado (piloto cerrado){% endif %}
             </span>
+            <a class="btn btn-outline-secondary rounded-pill" href="{% url 'explorar_inicio' %}"><i class="bi bi-eye me-1" aria-hidden="true"></i>Vista previa del directorio</a>
+            <a class="btn btn-outline-secondary rounded-pill" href="{% url 'mega_vista_cliente' %}"><i class="bi bi-person-badge me-1" aria-hidden="true"></i>Vista del cliente</a>
             <a class="btn btn-outline-secondary rounded-pill" href="{% url 'mega_historial' %}"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Historial</a>
             <a class="btn btn-outline-secondary rounded-pill" href="{% url 'saas_listar_registros' 'megasistema' 'categoriamega' %}"><i class="bi bi-tags me-1" aria-hidden="true"></i>Categorías</a>
         </div>
@@ -79,7 +81,7 @@
                         <td>
                             {% for faltante in fila.faltantes %}<span class="badge text-bg-warning me-1">{% if faltante.codigo == 'horario' %}Horario{% else %}Productos{% endif %}</span>{% empty %}<span class="text-muted small">Completo</span>{% endfor %}
                         </td>
-                        <td class="text-end pe-4"><a class="btn btn-sm btn-light border rounded-pill" href="{% url 'mega_ficha' fila.empresa.pk %}">Ver ficha</a></td>
+                        <td class="text-end pe-4"><a class="btn btn-sm btn-light border rounded-pill" href="{% url 'mega_ficha' fila.empresa.pk %}">Ver ficha</a> <a class="btn btn-sm btn-light border rounded-pill" href="{% url 'mega_vista_cliente' fila.empresa.pk %}" title="Vista del cliente (solo lectura)"><i class="bi bi-person-badge" aria-hidden="true"></i><span class="visually-hidden">Vista del cliente de {{ fila.empresa.nombre }}</span></a></td>
                     </tr>
                     {% empty %}
                     <tr><td colspan="6" class="text-center text-muted py-5">No hay negocios que coincidan con la búsqueda.</td></tr>

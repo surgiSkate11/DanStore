@@ -8,7 +8,9 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.models import User
-from django.db import connection
+from unittest import mock
+
+from django.db import IntegrityError, connection
 from django.test import Client, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -63,7 +65,9 @@ class BaseMega(TestCase):
     def mensajes(self, respuesta):
         """Textos de los toasts que la página pinta con showDjangoToast (el aviso general del sistema)."""
         html = respuesta.content.decode()
-        return [t.encode().decode('unicode_escape') for t in re.findall(r"showDjangoToast\('([^']*)', '[^']*'\)", html)]
+        # escapejs deja los acentos tal cual y solo escapa comillas, <, > y similares como \uXXXX
+        return [re.sub(r'\\u([0-9A-Fa-f]{4})', lambda m: chr(int(m.group(1), 16)), t)
+                for t in re.findall(r"showDjangoToast\('([^']*)', '[^']*'\)", html)]
 
 
 class ModelosTests(BaseMega):
@@ -522,8 +526,11 @@ class FichaTests(BaseMega):
         inactiva = CategoriaMega.objects.create(nombre='Vieja', slug='vieja', activa=False)
         self.entrar()
         for valor in (inactiva.pk, 9999, 'abc'):
-            self.client.post(reverse('mega_ficha_categoria', args=[self.empresa.pk]), {'categoria': valor})
-            self.assertIsNone(getattr(FichaMega.objects.filter(empresa=self.empresa).first(), 'categoria', None))
+            respuesta = self.client.post(reverse('mega_ficha_categoria', args=[self.empresa.pk]), {'categoria': valor})
+            self.assertRedirects(respuesta, reverse('mega_ficha', args=[self.empresa.pk]),
+                                 fetch_redirect_response=False)
+            self.assertIn('Elige una categoría válida.', self.mensajes(self.client.get(respuesta['Location'])))
+            self.assertFalse(FichaMega.objects.filter(empresa=self.empresa).exists())
 
     def test_categoria_solo_por_post(self):
         self.entrar()
@@ -794,3 +801,148 @@ class RobustezTests(BaseMega):
         respuesta = self.client.post(reverse('mega_ficha_categoria', args=[self.empresa.pk]), {'categoria': '²'})
         self.assertEqual(respuesta.status_code, 302)
         self.assertFalse(FichaMega.objects.filter(empresa=self.empresa, categoria__isnull=False).exists())
+
+
+class CarrerasTests(BaseMega):
+    """T3 (S6): doble POST en una ficha nueva y guardar_categoria nunca duplican ni dan 500."""
+
+    MENSAJE_ACTIVAR = ('Otro cambio simultáneo en este negocio impidió completar la operación. '
+                       'Revisa el historial e inténtalo de nuevo.')
+    MENSAJE_CATEGORIA = 'No se pudo guardar la categoría porque otro cambio se hizo al mismo tiempo. Inténtalo de nuevo.'
+
+    def rival_activa(self, empresa):
+        """Lo que habría dejado el otro POST ya confirmado: ficha activa y su CambioMega."""
+        with escritura_del_servicio():
+            FichaMega.objects.create(empresa=empresa, activo=True)
+            CambioMega.objects.create(
+                empresa=empresa, empresa_nombre=empresa.nombre, empresa_slug=empresa.slug,
+                usuario=self.superadmin, usuario_nombre='super', accion='activar', motivo='Rival')
+
+    def carrera(self, empresa, rival=True, integridad=False):
+        """Parche de get_or_create: el otro POST se confirma justo cuando este busca/crea la ficha.
+
+        Con `integridad`, además, la creación choca con la unicidad (IntegrityError); en ese caso el rival ya
+        estaba confirmado antes de empezar, porque el savepoint del choque descartaría lo que escribiera después.
+        """
+        if rival and integridad:
+            self.rival_activa(empresa)
+            rival = False
+        original = FichaMega.objects.get_or_create
+        pendiente = [True]
+
+        def lado(*args, **kwargs):
+            if pendiente[0]:
+                pendiente[0] = False
+                if rival:
+                    self.rival_activa(empresa)
+                if integridad:
+                    raise IntegrityError('duplicate key value violates unique constraint')
+            return original(*args, **kwargs)
+        return mock.patch.object(FichaMega.objects, 'get_or_create', side_effect=lado)
+
+    def test_ficha_nueva_con_rival_ya_confirmado_deja_un_solo_cambio(self):
+        with self.carrera(self.empresa):
+            resultado = activacion.cambiar(self.empresa, self.superadmin, True, 'Piloto')
+        self.assertFalse(resultado.ok)
+        self.assertEqual(resultado.mensaje, 'El negocio ya está activo en el mega sistema.')
+        self.assertEqual(list(CambioMega.objects.values_list('motivo', flat=True)), ['Rival'])
+        self.assertTrue(FichaMega.objects.get(empresa=self.empresa).activo)
+
+    def test_choque_de_unicidad_al_crear_la_ficha_no_duplica_ni_revienta(self):
+        with self.carrera(self.empresa, integridad=True):
+            resultado = activacion.cambiar(self.empresa, self.superadmin, True, 'Piloto')
+        self.assertFalse(resultado.ok)
+        self.assertEqual(resultado.mensaje, 'El negocio ya está activo en el mega sistema.')
+        self.assertEqual(CambioMega.objects.count(), 1)
+
+    def test_choque_sin_ficha_visible_devuelve_mensaje_claro_y_no_registra(self):
+        with self.carrera(self.empresa, rival=False, integridad=True):
+            resultado = activacion.cambiar(self.empresa, self.superadmin, True, 'Piloto')
+        self.assertFalse(resultado.ok)
+        self.assertEqual(resultado.mensaje, self.MENSAJE_ACTIVAR)
+        self.assertEqual(CambioMega.objects.count(), 0)
+        self.assertFalse(FichaMega.objects.filter(empresa=self.empresa).exists())
+
+    def test_doble_post_por_vista_registra_un_solo_cambio_y_responde_302(self):
+        self.entrar()
+        with self.carrera(self.empresa, integridad=True):
+            respuesta = self.pedir('mega_activar', self.empresa.pk, motivo='Piloto')
+        self.assertRedirects(respuesta, reverse('mega_ficha', args=[self.empresa.pk]),
+                             fetch_redirect_response=False)
+        self.assertEqual(CambioMega.objects.count(), 1)
+        self.assertIn('El negocio ya está activo en el mega sistema.',
+                      self.mensajes(self.client.get(respuesta['Location'])))
+
+    def test_choque_por_vista_sin_ficha_muestra_el_toast_claro(self):
+        self.entrar()
+        with self.carrera(self.empresa, rival=False, integridad=True):
+            respuesta = self.pedir('mega_activar', self.empresa.pk, motivo='Piloto')
+        self.assertRedirects(respuesta, reverse('mega_ficha', args=[self.empresa.pk]),
+                             fetch_redirect_response=False)
+        self.assertIn(self.MENSAJE_ACTIVAR, self.mensajes(self.client.get(respuesta['Location'])))
+        self.assertEqual(CambioMega.objects.count(), 0)
+
+    def test_un_intento_bloqueado_no_deja_ficha_vacia(self):
+        empresa, _ = crear_negocio('bloqueada', horario=False)
+        resultado = activacion.cambiar(empresa, self.superadmin, True, 'Piloto')
+        self.assertFalse(resultado.ok)
+        self.assertFalse(FichaMega.objects.filter(empresa=empresa).exists())
+        self.assertEqual(CambioMega.objects.count(), 0)
+
+    def test_un_intento_bloqueado_conserva_la_categoria_de_una_ficha_existente(self):
+        categoria = CategoriaMega.objects.create(nombre='Comida', slug='comida')
+        FichaMega.objects.create(empresa=self.empresa, categoria=categoria)
+        AjustesTienda.objects.filter(empresa=self.empresa).update(horario_confirmado_en=None)
+        self.assertFalse(activacion.cambiar(self.empresa, self.superadmin, True, 'Piloto').ok)
+        self.assertEqual(FichaMega.objects.get(empresa=self.empresa).categoria, categoria)
+
+    def test_guardar_categoria_con_choque_en_ficha_nueva_responde_302_con_mensaje(self):
+        categoria = CategoriaMega.objects.create(nombre='Comida', slug='comida')
+        self.entrar()
+        with mock.patch.object(FichaMega, 'save', side_effect=IntegrityError('duplicate key')):
+            respuesta = self.client.post(reverse('mega_ficha_categoria', args=[self.empresa.pk]),
+                                         {'categoria': categoria.pk})
+        self.assertRedirects(respuesta, reverse('mega_ficha', args=[self.empresa.pk]),
+                             fetch_redirect_response=False)
+        self.assertIn(self.MENSAJE_CATEGORIA, self.mensajes(self.client.get(respuesta['Location'])))
+        self.assertFalse(FichaMega.objects.filter(empresa=self.empresa).exists())
+
+    def test_guardar_categoria_con_choque_en_ficha_existente_responde_302_con_mensaje(self):
+        categoria = CategoriaMega.objects.create(nombre='Comida', slug='comida')
+        FichaMega.objects.create(empresa=self.empresa)
+        self.entrar()
+        with mock.patch.object(FichaMega, 'save', side_effect=IntegrityError('fk')):
+            respuesta = self.client.post(reverse('mega_ficha_categoria', args=[self.empresa.pk]),
+                                         {'categoria': categoria.pk})
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn(self.MENSAJE_CATEGORIA, self.mensajes(self.client.get(respuesta['Location'])))
+        self.assertIsNone(FichaMega.objects.get(empresa=self.empresa).categoria)
+
+    def test_guardar_categoria_ficha_creada_por_otro_en_el_mismo_instante(self):
+        categoria = CategoriaMega.objects.create(nombre='Comida', slug='comida')
+        self.entrar()
+        original = FichaMega.objects.get_or_create
+        veces = []
+
+        def lado(*args, **kwargs):
+            if not veces:
+                veces.append(1)
+                FichaMega.objects.create(empresa=self.empresa)  # el otro POST ya la creó
+            return original(*args, **kwargs)
+        with mock.patch.object(FichaMega.objects, 'get_or_create', side_effect=lado):
+            respuesta = self.client.post(reverse('mega_ficha_categoria', args=[self.empresa.pk]),
+                                         {'categoria': categoria.pk})
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(FichaMega.objects.filter(empresa=self.empresa).count(), 1)
+        self.assertEqual(FichaMega.objects.get(empresa=self.empresa).categoria, categoria)
+
+    def test_guardar_categoria_sigue_funcionando_sin_choque(self):
+        categoria = CategoriaMega.objects.create(nombre='Comida', slug='comida')
+        self.entrar()
+        ruta = reverse('mega_ficha_categoria', args=[self.empresa.pk])
+        respuesta = self.client.post(ruta, {'categoria': categoria.pk})
+        self.assertIn('Categoría guardada.', self.mensajes(self.client.get(respuesta['Location'])))
+        self.assertEqual(FichaMega.objects.get(empresa=self.empresa).categoria, categoria)
+        self.client.post(ruta, {'categoria': ''})  # quitar la categoría
+        self.assertIsNone(FichaMega.objects.get(empresa=self.empresa).categoria)
+        self.assertEqual(CambioMega.objects.count(), 0)
