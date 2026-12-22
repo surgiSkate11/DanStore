@@ -47,7 +47,7 @@
         <div class="col-12">
             <label for="id_codigo_referido" class="form-label fw-semibold">Código de quien lo recomendó <span class="text-muted fw-normal">(opcional)</span></label>
             <input type="text" name="codigo_referido" id="id_codigo_referido" class="form-control" maxlength="40" autocomplete="off" placeholder="Ej: K7QMX2PA" value="{{ request.POST.codigo_referido }}">
-            <div class="form-text">Solo se aplica si el cliente es nuevo en la tienda.</div>
+            <div class="form-text">Solo aplica a clientes nuevos.</div>
         </div>
         {% endif %}
     </div>

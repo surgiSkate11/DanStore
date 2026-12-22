@@ -19,7 +19,7 @@
         <h1 class="h4 fw-bold mb-0"><i class="bi bi-bank text-primary me-2"></i>Cuentas bancarias</h1>
         <a href="{% url 'configuracion_tienda' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Volver al diseño de la tienda</a>
     </div>
-    <p class="text-muted small">Cuentas donde tus clientes pagan por transferencia. Solo se muestran las activas.</p>
+    <p class="text-muted small">Cuentas para pagos por transferencia. Solo se muestran las activas.</p>
 
     <div class="row g-3">
         <div class="col-12 col-lg-7">
@@ -72,7 +72,7 @@
         <div class="col-12 col-lg-5">
             <div class="cuentas-card mb-3">
                 <h2 class="h6 fw-bold mb-2"><i class="bi bi-qr-code me-1"></i> QR de pago (opcional)</h2>
-                <p class="text-muted small">Sube el QR de Deuna o de tu banco para que tus clientes paguen escaneándolo. Se muestra junto a tus cuentas cuando pagan por transferencia.</p>
+                <p class="text-muted small">Sube tu QR de Deuna o de tu banco. Se muestra junto a tus cuentas al pagar por transferencia.</p>
                 {% if qr_pago %}
                 <img src="{{ qr_pago.url }}" alt="QR de pago actual" class="img-fluid border rounded mb-2" style="max-height: 200px; background:#fff;">
                 {% endif %}
