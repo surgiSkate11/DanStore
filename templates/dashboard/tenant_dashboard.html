@@ -158,7 +158,7 @@
     <div class="ds-setup-banner mb-4">
         <div>
             <strong><i class="bi bi-rocket-takeoff"></i> Configura tu tienda (falta{{ configuracion.faltan_obligatorios|pluralize:"n" }} {{ configuracion.faltan_obligatorios }} paso{{ configuracion.faltan_obligatorios|pluralize }} obligatorio{{ configuracion.faltan_obligatorios|pluralize }})</strong>
-            <div class="small">Completa lo obligatorio para empezar a vender. Toma pocos minutos.</div>
+            <div class="small">Completa lo obligatorio para empezar a vender.</div>
         </div>
         <a href="{% url 'configuracion_inicial' %}" class="ds-btn">Completar configuración</a>
     </div>
@@ -246,7 +246,7 @@
         <div class="ds-card-head">
             <div>
                 <h3 class="ds-section" id="tableroPedidosTitulo"><i class="bi bi-kanban text-primary"></i> Pedidos de hoy</h3>
-                <p class="ds-section-hint">Por estado, solo los de hoy. Las acciones están en el panel de pedidos.</p>
+                <p class="ds-section-hint">Por estado, solo los de hoy.</p>
             </div>
             <a href="{% url 'panel_pedidos' %}" class="ds-btn">Panel de pedidos</a>
         </div>
@@ -330,7 +330,7 @@
                     {% endfor %}
                 </ul>
                 {% else %}
-                <div class="ds-empty ds-empty--ok inicio-stock-vacio"><i class="bi bi-check2-circle" aria-hidden="true"></i><span>Todo el inventario tiene stock suficiente</span><small>Aquí aparecerán los productos que se estén acabando.</small></div>
+                <div class="ds-empty ds-empty--ok inicio-stock-vacio"><i class="bi bi-check2-circle" aria-hidden="true"></i><span>Todo el inventario tiene stock suficiente</span><small>Aquí verás los que se estén acabando.</small></div>
                 {% endif %}
             </div>
         </div>
