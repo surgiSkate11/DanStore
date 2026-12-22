@@ -94,7 +94,7 @@ class PantallaTests(Base):
         self.camiseta.delete()
         respuesta = self.client.get(reverse('programa_referidos'))
         self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, 'ya no existe en tu tienda')
+        self.assertContains(respuesta, 'Este producto ya no existe: quítalo')
 
     def test_el_menu_tiene_el_grupo_referidos_y_marca_la_pagina(self):
         respuesta = self.client.get(reverse('programa_referidos'))

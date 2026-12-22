@@ -7,14 +7,14 @@
 {% localize off %}
 <div class="container-fluid px-4" style="max-width: 980px;">
     <h1 class="h3 mb-1"><i class="bi bi-people" aria-hidden="true"></i> Programa de referidos</h1>
-    <p class="text-muted">Tus clientes invitan a sus amigos y ganan premios por niveles. Aquí defines las reglas.</p>
+    <p class="text-muted">Tus clientes invitan amigos y ganan premios por niveles.</p>
 
     <div class="card mb-4">
         <div class="card-body d-flex flex-wrap align-items-center gap-3">
             <div class="flex-grow-1">
                 <span class="fw-semibold">Estado del programa:</span>
                 <span class="badge {% if programa.estado == 'activo' %}text-bg-success{% elif programa.estado == 'pausado' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ programa.get_estado_display }}</span>
-                <div class="form-text">Pausar o terminar el programa no afecta los premios que tus clientes ya ganaron.</div>
+                <div class="form-text">Pausar o terminar no afecta los premios ya ganados.</div>
             </div>
             {% if 'editar' in permisos.referidos %}
             <form method="post" action="{% url 'estado_programa_referidos' %}" class="d-flex flex-wrap gap-2">
@@ -27,7 +27,7 @@
                 {% endif %}
                 {% if programa.estado != 'terminado' %}
                 <button type="submit" name="accion" value="terminar" class="btn btn-outline-danger"
-                        data-confirmar="¿Terminar el programa? Tus clientes dejarán de acumular referidos. Los premios ya ganados no se pierden.">Terminar</button>
+                        data-confirmar="¿Terminar el programa? Dejarán de acumularse referidos; los premios ganados se conservan.">Terminar</button>
                 {% endif %}
             </form>
             {% endif %}
@@ -39,7 +39,7 @@
         {% csrf_token %}
         <fieldset{% if not 'editar' in permisos.referidos %} disabled{% endif %}>
             <h2 class="h5">Niveles de premio</h2>
-            <p class="text-muted small">Hasta {{ max_niveles }} niveles. Los niveles ganados no se pierden si cambias las reglas.</p>
+            <p class="text-muted small">Hasta {{ max_niveles }} niveles. Los niveles ganados se conservan al cambiar las reglas.</p>
             <div id="niveles">
                 {% for nivel in niveles %}{% include 'referidos/_nivel.html' with indice=forloop.counter0 numero=forloop.counter %}{% endfor %}
             </div>
