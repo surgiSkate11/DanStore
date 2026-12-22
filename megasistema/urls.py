@@ -6,6 +6,7 @@ from . import views, views_cliente
 urlpatterns = [
     path('', views.lista, name='mega_lista'),
     path('historial/', views.historial, name='mega_historial'),
+    path('directorio/', views.directorio, name='mega_directorio'),
     path('vista-cliente/', views_cliente.vista_cliente, name='mega_vista_cliente'),
     path('vista-cliente/<int:empresa_id>/', views_cliente.vista_cliente, name='mega_vista_cliente'),
     path('<int:empresa_id>/', views.ficha, name='mega_ficha'),

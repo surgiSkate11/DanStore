@@ -12,15 +12,32 @@
             <p class="text-muted mb-0">Activa o desactiva cada negocio. Cada cambio queda registrado con quién, cuándo y por qué.</p>
         </div>
         <div class="d-flex flex-wrap gap-2 align-items-center">
-            <span class="badge rounded-pill {% if directorio_publico %}text-bg-success{% else %}text-bg-secondary{% endif %} fs-6">
-                Directorio {% if directorio_publico %}abierto{% else %}apagado (piloto cerrado){% endif %}
-            </span>
             <a class="btn btn-outline-secondary rounded-pill" href="{% url 'explorar_inicio' %}"><i class="bi bi-eye me-1" aria-hidden="true"></i>Vista previa del directorio</a>
             <a class="btn btn-outline-secondary rounded-pill" href="{% url 'mega_vista_cliente' %}"><i class="bi bi-person-badge me-1" aria-hidden="true"></i>Vista del cliente</a>
             <a class="btn btn-outline-secondary rounded-pill" href="{% url 'mega_historial' %}"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Historial</a>
             <a class="btn btn-outline-secondary rounded-pill" href="{% url 'saas_listar_registros' 'megasistema' 'categoriamega' %}"><i class="bi bi-tags me-1" aria-hidden="true"></i>Categorías</a>
         </div>
     </div>
+
+    <section class="mega-header" aria-labelledby="mega-directorio-titulo">
+        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+            <div>
+                <h2 class="fs-5 fw-bold mb-1" id="mega-directorio-titulo">
+                    <span class="badge rounded-pill {% if directorio_publico %}text-bg-success{% else %}text-bg-secondary{% endif %}">{% if directorio_publico %}Directorio abierto al público{% else %}Directorio cerrado al público{% endif %}</span>
+                </h2>
+                <p class="text-muted small mb-0">{% if directorio_publico %}Cualquier persona puede ver /explorar/. Al cerrarlo vuelve a verlo solo el superadmin.{% else %}Es un piloto cerrado: solo el superadmin ve /explorar/ hasta que lo abras.{% endif %} Cada cambio queda en el historial con quién, cuándo y motivo.</p>
+            </div>
+            <form method="post" action="{% url 'mega_directorio' %}" class="d-flex flex-column flex-sm-row gap-2 align-items-sm-end">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="{% if directorio_publico %}cerrar{% else %}abrir{% endif %}">
+                <div>
+                    <label for="mega-directorio-motivo" class="form-label small text-muted mb-1">Motivo (obligatorio)</label>
+                    <input id="mega-directorio-motivo" type="text" name="motivo" class="form-control" required maxlength="500" placeholder="Por qué lo {% if directorio_publico %}cierras{% else %}abres{% endif %}">
+                </div>
+                <button type="submit" class="btn {% if directorio_publico %}btn-outline-danger{% else %}btn-primary{% endif %} rounded-pill">{% if directorio_publico %}Cerrar directorio{% else %}Abrir directorio{% endif %}</button>
+            </form>
+        </div>
+    </section>
 
     <form method="get" action="{% url 'mega_lista' %}" class="mega-header row g-2 align-items-end" role="search">
         <div class="col-12 col-md-4">

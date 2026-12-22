@@ -126,6 +126,19 @@ def desactivar(request, empresa_id):
 
 @solo_superadmin
 @require_POST
+def directorio(request):
+    """Abre o cierra el directorio al público (`AjustesMega.publico`) con motivo; queda en el historial global."""
+    accion = request.POST.get('accion')
+    if accion not in ('abrir', 'cerrar'):
+        messages.error(request, 'Elige si quieres abrir o cerrar el directorio.')
+        return redirect('mega_lista')
+    resultado = activacion.cambiar_directorio(request.user, accion == 'abrir', request.POST.get('motivo'))
+    (messages.success if resultado.ok else messages.error)(request, resultado.mensaje)
+    return redirect('mega_lista')
+
+
+@solo_superadmin
+@require_POST
 def guardar_categoria(request, empresa_id):
     """Asigna (o quita) la categoría de la ficha. No toca `activo` ni el historial."""
     empresa = get_object_or_404(Empresa, pk=empresa_id)

@@ -31,7 +31,8 @@ def _autorizado():
 
 
 MENSAJE_ACTIVO_RESERVADO = 'El estado activo solo cambia desde la ficha del negocio (activacion.cambiar).'
-MENSAJE_HISTORIAL_RESERVADO = 'El historial del mega sistema solo se agrega desde la activación de un negocio.'
+MENSAJE_HISTORIAL_RESERVADO = 'El historial del mega sistema solo se agrega desde la activación de un negocio o del directorio.'
+MENSAJE_PUBLICO_RESERVADO = 'El directorio solo se abre o se cierra desde el mega sistema (activacion.cambiar_directorio).'
 
 
 class CategoriaMega(models.Model):
@@ -52,11 +53,39 @@ class CategoriaMega(models.Model):
         return self.nombre
 
 
+class AjustesMegaQuerySet(models.QuerySet):
+    """Bloquea, fuera del servicio, los cambios masivos que abrirían o cerrarían el directorio sin dejar registro."""
+
+    def update(self, **kwargs):
+        if 'publico' in kwargs and not _autorizado():
+            raise ValueError(MENSAJE_PUBLICO_RESERVADO)
+        return super().update(**kwargs)
+
+    def bulk_create(self, objs, *args, **kwargs):
+        objs = list(objs)
+        if any(o.publico for o in objs) and not _autorizado():
+            raise ValueError(MENSAJE_PUBLICO_RESERVADO)
+        return super().bulk_create(objs, *args, **kwargs)
+
+    def bulk_update(self, objs, fields, *args, **kwargs):
+        if 'publico' in fields and not _autorizado():
+            raise ValueError(MENSAJE_PUBLICO_RESERVADO)
+        return super().bulk_update(objs, fields, *args, **kwargs)
+
+    def delete(self):
+        # Borrar la fila abierta cerraría el directorio sin registro.
+        if not _autorizado() and self.filter(publico=True).exists():
+            raise ValueError(MENSAJE_PUBLICO_RESERVADO)
+        return super().delete()
+
+
 class AjustesMega(models.Model):
-    """Interruptor de lanzamiento (una sola fila). F1 no expone el directorio: `publico` nace en False."""
+    """Interruptor de lanzamiento (una sola fila). `publico` nace en False y solo cambia con `activacion.cambiar_directorio()`."""
     publico = models.BooleanField('Directorio público', default=False,
                                   help_text='Apagado = piloto cerrado: el directorio no se muestra al público.')
     actualizado_en = models.DateTimeField(auto_now=True)
+
+    objects = AjustesMegaQuerySet.as_manager()
 
     class Meta:
         verbose_name = 'ajustes del mega sistema'
@@ -64,6 +93,23 @@ class AjustesMega(models.Model):
 
     def __str__(self):
         return 'Ajustes del mega sistema'
+
+    def save(self, *args, **kwargs):
+        # `publico` solo cambia dentro de `activacion.cambiar_directorio`: una fila nueva nace cerrada y, si la
+        # fila ya existe (aunque la instancia sea nueva con la misma pk), el valor guardado en la base es el que manda.
+        campos = kwargs.get('update_fields')
+        if (campos is None or 'publico' in campos) and not _autorizado():
+            guardado = (type(self).objects.filter(pk=self.pk).values_list('publico', flat=True).first()
+                        if self.pk is not None else None)
+            cambia = bool(self.publico) if guardado is None else guardado != self.publico
+            if cambia:
+                raise ValueError(MENSAJE_PUBLICO_RESERVADO)
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self.publico and not _autorizado():
+            raise ValueError(MENSAJE_PUBLICO_RESERVADO)
+        return super().delete(*args, **kwargs)
 
     @classmethod
     def de(cls):
@@ -159,20 +205,26 @@ class CambioMegaQuerySet(models.QuerySet):
 
 
 class CambioMega(models.Model):
-    """Registro global de activaciones y desactivaciones. Solo se agrega: no se edita ni se borra.
+    """Registro global de activaciones/desactivaciones de negocios y de aperturas/cierres del directorio.
+
+    Solo se agrega: no se edita ni se borra.
 
     Guarda copias del nombre de la empresa y del usuario para que el historial sobreviva a su borrado.
     """
-    ACCIONES = [('activar', 'Activar'), ('desactivar', 'Desactivar')]
+    ACCIONES = [('activar', 'Activar'), ('desactivar', 'Desactivar'),
+                ('abrir_directorio', 'Abrir el directorio'), ('cerrar_directorio', 'Cerrar el directorio')]
+    ACCIONES_DE_DIRECTORIO = ('abrir_directorio', 'cerrar_directorio')
+    NOMBRE_DEL_DIRECTORIO = 'Directorio del mega sistema'
 
+    # Los cambios del directorio no pertenecen a un negocio: `empresa` queda en null y el slug vacío.
     empresa = models.ForeignKey('empresas.Empresa', on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name='cambios_mega')
     empresa_nombre = models.CharField('Negocio', max_length=200)
-    empresa_slug = models.SlugField('Dirección del negocio', max_length=200)
+    empresa_slug = models.SlugField('Dirección del negocio', max_length=200, blank=True)
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name='cambios_mega')
     usuario_nombre = models.CharField('Quién', max_length=150, blank=True)
-    accion = models.CharField('Acción', max_length=12, choices=ACCIONES)
+    accion = models.CharField('Acción', max_length=20, choices=ACCIONES)
     motivo = models.TextField('Motivo')
     plan_nombre = models.CharField('Plan', max_length=50, blank=True)
     creado = models.DateTimeField('Cuándo', auto_now_add=True, db_index=True)
