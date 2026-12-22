@@ -246,7 +246,7 @@
                 <div class="sa-title-icon" aria-hidden="true"><i class="bi bi-trophy-fill"></i></div>
                 <div>
                     <h1 class="sa-title">Sorteos</h1>
-                    <p class="sa-sub">Crea sorteos, configura sus premios y juégalos en vivo con tus clientes.</p>
+                    <p class="sa-sub">Crea sorteos y juégalos en vivo.</p>
                 </div>
             </div>
             <div class="sa-resumen" aria-label="Resumen de sorteos">
@@ -264,7 +264,7 @@
         <div>
             <div class="sa-hero-kicker"><i class="bi bi-broadcast" aria-hidden="true"></i> Listo para el show</div>
             <h2 class="sa-hero-title">{{ destacado.nombre }}</h2>
-            <p class="sa-hero-text">{{ destacado.cantidad_participantes }} participantes y {{ destacado.sorteo_premios.count }} premios. Se abre en una pantalla pensada para proyectar en vivo.</p>
+            <p class="sa-hero-text">{{ destacado.cantidad_participantes }} participantes y {{ destacado.sorteo_premios.count }} premios.</p>
         </div>
         <a href="{% url 'ejecutar_sorteo' destacado.id %}" class="sa-hero-btn">
             <i class="bi bi-play-fill fs-5" aria-hidden="true"></i> Jugar sorteo
@@ -340,7 +340,7 @@
         <div class="empty-state">
             <div class="empty-state-icon"><i class="bi bi-bullseye" aria-hidden="true"></i></div>
             <h4 class="mb-2">No hay sorteos activos</h4>
-            <p class="text-muted mb-4">Crea tu primer sorteo, súmale premios y juégalo en vivo con tus clientes.</p>
+            <p class="text-muted mb-4">Crea tu primer sorteo y súmale premios.</p>
             <a href="{% url 'crear_sorteo' %}" class="btn btn-primary btn-lg">
                 <i class="bi bi-plus-circle" aria-hidden="true"></i> Nuevo sorteo
             </a>

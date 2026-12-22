@@ -197,7 +197,7 @@
                             <div class="sa-vacio" id="mensajeVacio">
                                 <div class="sa-vacio-icono"><i class="bi bi-gift" aria-hidden="true"></i></div>
                                 <p class="fw-bold text-body mb-1">No hay premios configurados</p>
-                                <p class="small mb-0">Elige uno de tu biblioteca o crea uno nuevo desde el panel de la derecha.</p>
+                                <p class="small mb-0">Elige uno de tu biblioteca o crea uno nuevo.</p>
                             </div>
                         {% endif %}
                     </div>
@@ -258,7 +258,7 @@
                             <div class="sa-vacio">
                                 <div class="sa-vacio-icono"><i class="bi bi-inbox" aria-hidden="true"></i></div>
                                 <p class="fw-bold text-body mb-1">Tu biblioteca de premios está vacía</p>
-                                <p class="small mb-3">Crea tu primer premio y quedará guardado para usarlo en otros sorteos.</p>
+                                <p class="small mb-3">Crea tu primer premio; quedará guardado para otros sorteos.</p>
                                 <button type="button" class="btn btn-primary btn-sm" onclick="mostrarTab('nuevo')">
                                     <i class="bi bi-plus-circle" aria-hidden="true"></i> Crear nuevo premio
                                 </button>
@@ -334,7 +334,7 @@
                             <div class="mb-3">
                                 <label class="form-label fw-bold" for="premioOrden">Orden de entrega (opcional)</label>
                                 <input type="number" class="form-control" id="premioOrden" name="orden" value="{{ premios_sorteo|length|add:1 }}" min="1">
-                                <small class="text-muted">Si tienes varios ganadores, este número indica el orden de entrega. El sistema ordenará de menor a mayor.</small>
+                                <small class="text-muted">Con varios ganadores, define el orden de entrega (de menor a mayor).</small>
                             </div>
                             {% endif %}
 
@@ -377,7 +377,7 @@
                             <div class="mb-3">
                                 <label class="form-label fw-bold" for="existenteOrden">Orden de entrega (opcional)</label>
                                 <input type="number" class="form-control" id="existenteOrden" name="orden" value="{{ premios_sorteo|length|add:1 }}" min="1">
-                                <small class="text-muted">Si tienes varios ganadores, este número indica el orden de entrega. El sistema ordenará de menor a mayor.</small>
+                                <small class="text-muted">Con varios ganadores, define el orden de entrega (de menor a mayor).</small>
                             </div>
                             {% endif %}
 
@@ -677,7 +677,7 @@ document.addEventListener('DOMContentLoaded', function() {
             <div class="modal-body text-center py-4">
                 <i class="bi bi-exclamation-triangle-fill text-danger" style="font-size: 3rem;" aria-hidden="true"></i>
                 <h5 class="mt-3">¿Eliminar este premio del sorteo?</h5>
-                <p class="text-muted mb-0">Esta acción no se puede deshacer. El premio seguirá en tu biblioteca para usarlo en otros sorteos.</p>
+                <p class="text-muted mb-0">Esta acción no se puede deshacer. El premio sigue en tu biblioteca.</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">

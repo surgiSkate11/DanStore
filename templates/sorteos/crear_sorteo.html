@@ -100,7 +100,7 @@
             <div class="sa-title-icon" aria-hidden="true"><i class="bi bi-plus-circle-fill"></i></div>
             <div>
                 <h1 class="sa-title">Nuevo sorteo</h1>
-                <p class="sa-sub">Configura tu sorteo para jugarlo en vivo con tus clientes.</p>
+                <p class="sa-sub">Configura tu sorteo y juégalo en vivo.</p>
             </div>
         </div>
         <a href="{% url 'lista_sorteos' %}" class="btn btn-outline-secondary">
@@ -114,7 +114,7 @@
         <!-- Paso 1: tipo -->
         <section class="form-section sa-reveal" style="--i: 1;" aria-labelledby="titulo-tipo">
             <h2 class="sa-paso" id="titulo-tipo"><span class="sa-paso-num" aria-hidden="true">1</span> Elige el tipo de sorteo</h2>
-            <p class="sa-ayuda">Cada tipo tiene su propia pantalla de juego. Usa las flechas o el tabulador y Enter para elegir.</p>
+            <p class="sa-ayuda">Elige con clic o con las flechas y Enter.</p>
 
             <div class="row g-4 sa-tipos" id="grupoTipos" role="radiogroup" aria-labelledby="titulo-tipo">
                 <div class="col-md-4">
@@ -123,7 +123,7 @@
                         <div class="card-body text-center">
                             <div class="tipo-icon"><i class="bi bi-bullseye" aria-hidden="true"></i></div>
                             <h5>Ruleta de ganadores</h5>
-                            <p class="text-muted small mb-0">La clásica ruleta giratoria. Visual y emocionante.</p>
+                            <p class="text-muted small mb-0">Ruleta giratoria clásica.</p>
                         </div>
                     </div>
                 </div>
@@ -134,7 +134,7 @@
                         <div class="card-body text-center">
                             <div class="tipo-icon"><i class="bi bi-gift" aria-hidden="true"></i></div>
                             <h5>Cofre sorpresa</h5>
-                            <p class="text-muted small mb-0">Mínimo 3 cofres. El ganador elige uno y descubre su premio.</p>
+                            <p class="text-muted small mb-0">Mínimo 3 cofres. El ganador elige uno.</p>
                         </div>
                     </div>
                 </div>
@@ -145,7 +145,7 @@
                         <div class="card-body text-center">
                             <div class="tipo-icon"><i class="bi bi-box2" aria-hidden="true"></i></div>
                             <h5>Caja misteriosa</h5>
-                            <p class="text-muted small mb-0">Caja con premio secreto. Máximo suspenso.</p>
+                            <p class="text-muted small mb-0">Caja con premio secreto.</p>
                         </div>
                     </div>
                 </div>
@@ -156,7 +156,7 @@
                         <div class="card-body text-center">
                             <div class="tipo-icon"><i class="bi bi-stoplights" aria-hidden="true"></i></div>
                             <h5>Semáforo de premios</h5>
-                            <p class="text-muted small mb-0">Rojo, amarillo o verde. Cada color tiene un premio diferente.</p>
+                            <p class="text-muted small mb-0">Un premio distinto por cada color.</p>
                         </div>
                     </div>
                 </div>
@@ -167,7 +167,7 @@
                         <div class="card-body text-center">
                             <div class="tipo-icon"><i class="bi bi-trophy" aria-hidden="true"></i></div>
                             <h5>Ranking del día</h5>
-                            <p class="text-muted small mb-0">Podio con los 3 mejores compradores. Competencia sana.</p>
+                            <p class="text-muted small mb-0">Podio con los 3 mejores compradores.</p>
                         </div>
                     </div>
                 </div>
@@ -209,7 +209,7 @@
         <!-- Criterios específicos (aparecen según el criterio y el tipo) -->
         <section class="form-section" id="criteriosEspecificos" hidden aria-labelledby="titulo-criterios">
             <h2 class="sa-paso" id="titulo-criterios"><span class="sa-paso-num" aria-hidden="true"><i class="bi bi-sliders"></i></span> Criterios específicos</h2>
-            <p class="sa-ayuda">Ajusta los valores del criterio elegido.</p>
+            <p class="sa-ayuda">Valores del criterio elegido.</p>
 
             <div class="row">
                 <div class="col-md-4 mb-3" id="divMontoMinimo" hidden>
