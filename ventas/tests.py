@@ -438,7 +438,7 @@ class CrearVentaRevisionGGATests(TestCase):
         self.client.force_login(self.dueno_a)
         with mock.patch.object(Cliente.objects, 'create', side_effect=IntegrityError('duplicate key value')):
             respuesta = self.client.post(reverse('crear_venta'), {
-                'action': 'crear_cliente', 'nombre': 'Nuevo', 'ruc_cedula': '4444444444',
+                'action': 'crear_cliente', 'nombre': 'Nuevo', 'ruc_cedula': '1710034065',
             })
         cuerpo = respuesta.json()
         self.assertFalse(cuerpo['success'])

@@ -27,8 +27,9 @@ from .models import (
     CONSUMIDOR_FINAL_SRI, ESTADOS_COBRADOS, ConfiguracionFactura, DetalleVenta, Venta, es_consumidor_final,
     validar_tope_consumidor_final,
 )
-from .pedidos import _bloquear_productos, _devolver_stock, _unidades_del_pedido
+from .pedidos import _bloquear_productos, _consumidor_final, _devolver_stock, _unidades_del_pedido
 from clientes.models import Cliente
+from clientes.validadores import MENSAJE_CEDULA_RUC_INVALIDO, es_identificacion_valida, limpiar_identificacion
 from empresas.mixins import requiere_modulo
 
 from .models import RUC_CONSUMIDOR_FINAL, RUCS_CONSUMIDOR_FINAL  # noqa: E402,F401 - se reexportan
@@ -150,6 +151,8 @@ def _registrar_venta(request, empresa, config, token):
     factura_sin_datos = request.POST.get('factura_sin_datos') == '1'
     cliente_id_o_nombre = request.POST.get('cliente_id', '').strip()
     nombre_cliente = request.POST.get('nombre_cliente', '').strip()
+    # Nombre escrito sin identificación: la factura lo conserva, pero el cliente es el consumidor final.
+    nombre_sin_identificar = ''
 
     if factura_sin_datos:
         cliente_nombre = (config.texto_consumidor_final or 'CONSUMIDOR FINAL').strip() or 'CONSUMIDOR FINAL'
@@ -193,14 +196,17 @@ def _registrar_venta(request, empresa, config, token):
                 empresas=empresa,
             ).first()
             if not cliente:
-                cliente = Cliente.objects.create(nombre=cliente_id_o_nombre)
+                # Sin cédula no se crea un cliente (ruc_cedula es único): se usa el consumidor final.
+                cliente = _consumidor_final(config)
+                nombre_sin_identificar = cliente_id_o_nombre
     elif nombre_cliente:
         cliente = Cliente.objects.filter(
             nombre=nombre_cliente,
             empresas=empresa,
         ).first()
         if not cliente:
-            cliente = Cliente.objects.create(nombre=nombre_cliente)
+            cliente = _consumidor_final(config)
+            nombre_sin_identificar = nombre_cliente
     else:
         raise VentaRechazada('Debes seleccionar o crear un cliente')
 
@@ -208,7 +214,7 @@ def _registrar_venta(request, empresa, config, token):
         cliente.empresas.add(empresa)
 
     # Nombre con el que se factura: el de la empresa para el consumidor final, no el de la fila compartida.
-    nombre_en_venta = cliente_nombre if factura_sin_datos else cliente.nombre
+    nombre_en_venta = cliente_nombre if factura_sin_datos else (nombre_sin_identificar or cliente.nombre)
 
     productos_seleccionados = request.POST.getlist('productos')
     if not productos_seleccionados:
@@ -316,7 +322,7 @@ def crear_venta(request):
             if not nombre or not ruc_cedula:
                 return JsonResponse({'success': False, 'error': 'El Nombre y RUC/Cédula son obligatorios.'})
 
-            ruc_cedula = re.sub(r'[^a-zA-Z0-9-]', '', ruc_cedula)
+            ruc_cedula = limpiar_identificacion(re.sub(r'[^a-zA-Z0-9-]', '', ruc_cedula))
 
             cliente = Cliente.objects.filter(
                 ruc_cedula=ruc_cedula,
@@ -334,6 +340,10 @@ def crear_venta(request):
                     },
                     'mensaje': 'Cliente con esa Cédula existente asociado a tu empresa exitosamente.'
                 })
+
+            # Un cliente ya ligado a la empresa se reutiliza arriba aunque su número sea antiguo; uno nuevo debe ser válido.
+            if not es_identificacion_valida(ruc_cedula):
+                return JsonResponse({'success': False, 'error': MENSAJE_CEDULA_RUC_INVALIDO})
 
             if Cliente.objects.filter(ruc_cedula=ruc_cedula).exists():
                 return JsonResponse({
