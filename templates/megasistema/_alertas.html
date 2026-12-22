@@ -1,0 +1,9 @@
+{# Variable: alertas (lista de megasistema.alertas.Alerta). #}
+<ul class="list-unstyled mb-0">
+    {% for alerta in alertas %}
+    <li class="d-flex align-items-start gap-2 mb-2" data-alerta="{{ alerta.codigo }}" data-negocio="{{ alerta.empresa_slug }}">
+        <i class="bi bi-exclamation-triangle-fill text-warning mt-1" aria-hidden="true"></i>
+        <span>{% if mostrar_negocio %}<a href="{% url 'mega_ficha' alerta.empresa_id %}" class="fw-semibold texto-largo">{{ alerta.empresa_nombre }}</a> · {% endif %}{{ alerta.texto }}</span>
+    </li>
+    {% endfor %}
+</ul>

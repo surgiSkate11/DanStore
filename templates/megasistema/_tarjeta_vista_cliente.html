@@ -1,0 +1,9 @@
+{# Tarjeta del directorio para la vista del cliente: mismos datos públicos, enlaza a la vista del cliente (solo lectura). #}
+<article class="dir-tarjeta h-100 p-3 border rounded-4 bg-white" data-negocio="{{ t.empresa.slug }}">
+    <h3 class="h5 fw-bold mb-1 texto-largo"><a class="text-decoration-none text-dark" href="{% url 'mega_vista_cliente' t.empresa.pk %}">{{ t.empresa.nombre }}</a></h3>
+    {% if t.categoria %}<span class="badge text-bg-light border mb-2">{{ t.categoria.nombre }}</span>{% endif %}
+    {% if t.descripcion %}<p class="text-muted small mb-2 texto-largo">{{ t.descripcion }}</p>{% endif %}
+    <p class="mb-1 small">{% include 'megasistema/directorio/_estado.html' with estado=t.estado_horario %}</p>
+    <p class="mb-3 small">{% include 'megasistema/directorio/_resumen.html' with resumen=t.resumen %}</p>
+    <a class="btn btn-outline-primary btn-sm rounded-pill" href="{% url 'mega_vista_cliente' t.empresa.pk %}">Ver como cliente</a>
+</article>

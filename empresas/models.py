@@ -546,10 +546,10 @@ class ComprobantePagoSuscripcion(InmutableAlCerrarse, models.Model):
 
 class ConfiguracionSaaS(models.Model):
     """Configuración global del sistema SaaS (Pasarelas de pago, APIs)"""
-    stripe_secret_key = EncryptedTextField(blank=True, verbose_name="Stripe Secret Key")
-    paypal_client_id = models.CharField(max_length=255, blank=True, verbose_name="PayPal Client ID")
-    paypal_secret_key = EncryptedTextField(blank=True, verbose_name="PayPal Secret Key")
-    payphone_token = EncryptedTextField(blank=True, verbose_name="PayPhone Bearer Token")
+    stripe_secret_key = EncryptedTextField(blank=True, verbose_name="Clave secreta de Stripe")
+    paypal_client_id = models.CharField(max_length=255, blank=True, verbose_name="ID de cliente de PayPal")
+    paypal_secret_key = EncryptedTextField(blank=True, verbose_name="Clave secreta de PayPal")
+    payphone_token = EncryptedTextField(blank=True, verbose_name="Token de acceso de PayPhone")
     support_email = models.EmailField(blank=True, null=True, verbose_name="Email de Soporte", help_text="Correo para recibir y enviar notificaciones de tickets")
     nombre_plataforma = models.CharField(max_length=100, default="Tiendita SaaS", verbose_name="Nombre de la Plataforma")
 
@@ -643,7 +643,7 @@ class ConfiguracionSaaS(models.Model):
     # (publishable key), que NO es secreta y por eso no usa
     # EncryptedTextField — igual que paypal_client_id y razorpay_key_id.
     stripe_active = models.BooleanField(default=False, verbose_name="Activar Stripe")
-    stripe_public_key = models.CharField(max_length=255, blank=True, verbose_name="Stripe Publishable Key")
+    stripe_public_key = models.CharField(max_length=255, blank=True, verbose_name="Clave pública de Stripe")
 
     # PayPal: le faltaba el toggle de activación (ya tenía client_id y
     # secret_key).
@@ -653,14 +653,14 @@ class ConfiguracionSaaS(models.Model):
     payphone_active = models.BooleanField(default=False, verbose_name="Activar PayPhone")
 
     mercadopago_active = models.BooleanField(default=False, verbose_name="Activar MercadoPago")
-    mercadopago_token = EncryptedTextField(blank=True, verbose_name="MercadoPago Access Token")
+    mercadopago_token = EncryptedTextField(blank=True, verbose_name="Token de acceso de MercadoPago")
 
     coinbase_active = models.BooleanField(default=False, verbose_name="Activar Coinbase Commerce")
-    coinbase_api_key = EncryptedTextField(blank=True, verbose_name="Coinbase API Key")
+    coinbase_api_key = EncryptedTextField(blank=True, verbose_name="Clave de API de Coinbase")
 
     razorpay_active = models.BooleanField(default=False, verbose_name="Activar Razorpay")
-    razorpay_key_id = models.CharField(max_length=255, blank=True, verbose_name="Razorpay Key ID")
-    razorpay_key_secret = EncryptedTextField(blank=True, verbose_name="Razorpay Key Secret")
+    razorpay_key_id = models.CharField(max_length=255, blank=True, verbose_name="ID de clave de Razorpay")
+    razorpay_key_secret = EncryptedTextField(blank=True, verbose_name="Clave secreta de Razorpay")
     # -----------------------------------------
 
     class Meta:

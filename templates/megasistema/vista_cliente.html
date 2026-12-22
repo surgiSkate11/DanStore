@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+
+{% block title %}Vista del cliente · Mega sistema | {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
+
+{% block extra_css %}{% include 'megasistema/_estilos.html' %}
+<style>
+    .dir-estrellas { color: #f59e0b; white-space: nowrap; }
+    .mega-marco { width: 100%; height: 70vh; min-height: 420px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-xl-5">
+    <div class="mega-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+            <h1 class="fw-bolder mb-1 text-dark fs-3 texto-largo">Vista del cliente{% if empresa %}: {{ empresa.nombre }}{% endif %}</h1>
+            <p class="text-muted mb-0">Así ve el comprador {% if empresa %}este negocio{% else %}el directorio{% endif %}.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            {% if empresa %}<a class="btn btn-outline-secondary rounded-pill" href="{% url 'mega_vista_cliente' %}"><i class="bi bi-grid me-1" aria-hidden="true"></i>Todos los negocios</a>
+            <a class="btn btn-outline-secondary rounded-pill" href="{% url 'mega_ficha' empresa.pk %}"><i class="bi bi-card-list me-1" aria-hidden="true"></i>Ficha del negocio</a>{% endif %}
+            <a class="btn btn-outline-secondary rounded-pill" href="{% url 'mega_lista' %}"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a la lista</a>
+        </div>
+    </div>
+
+    <div class="alert alert-info d-flex align-items-start gap-2" role="status" data-aviso="solo-lectura">
+        <i class="bi bi-eye mt-1" aria-hidden="true"></i>
+        <div>
+            <strong>Vista del cliente: solo lectura, no se pueden hacer pedidos</strong>
+            <div class="small">La tienda se muestra en un marco sin formularios ni scripts y la vista solo lee datos: nada se envía ni se guarda.</div>
+        </div>
+    </div>
+
+    {% if not directorio_publico %}
+    <div class="alert alert-warning" role="status" data-aviso="directorio-cerrado">
+        <i class="bi bi-lock me-1" aria-hidden="true"></i><strong>El directorio aún está cerrado: el público todavía no lo ve</strong>
+        <div class="small">Lo estás viendo tú como superadmin (vista previa). Los compradores reciben «Página no encontrada» hasta que se abra.</div>
+    </div>
+    {% endif %}
+
+    {% if not empresa %}
+    <section class="mega-card p-3" aria-labelledby="vc-directorio">
+        <h2 class="fs-5 fw-bold mb-3" id="vc-directorio">Directorio</h2>
+        <p class="small text-muted">Así se ve el directorio para el comprador: solo negocios activos, con datos públicos. Cada tarjeta abre su vista del cliente.</p>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <a class="btn btn-sm {% if not categoria %}btn-secondary{% else %}btn-outline-secondary{% endif %} rounded-pill" href="{% url 'mega_vista_cliente' %}">Todas</a>
+            {% for c in categorias %}
+            <a class="btn btn-sm {% if categoria and categoria.pk == c.pk %}btn-secondary{% else %}btn-outline-secondary{% endif %} rounded-pill" href="{% url 'mega_vista_cliente' %}?categoria={{ c.slug }}">{% if c.icono %}<i class="bi bi-{{ c.icono }} me-1" aria-hidden="true"></i>{% endif %}{{ c.nombre }} <span class="badge text-bg-light border">{{ c.total }}</span></a>
+            {% endfor %}
+        </div>
+        {% if tarjetas %}
+        <div class="row g-3">
+            {% for t in tarjetas %}
+            <div class="col-12 col-md-6 col-xl-4">
+                {% include 'megasistema/_tarjeta_vista_cliente.html' %}
+            </div>
+            {% endfor %}
+        </div>
+        {% if pagina.has_other_pages %}
+        <nav class="mt-3 d-flex justify-content-between align-items-center" aria-label="Páginas del directorio">
+            <span>{% if pagina.has_previous %}<a href="?{% if categoria %}categoria={{ categoria.slug }}&amp;{% endif %}pagina={{ pagina.previous_page_number }}">← Anterior</a>{% endif %}</span>
+            <span class="small text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+            <span>{% if pagina.has_next %}<a href="?{% if categoria %}categoria={{ categoria.slug }}&amp;{% endif %}pagina={{ pagina.next_page_number }}">Siguiente →</a>{% endif %}</span>
+        </nav>
+        {% endif %}
+        {% else %}
+        <p class="text-muted mb-0">Todavía no hay negocios activos en el directorio{% if categoria %} en esta categoría{% endif %}. Para ver una tienda, entra desde la lista o la ficha del negocio.</p>
+        {% endif %}
+    </section>
+    {% else %}
+    <div class="row g-3">
+        {% if tarjeta %}
+        <div class="col-12">
+            <section class="mega-card p-3" aria-labelledby="vc-resumen" data-negocio="{{ empresa.slug }}">
+                <h2 class="fs-5 fw-bold mb-2" id="vc-resumen">Lo que ve el comprador en el directorio</h2>
+                {% if tarjeta.categoria %}<p class="mb-1"><span class="badge text-bg-light border">{{ tarjeta.categoria.nombre }}</span></p>{% endif %}
+                {% if tarjeta.descripcion %}<p class="texto-largo mb-1">{{ tarjeta.descripcion }}</p>{% endif %}
+                <p class="mb-1">{% include 'megasistema/directorio/_estado.html' with estado=tarjeta.estado_horario %}</p>
+                <p class="mb-0">{% include 'megasistema/directorio/_resumen.html' with resumen=tarjeta.resumen %}</p>
+            </section>
+        </div>
+        {% else %}
+        <div class="col-12">
+            <div class="alert alert-secondary mb-0" role="status">Este negocio no aparece en el directorio (no está activo en el mega sistema o perdió el acceso a la tienda). El comprador solo puede llegar a su tienda por el enlace directo.</div>
+        </div>
+        {% endif %}
+
+        <div class="col-12">
+            <section class="mega-card p-3" aria-labelledby="vc-tienda">
+                <h2 class="fs-5 fw-bold mb-3" id="vc-tienda">Tienda</h2>
+                {% if marco_tienda %}
+                <iframe class="mega-marco" title="Tienda vista por el comprador" src="{{ marco_tienda }}" sandbox loading="lazy" referrerpolicy="same-origin"></iframe>
+                <p class="small text-muted mt-2 mb-0">La tienda se ve sin carrito porque aquí no corre JavaScript (así no se puede hacer ningún pedido). <a href="{{ marco_tienda }}" target="_blank" rel="noopener">Abrir la tienda en una pestaña nueva</a></p>
+                {% else %}
+                <p class="text-danger mb-0" role="status"><i class="bi bi-slash-circle me-1" aria-hidden="true"></i>La tienda de este negocio no está abierta para compradores (negocio suspendido, suscripción vencida o su plan no incluye la tienda en línea).</p>
+                {% endif %}
+            </section>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

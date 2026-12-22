@@ -4,6 +4,10 @@ from django import forms
 from .models import Cliente
 from .validadores import MENSAJE_CEDULA_RUC_INVALIDO, es_identificacion_valida
 
+# Aviso para una cédula/RUC que ya es de un cliente que esta empresa no tiene: no dice de quién ni de qué empresa.
+MENSAJE_CEDULA_YA_REGISTRADA = 'Esa cédula o RUC ya está registrada. Revisa el número o búscalo en tus clientes.'
+
+
 class ClienteForm(forms.ModelForm):
     tipo_identificacion = forms.ChoiceField(
         choices=[('cedula', 'Cédula'), ('ruc', 'RUC')],
@@ -55,7 +59,10 @@ class ClienteForm(forms.ModelForm):
             'email': 'Correo Electrónico',
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, empresa=None, **kwargs):
+        # Con empresa, la cédula repetida solo se busca entre los clientes de ESA empresa (aislamiento).
+        # Sin empresa se conserva la comprobación global de siempre.
+        self.empresa = empresa
         super().__init__(*args, **kwargs)
         if self.instance and self.instance.pk and self.instance.ruc_cedula:
             doc = re.sub(r'[\s-]', '', self.instance.ruc_cedula)
@@ -108,16 +115,33 @@ class ClienteForm(forms.ModelForm):
             raise forms.ValidationError(MENSAJE_CEDULA_RUC_INVALIDO)
 
         # --- VALIDACIÓN DE UNICIDAD ---
-        # Comprueba si ya existe otro cliente con esta Cédula/RUC.
+        # Comprueba si ya existe otro cliente con esta Cédula/RUC (solo los de la empresa, si se indicó).
         query = Cliente.objects.filter(ruc_cedula=ruc_limpio)
-        
         # Si estamos editando (self.instance.pk existe), excluimos el propio cliente de la búsqueda.
         if self.instance and self.instance.pk:
             query = query.exclude(pk=self.instance.pk)
-        if query.exists():
+        if self.empresa is not None:
+            if query.filter(empresas=self.empresa).exists():
+                raise forms.ValidationError("Ya existe otro cliente registrado con esta Cédula/RUC.")
+            # ruc_cedula es único en todo el sistema: si es de un cliente ajeno se rechaza ya, antes de guardar
+            # (evita el IntegrityError), con un aviso genérico que no revela a quién pertenece.
+            if query.exists():
+                raise forms.ValidationError(MENSAJE_CEDULA_YA_REGISTRADA)
+        elif query.exists():
             raise forms.ValidationError("Ya existe otro cliente registrado con esta Cédula/RUC.")
             
         return ruc_limpio
+
+    def validate_unique(self):
+        """Con empresa, la unicidad global de ruc_cedula no se valida aquí: su error diría que el número ya
+        existe en el sistema (aunque sea de otra empresa). clean_ruc_cedula ya revisó los de esta empresa."""
+        if self.empresa is None:
+            return super().validate_unique()
+        exclude = set(self._get_validation_exclusions()) | {'ruc_cedula'}
+        try:
+            self.instance.validate_unique(exclude=exclude)
+        except forms.ValidationError as error:
+            self._update_errors(error)
 
     def clean_telefono(self):
         # Usar 'or' para asegurar que si el valor es None, se convierta a un string vacío antes de usar .strip()

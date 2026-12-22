@@ -174,9 +174,11 @@ def lista_empleados(request):
 
                     messages.success(request, f"Empleado {username} añadido exitosamente.")
             except IntegrityError:
-                messages.error(request, "No se pudo crear el empleado: el nombre de usuario o correo ya está en uso.")
-            except Exception as e:
-                messages.error(request, f"No se pudo crear el empleado: {e}")
+                logger.warning("Empleado duplicado al crear (usuario %s)", username, exc_info=True)
+                messages.error(request, "Ese usuario o correo ya existe")
+            except Exception:
+                logger.warning("No se pudo crear el empleado %s", username, exc_info=True)
+                messages.error(request, "No se pudo crear el empleado. Inténtalo de nuevo.")
 
         elif action == 'toggle_estado':
             empleado_id = request.POST.get('empleado_id')
