@@ -2,6 +2,8 @@
 
 Todo se prueba por el cliente de pruebas (lo que recibe cada rol) y por el servicio `activacion.cambiar_directorio`.
 """
+import re
+
 from django.contrib.auth.models import User
 from django.test import Client
 from django.urls import reverse
@@ -170,8 +172,11 @@ class ListaDirectorioTests(DirectorioBase):
         respuesta = self.client.get(reverse('mega_lista'))
         self.assertContains(respuesta, ABIERTO)
         self.assertNotContains(respuesta, CERRADO)
-        self.assertContains(respuesta, 'name="accion" value="cerrar"')
-        self.assertNotContains(respuesta, 'name="accion" value="abrir"')
+        # La lista tiene dos formularios (directorio y registro de compradores, F8): se mira solo el del directorio.
+        formulario = re.search(r'<form[^>]*action="%s".*?</form>' % reverse('mega_directorio'),
+                               respuesta.content.decode(), re.S).group(0)
+        self.assertIn('name="accion" value="cerrar"', formulario)
+        self.assertNotIn('name="accion" value="abrir"', formulario)
 
     def test_el_dueno_no_ve_el_formulario(self):
         self.client.force_login(self.dueno)

@@ -4,6 +4,8 @@ Qué hay aquí
 - `enlazar_en_pedido(comprador, empresa, acepto_compartir, venta=None)`: primer pedido del comprador en un negocio.
 - `enlazar_cuenta_existente(comprador, empresa, usuario, password, acepto)`: cuenta del negocio que ya existía; solo con
   SUS credenciales.
+- `revocar(comprador, vinculo)`: desvincular un negocio (F8); retira también sus promociones. `revocar_promociones(comprador, vinculo)`: retira las
+  promociones y sorteos que el comprador aceptó en ese negocio.
 - `casilla_html(request, empresa)` / `{% casilla_enlace_negocio empresa %}`: la casilla (sin premarcar) para el checkout.
 - `enlazar_desde_pedido(request, venta)`: el gancho de una sola línea para el checkout.
 - `cuenta_vinculada(request, empresa)`, `pedidos_del_comprador(comprador)`, `negocios_vinculados(comprador)`.
@@ -12,7 +14,7 @@ Cómo conectarlo al checkout (lo hace quien integre P2; este módulo NO edita `v
 1. En la plantilla del checkout de la tienda: `{% load megasistema_enlace %}` y, dentro del formulario del pedido,
    `{% casilla_enlace_negocio empresa %}`. Dibuja el aviso «Se compartirá tu nombre, correo y teléfono con {negocio}
    para tu pedido.» y una casilla SIN marcar llamada `compartir_con_negocio`; no dibuja nada si no corresponde (sin
-   comprador con sesión, registro de compradores cerrado, negocio sin tienda abierta o ya vinculado). Si el pedido se
+   comprador con sesión, negocio sin tienda abierta o ya vinculado; el interruptor del registro no la afecta). Si el pedido se
    manda con `fetch`/`FormData`, hay que agregar ese campo cuando la casilla esté marcada.
 2. En `ventas.views_pedidos.pedido_crear`, justo después de `venta = crear_pedido_tienda(...)` (antes de
    `_respuesta_pedido`): `enlace.enlazar_desde_pedido(request, venta)`. No lanza nunca (el pedido ya existe). Si el
@@ -33,13 +35,14 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
+from clientes import consentimientos as consentimientos_tienda
 from clientes.cuentas import autenticar, crear_cuenta
 from clientes.models import CuentaCliente
 from empresas.modulos import tienda_abierta
 from ventas.models import Venta
 
 from . import compradores, consentimientos
-from .models import AjustesMega, Comprador, ConsentimientoComprador, VinculoComprador
+from .models import Comprador, ConsentimientoComprador, VinculoComprador
 
 logger = logging.getLogger(__name__)
 
@@ -87,7 +90,7 @@ def vinculo_activo(comprador, empresa):
 def cuenta_vinculada(request, empresa):
     """La CuentaCliente de ESE negocio ligada al comprador con sesión (vínculo vigente y cuenta activa), o None."""
     comprador = compradores.comprador_de_la_sesion(request)
-    if comprador is None or not AjustesMega.registro_comprador_abierto():
+    if comprador is None:
         return None
     vinculo = vinculo_activo(comprador, empresa)
     return vinculo.cuenta if vinculo is not None and vinculo.cuenta.activa else None
@@ -108,7 +111,7 @@ def pedidos_del_comprador(comprador):
 
 def negocios_vinculados(comprador):
     """Vínculos vigentes del comprador, con su negocio (solo sus propios)."""
-    return (VinculoComprador.objects.select_related('empresa')
+    return (VinculoComprador.objects.select_related('empresa', 'cuenta')
             .filter(comprador=comprador, revocado_en__isnull=True).order_by('empresa__nombre'))
 
 
@@ -232,13 +235,63 @@ def enlazar_cuenta_existente(comprador, empresa, usuario, password, acepto):
     return ResultadoEnlace(ENLAZADO, vinculo=propio, cuenta=cuenta)
 
 
+def revocar(comprador, vinculo):
+    """Desvincula un negocio (F8): retira sus promociones y marca el vínculo y su consentimiento como revocados.
+
+    Todo en una transacción y en este orden: primero las promociones y sorteos vigentes de la cuenta de ese negocio
+    (con las funciones públicas de `clientes.consentimientos`, que solo marcan la fecha de revocación), luego el
+    vínculo. Si algo falla no queda nada a medias. Solo el dueño del vínculo puede revocarlo. La `CuentaCliente` del
+    negocio y sus ventas NO se tocan (son del negocio); solo «Mis pedidos» deja de mostrarlas. Devuelve True si
+    revocó y False si no había nada que revocar (vínculo ajeno, inexistente o ya revocado), sin escribir nada.
+    """
+    if comprador is None or vinculo is None:
+        return False
+    with transaction.atomic():
+        actual = VinculoComprador.objects.select_for_update().select_related('cuenta').filter(
+            pk=vinculo.pk, comprador=comprador, revocado_en__isnull=True).first()
+        if actual is None:
+            return False
+        revocar_promociones(comprador, actual)  # antes de revocar el vínculo: la regla pide un vínculo vigente
+        actual.revocado_en = timezone.now()
+        actual.save(update_fields=['revocado_en'])
+        consentimientos.revocar(comprador, ConsentimientoComprador.ENLACE_NEGOCIO, vinculo=actual)
+    vinculo.revocado_en = actual.revocado_en
+    return True
+
+
+def _vinculo_propio_vigente(comprador, vinculo):
+    if comprador is None or vinculo is None:
+        return None
+    return (VinculoComprador.objects.select_related('cuenta')
+            .filter(pk=vinculo.pk, comprador=comprador, revocado_en__isnull=True).first())
+
+
+def promociones_vigentes(vinculo):
+    """True si la cuenta de ese negocio tiene promociones o sorteos aceptados (consentimiento del negocio, solo lectura)."""
+    return any(consentimientos_tienda.vigente(vinculo.cuenta, f) for f in consentimientos_tienda.FINALIDADES_COMERCIALES)
+
+
+def revocar_promociones(comprador, vinculo):
+    """Retira las promociones y sorteos aceptados en ESE negocio, con la función pública de `clientes.consentimientos`.
+
+    Solo con un vínculo propio y vigente. No escribe en tablas ajenas: delega en `consentimientos_tienda.revocar`, que
+    marca la fecha de revocación. Devuelve True si revocó algo, False si no había nada (o el vínculo no es válido).
+    """
+    propio = _vinculo_propio_vigente(comprador, vinculo)
+    if propio is None:
+        return False
+    with transaction.atomic():
+        resultados = [consentimientos_tienda.revocar(propio.cuenta, f)
+                      for f in consentimientos_tienda.FINALIDADES_COMERCIALES]
+    return any(resultados)
+
+
 # ── Piezas para el checkout ─────────────────────────────────────────────────────────────────────────────────────
 
 def casilla_html(request, empresa):
     """HTML de la casilla «compartir con el negocio» (sin premarcar), o '' si no corresponde mostrarla."""
     comprador = compradores.comprador_de_la_sesion(request)
-    if (comprador is None or not AjustesMega.registro_comprador_abierto() or not tienda_abierta(empresa)
-            or vinculo_activo(comprador, empresa) is not None):
+    if comprador is None or not tienda_abierta(empresa) or vinculo_activo(comprador, empresa) is not None:
         return ''
     return render_to_string('megasistema/_casilla_enlace.html', {
         'campo': CAMPO_CASILLA, 'negocio': empresa.nombre,
@@ -257,7 +310,7 @@ def enlazar_desde_pedido(request, venta):
     """
     try:
         comprador = compradores.comprador_de_la_sesion(request)
-        if comprador is None or not AjustesMega.registro_comprador_abierto():
+        if comprador is None:
             return ResultadoEnlace(SIN_COMPRADOR)
         return enlazar_en_pedido(comprador, venta.empresa, _casilla_marcada(request.POST), venta=venta)
     except Exception:  # noqa: BLE001 - el pedido ya existe: un fallo del enlace no puede romperlo

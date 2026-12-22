@@ -506,18 +506,18 @@ class PantallaEnlazarTests(EnlaceBase):
         self.assertEqual(self.ruta, '/explorar/cuenta/negocios/panaderia/enlazar/')
         self.assertEqual(reverse('comprador_pedidos'), '/explorar/cuenta/pedidos/')
 
-    def test_con_el_registro_cerrado_es_404_salvo_para_el_superadmin(self):
+    def test_con_el_registro_cerrado_un_comprador_existente_sigue_pudiendo_vincular(self):
+        # El interruptor cierra solo el alta de cuentas nuevas; quien ya tiene cuenta sigue con sus negocios.
         activacion.cambiar_registro(self.superadmin, False, 'Se cierra para la prueba')
-        for usuario in (None, self.dueno):
+        self.assertEqual(self.cliente_x.get(self.ruta).status_code, 200)
+        respuesta = self.cliente_x.post(self.ruta, self.datos())
+        self.assertRedirects(respuesta, reverse('comprador_pedidos'), fetch_redirect_response=False)
+        self.assertEqual(VinculoComprador.objects.get().comprador, self.x)
+        for usuario in (None, self.dueno):  # y sin sesión de comprador no hay nada que ver
             cliente = Client()
             if usuario:
                 cliente.force_login(usuario)
-            self.assertEqual(cliente.get(self.ruta).status_code, 404)
-            self.assertEqual(cliente.post(self.ruta, self.datos()).status_code, 404)
-        self.assertEqual(self.cliente_x.get(self.ruta).status_code, 404)
-        self.assertFalse(VinculoComprador.objects.exists())
-        self.entrar()
-        self.assertEqual(self.client.get(self.ruta).status_code, 302)  # superadmin sin comprador: va a ingresar
+            self.assertRedirects(cliente.get(self.ruta), reverse('comprador_ingresar'), fetch_redirect_response=False)
 
     def test_sin_sesion_de_comprador_lleva_al_ingreso(self):
         for metodo in ('get', 'post'):
@@ -625,11 +625,11 @@ class MisPedidosGlobalTests(EnlaceBase):
         self.cliente_x = self.entrar_como(self.x)
         self.cliente_y = self.entrar_como(self.y)
 
-    def test_sin_sesion_va_al_ingreso_y_cerrado_es_404(self):
+    def test_sin_sesion_va_al_ingreso_tambien_con_el_registro_cerrado(self):
         self.assertRedirects(Client().get(self.ruta), reverse('comprador_ingresar'), fetch_redirect_response=False)
         activacion.cambiar_registro(self.superadmin, False, 'Se cierra para la prueba')
-        self.assertEqual(self.cliente_x.get(self.ruta).status_code, 404)
-        self.assertEqual(Client().get(self.ruta).status_code, 404)
+        self.assertEqual(self.cliente_x.get(self.ruta).status_code, 200)
+        self.assertRedirects(Client().get(self.ruta), reverse('comprador_ingresar'), fetch_redirect_response=False)
 
     def test_lista_los_pedidos_de_todos_sus_negocios_con_negocio_fecha_total_estado_y_enlace(self):
         en_a = pedido(self.a, cuenta=self.vx_a.cuenta, total='11.11', estado='pendiente_pago')
@@ -773,8 +773,9 @@ class CasillaYGanchoTests(EnlaceBase):
         self.assertNotEqual(enlace.casilla_html(self.request_de(self.x), self.b), '')     # pero en B sí
         cerrada, _ = crear_negocio('cerrada', suscripcion=False)
         self.assertEqual(enlace.casilla_html(self.request_de(self.y), cerrada), '')       # tienda no disponible
+        # Con el registro cerrado (solo cierra el alta de cuentas nuevas) el comprador existente la sigue viendo.
         activacion.cambiar_registro(self.superadmin, False, 'Se cierra para la prueba')
-        self.assertEqual(enlace.casilla_html(self.request_de(self.y), self.a), '')        # registro cerrado
+        self.assertNotEqual(enlace.casilla_html(self.request_de(self.y), self.a), '')
 
     def test_se_muestra_otra_vez_si_el_vinculo_esta_revocado(self):
         vinculo = self.vincular(self.x, self.a)
@@ -817,15 +818,19 @@ class CasillaYGanchoTests(EnlaceBase):
         self.assertEqual(list(VinculoComprador.objects.values_list('comprador_id', 'empresa_id')),
                          [(self.x.pk, self.a.pk)])
 
-    def test_el_gancho_sin_sesion_de_comprador_o_con_el_registro_cerrado_no_hace_nada(self):
+    def test_el_gancho_sin_sesion_de_comprador_no_hace_nada(self):
         venta = pedido(self.a)
         antes = self.conteos()
         self.assertEqual(enlace.enlazar_desde_pedido(
             self.request_de(None, {'compartir_con_negocio': 'on'}), venta).estado, enlace.SIN_COMPRADOR)
-        activacion.cambiar_registro(self.superadmin, False, 'Se cierra para la prueba')
-        self.assertEqual(enlace.enlazar_desde_pedido(
-            self.request_de(self.x, {'compartir_con_negocio': 'on'}), venta).estado, enlace.SIN_COMPRADOR)
         self.assertEqual(self.conteos(), antes)
+
+    def test_el_gancho_con_el_registro_cerrado_sigue_enlazando_a_un_comprador_existente(self):
+        activacion.cambiar_registro(self.superadmin, False, 'Se cierra para la prueba')
+        venta = pedido(self.a)
+        resultado = enlace.enlazar_desde_pedido(self.request_de(self.x, {'compartir_con_negocio': 'on'}), venta)
+        self.assertEqual(resultado.estado, enlace.ENLAZADO)
+        self.assertEqual(venta.cuenta_cliente_id, resultado.cuenta.pk)
 
     def test_el_gancho_con_cuenta_ya_vinculada_liga_el_pedido_sin_pedir_la_casilla(self):
         vinculo = self.vincular(self.x, self.a)

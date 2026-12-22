@@ -14,13 +14,29 @@
         <button type="submit" class="btn btn-primary w-100 rounded-pill">Guardar mis datos</button>
     </form>
     <h2 class="h6 fw-bold mt-4">Mis negocios</h2>
-    {% for vinculo in vinculos %}<p class="mb-1 texto-largo"><i class="bi bi-shop me-1" aria-hidden="true"></i>{{ vinculo.empresa.nombre }}</p>
+    {% for n in negocios %}
+    <div class="border rounded-3 p-2 mb-2" data-negocio="{{ n.empresa.slug }}">
+        <p class="mb-1 texto-largo fw-semibold"><i class="bi bi-shop me-1" aria-hidden="true"></i>{{ n.empresa.nombre }}</p>
+        <div class="d-flex flex-wrap gap-2 align-items-center small">
+            <a href="{% url 'comprador_desenlazar' n.empresa.slug %}">Desvincular</a>
+            {% if n.promociones %}
+            <form method="post" action="{% url 'comprador_revocar_promociones' n.empresa.slug %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-link btn-sm p-0 align-baseline">Dejar de recibir promociones</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
     {% empty %}<p class="text-muted small mb-1">Todavía no vinculaste ningún negocio.</p>{% endfor %}
     <a href="{% url 'comprador_pedidos' %}" class="btn btn-outline-primary w-100 rounded-pill mt-2">Mis pedidos</a>
     <form method="post" action="{% url 'comprador_salir' %}" class="mt-2">
         {% csrf_token %}
         <button type="submit" class="btn btn-outline-secondary w-100 rounded-pill">Salir</button>
     </form>
+    <h2 class="h6 fw-bold mt-4">Mis datos</h2>
+    <p class="small text-muted mb-2">Descarga una copia de lo que guardamos de ti o elimina tu cuenta.</p>
+    <a href="{% url 'comprador_descargar' %}" class="btn btn-outline-secondary w-100 rounded-pill mb-2">Descargar mis datos</a>
+    <a href="{% url 'comprador_eliminar' %}" class="btn btn-outline-danger w-100 rounded-pill">Eliminar mi cuenta</a>
     <p class="text-center small mt-3 mb-0"><a href="{% url 'explorar_terminos' %}">Términos</a> · <a href="{% url 'explorar_privacidad' %}">Privacidad</a></p>
 </div>
 {% endblock %}

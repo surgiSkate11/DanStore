@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views_comprador, views_directorio
+from . import views_comprador, views_derechos, views_directorio
 
 # Se incluye bajo «explorar/» (tiendita_project/urls.py). Público solo cuando el superadmin abre el directorio.
 # Cuenta del comprador (F6): «explorar/cuenta/…» responde 404 mientras el registro global esté cerrado (salvo superadmin).
@@ -17,4 +17,9 @@ urlpatterns = [
     path('cuenta/salir/', views_comprador.salir, name='comprador_salir'),
     path('cuenta/pedidos/', views_comprador.pedidos, name='comprador_pedidos'),
     path('cuenta/negocios/<slug:slug>/enlazar/', views_comprador.enlazar, name='comprador_enlazar'),
+    path('cuenta/negocios/<slug:slug>/desenlazar/', views_derechos.desenlazar, name='comprador_desenlazar'),
+    path('cuenta/negocios/<slug:slug>/promociones/revocar/', views_derechos.revocar_promociones,
+         name='comprador_revocar_promociones'),
+    path('cuenta/descargar/', views_derechos.descargar, name='comprador_descargar'),
+    path('cuenta/eliminar/', views_derechos.eliminar, name='comprador_eliminar'),
 ]

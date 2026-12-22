@@ -1,8 +1,10 @@
-"""Cuenta única del comprador (F6): registro con código al correo, ingreso, salida, perfil y textos legales.
+"""Cuenta única del comprador (F6–F8): registro con código al correo, ingreso, salida, perfil y textos legales.
 
-Con el registro global CERRADO (`AjustesMega.registro_abierto=False`, el estado por defecto) todo lo de
-`/explorar/cuenta/` responde 404 salvo al superadmin, que lo ve como vista previa. Los textos legales se ven también
-cuando el directorio está abierto. Ninguna vista toca `request.user`, `tienda_cliente_<id>` ni `clientes.Cliente`.
+El interruptor `AjustesMega.registro_abierto` (cerrado por defecto) cierra SOLO el alta de cuentas nuevas: con él
+cerrado, `registro` y `verificar` responden 404 salvo al superadmin, que los ve como vista previa. Quien ya tiene
+cuenta sigue pudiendo ingresar, salir, ver su cuenta y sus pedidos, descargar sus datos, eliminarla, desvincular
+negocios y revocar promociones; los términos y la privacidad se ven siempre. Ninguna vista toca `request.user`,
+`tienda_cliente_<id>` ni `clientes.Cliente`.
 """
 from functools import wraps
 
@@ -33,36 +35,23 @@ MENSAJE_ESPERA = 'Espera un minuto antes de pedir otro código.'
 MENSAJE_CREDENCIALES = 'Correo o contraseña incorrectos.'
 
 
-def _permitir(request, abierto):
-    """404 si `abierto` es falso, salvo para el superadmin (vista previa). Deja `request.vista_previa`."""
-    if abierto:
-        request.vista_previa = False
-    elif es_superadmin(request.user):
-        request.vista_previa = True
-    else:
-        raise Http404('Página no encontrada')
-
-
 def registro_abierto(vista):
-    """El interruptor: con el registro cerrado, 404 para todos menos el superadmin."""
+    """El interruptor del ALTA de cuentas nuevas: cerrado, 404 para todos menos el superadmin (vista previa)."""
     @wraps(vista)
     def envuelta(request, *args, **kwargs):
-        _permitir(request, AjustesMega.registro_comprador_abierto())
-        return vista(request, *args, **kwargs)
-    return envuelta
-
-
-def textos_visibles(vista):
-    """Términos y privacidad: se ven con el registro abierto o con el directorio abierto (o el superadmin)."""
-    @wraps(vista)
-    def envuelta(request, *args, **kwargs):
-        _permitir(request, AjustesMega.registro_comprador_abierto() or AjustesMega.directorio_publico())
+        if AjustesMega.registro_comprador_abierto():
+            request.vista_previa = False
+        elif es_superadmin(request.user):
+            request.vista_previa = True
+        else:
+            raise Http404('Página no encontrada')
         return vista(request, *args, **kwargs)
     return envuelta
 
 
 def _pagina(request, plantilla, **contexto):
-    return render(request, plantilla, {'vista_previa': request.vista_previa, **contexto})
+    # Solo `registro` y `verificar` pasan por el interruptor y pueden ser vista previa del superadmin.
+    return render(request, plantilla, {'vista_previa': getattr(request, 'vista_previa', False), **contexto})
 
 
 @never_cache
@@ -120,7 +109,6 @@ def verificar(request):
 
 
 @never_cache
-@registro_abierto
 @require_http_methods(['GET', 'HEAD', 'POST'])
 @ratelimit(group='megasistema.comprador_ingresar', key='ip', rate=LIMITE_POR_IP, method='POST', block=True)
 def ingresar(request):
@@ -137,11 +125,12 @@ def ingresar(request):
             compradores.iniciar_sesion(request, comprador)
             return redirect('comprador_cuenta')
         error = MENSAJE_CREDENCIALES
-    return _pagina(request, 'megasistema/comprador/ingresar.html', form=form, error=error)
+    puede_registrarse = AjustesMega.registro_comprador_abierto() or es_superadmin(request.user)
+    return _pagina(request, 'megasistema/comprador/ingresar.html', form=form, error=error,
+                   puede_registrarse=puede_registrarse)
 
 
 @never_cache
-@registro_abierto
 @require_POST
 def salir(request):
     """Solo por POST. Quita únicamente `comprador_id`: no cierra la sesión de ninguna tienda ni la del panel."""
@@ -150,7 +139,6 @@ def salir(request):
 
 
 @never_cache
-@registro_abierto
 @require_http_methods(['GET', 'HEAD', 'POST'])
 @ratelimit(group='megasistema.comprador_cuenta', key='ip', rate=LIMITE_POR_IP, method='POST', block=True)
 def cuenta(request):
@@ -167,18 +155,17 @@ def cuenta(request):
         messages.success(request, 'Guardamos tus datos.')
         return redirect('comprador_cuenta')
     return _pagina(request, 'megasistema/comprador/cuenta.html', form=form, comprador=comprador,
-                   vinculos=enlace.negocios_vinculados(comprador))
+                   negocios=[{'vinculo': v, 'empresa': v.empresa, 'promociones': enlace.promociones_vigentes(v)}
+                             for v in enlace.negocios_vinculados(comprador)])
 
 
 @never_cache
-@textos_visibles
 @require_http_methods(['GET', 'HEAD'])
 def terminos(request):
     return _pagina(request, 'megasistema/comprador/terminos.html', version=consentimientos.VERSION_TEXTOS)
 
 
 @never_cache
-@textos_visibles
 @require_http_methods(['GET', 'HEAD'])
 def privacidad(request):
     return _pagina(request, 'megasistema/comprador/privacidad.html', version=consentimientos.VERSION_TEXTOS)
@@ -190,7 +177,6 @@ def clave_del_comprador(group, request):
 
 
 @never_cache
-@registro_abierto
 @require_http_methods(['GET', 'HEAD', 'POST'])
 @ratelimit(group='megasistema.comprador_enlazar', key='ip', rate=LIMITE_POR_IP, method='POST', block=True)
 @ratelimit(group='megasistema.comprador_enlazar_comprador', key=clave_del_comprador,
@@ -222,7 +208,6 @@ def enlazar(request, slug):
 
 
 @never_cache
-@registro_abierto
 @require_http_methods(['GET', 'HEAD'])
 def pedidos(request):
     """«Mis pedidos» global, solo lectura: los de las cuentas vinculadas y vigentes del comprador, de todos sus negocios."""

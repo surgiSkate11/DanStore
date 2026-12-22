@@ -101,14 +101,23 @@ class InterruptorTests(CompradorBase):
         self.assertEqual(self.client.get(self.url('comprador_registro')).status_code, 404)
         self.assertFalse(AjustesMega.objects.exists())
 
-    def test_cerrado_todos_menos_el_superadmin_reciben_404(self):
+    def test_cerrado_el_alta_de_cuentas_nuevas_da_404_a_todos_menos_al_superadmin(self):
         for usuario in (None, self.dueno, self.empleado):
             cliente = Client()
             if usuario:
                 cliente.force_login(usuario)
-            for nombre in self.RUTAS_GET + ['explorar_terminos', 'explorar_privacidad']:
+            for nombre in ('comprador_registro', 'comprador_verificar'):
                 self.assertEqual(cliente.get(reverse(nombre)).status_code, 404, (usuario, nombre))
-            self.assertEqual(cliente.post(reverse('comprador_salir')).status_code, 404)
+                self.assertEqual(cliente.post(reverse(nombre), {'accion': 'reenviar'}).status_code, 404)
+
+    def test_cerrado_el_resto_de_la_cuenta_no_es_404_para_quien_no_tiene_cuenta(self):
+        # El interruptor cierra solo el alta: ingresar, los textos legales y salir siguen respondiendo.
+        cliente = Client()
+        self.assertEqual(cliente.get(self.url('comprador_ingresar')).status_code, 200)
+        self.assertEqual(cliente.get(reverse('explorar_terminos')).status_code, 200)
+        self.assertEqual(cliente.get(reverse('explorar_privacidad')).status_code, 200)
+        self.assertEqual(cliente.post(reverse('comprador_salir')).status_code, 302)
+        self.assertEqual(cliente.get(self.url('comprador_cuenta')).status_code, 302)  # sin sesión: al ingreso
 
     def test_cerrado_un_post_de_registro_no_crea_nada_ni_envia_correo(self):
         for usuario in (None, self.dueno):
@@ -120,11 +129,17 @@ class InterruptorTests(CompradorBase):
         self.assertEqual(ConsentimientoComprador.objects.count(), 0)
         self.assertEqual(len(mail.outbox), 0)
 
-    def test_cerrado_un_post_de_ingreso_de_un_comprador_real_no_inicia_sesion(self):
-        self.crear_activo()
+    def test_cerrado_un_comprador_que_ya_tiene_cuenta_si_puede_ingresar(self):
+        comprador = self.crear_activo()
         respuesta = self.ingresar()
-        self.assertEqual(respuesta.status_code, 404)
-        self.assertNotIn('comprador_id', self.client.session)
+        self.assertRedirects(respuesta, self.url('comprador_cuenta'), fetch_redirect_response=False)
+        self.assertEqual(self.client.session['comprador_id'], comprador.pk)
+
+    def test_cerrado_la_pagina_de_ingreso_no_ofrece_crear_cuenta(self):
+        html = self.client.get(self.url('comprador_ingresar')).content.decode()
+        self.assertNotIn(reverse('comprador_registro'), html)
+        self.abrir_registro()
+        self.assertIn(reverse('comprador_registro'), self.client.get(self.url('comprador_ingresar')).content.decode())
 
     def test_cerrado_el_superadmin_si_puede_probarlo_con_aviso_de_vista_previa(self):
         self.entrar()
@@ -132,6 +147,8 @@ class InterruptorTests(CompradorBase):
             respuesta = self.client.get(reverse(nombre))
             self.assertEqual(respuesta.status_code, 200, nombre)
         self.assertContains(self.client.get(self.url('comprador_registro')), 'Vista previa')
+        self.assertNotContains(self.client.get(self.url('comprador_ingresar')), 'Vista previa')
+        self.assertContains(self.client.get(self.url('comprador_ingresar')), reverse('comprador_registro'))
         # Sin comprador con sesión, el perfil y la verificación lo mandan a donde corresponde (no es 404).
         self.assertEqual(self.client.get(self.url('comprador_cuenta')).status_code, 302)
         self.assertEqual(self.client.get(self.url('comprador_verificar')).status_code, 302)
@@ -148,10 +165,11 @@ class InterruptorTests(CompradorBase):
         self.assertEqual(respuesta.status_code, 200)
         self.assertNotContains(respuesta, 'Vista previa')
 
-    def test_con_el_registro_cerrado_los_textos_legales_se_ven_si_el_directorio_esta_abierto(self):
-        activacion.cambiar_directorio(self.superadmin, True, 'Apertura de prueba')
+    def test_los_textos_legales_se_ven_siempre_aunque_el_registro_y_el_directorio_esten_cerrados(self):
+        self.assertFalse(AjustesMega.registro_comprador_abierto() or AjustesMega.directorio_publico())
         for nombre in ('explorar_terminos', 'explorar_privacidad'):
             self.assertEqual(self.client.get(reverse(nombre)).status_code, 200)
+            self.assertNotContains(self.client.get(reverse(nombre)), 'Vista previa')
         self.assertEqual(self.client.get(self.url('comprador_registro')).status_code, 404)
 
     def test_el_registro_no_se_abre_por_ningun_camino_ajeno_al_servicio(self):
@@ -167,14 +185,11 @@ class InterruptorTests(CompradorBase):
             AjustesMega.objects.bulk_create([AjustesMega(pk=9, registro_abierto=True)])
         self.assertFalse(AjustesMega.registro_comprador_abierto())
 
-    def test_no_hay_ninguna_pantalla_del_superadmin_para_abrirlo_en_f6(self):
+    def test_el_registro_solo_se_abre_desde_su_pantalla_del_superadmin(self):
+        # F8 agregó `mega_registro`; ninguna otra pantalla (p. ej. la del directorio) puede abrirlo.
         self.entrar()
-        for nombre in ('mega_lista', 'mega_historial', 'mega_alertas', 'mega_monitoreo'):
-            self.assertNotContains(self.client.get(reverse(nombre)), 'registro_abierto')
-        respuesta = self.client.post(reverse('mega_directorio'), {'accion': 'abrir', 'motivo': 'x',
-                                                                  'registro_abierto': 'on'})
+        self.client.post(reverse('mega_directorio'), {'accion': 'abrir', 'motivo': 'x', 'registro_abierto': 'on'})
         self.assertFalse(AjustesMega.registro_comprador_abierto())
-        self.assertIn(respuesta.status_code, (200, 302))
 
     def test_el_servicio_abre_con_motivo_deja_registro_y_no_toca_el_directorio(self):
         sin_motivo = activacion.cambiar_registro(self.superadmin, True, '  ')

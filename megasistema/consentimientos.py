@@ -10,7 +10,7 @@ from django.utils import timezone
 from .models import ConsentimientoComprador
 
 # Se sube cuando cambia el texto de los términos o de la privacidad; cada consentimiento guarda la versión aceptada.
-VERSION_TEXTOS = '2026-12-22'
+VERSION_TEXTOS = '2026-12-23'
 FINALIDADES = [codigo for codigo, _ in ConsentimientoComprador.FINALIDADES]
 
 

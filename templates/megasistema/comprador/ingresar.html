@@ -18,6 +18,7 @@
         </div>
         <button type="submit" class="btn btn-primary w-100 rounded-pill">Ingresar</button>
     </form>
-    <p class="text-center small mt-3 mb-0">¿Aún no tienes cuenta? <a href="{% url 'comprador_registro' %}">Crear cuenta</a></p>
+    {% if puede_registrarse %}<p class="text-center small mt-3 mb-0">¿Aún no tienes cuenta? <a href="{% url 'comprador_registro' %}">Crear cuenta</a></p>{% endif %}
+    <p class="text-center small mt-2 mb-0"><a href="{% url 'explorar_terminos' %}">Términos</a> · <a href="{% url 'explorar_privacidad' %}">Privacidad</a></p>
 </div>
 {% endblock %}

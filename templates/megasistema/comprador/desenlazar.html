@@ -1,0 +1,20 @@
+{% extends 'megasistema/comprador/_base.html' %}
+
+{% block titulo %}Desvincular {{ empresa.nombre }}{% endblock %}
+
+{% block cuerpo %}
+<div class="dir-tarjeta">
+    <h1 class="h4 fw-bold texto-largo">Desvincular {{ empresa.nombre }}</h1>
+    <p class="text-muted">Dejarás de ver los pedidos de <strong class="texto-largo">{{ empresa.nombre }}</strong> en tu cuenta de comprador. También retiraremos tus promociones y sorteos de ese negocio. El negocio conserva su cuenta y sus pedidos, porque son suyos y la ley le exige guardarlos. Puedes volver a vincularlo cuando quieras.</p>
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="confirmo" id="id_confirmo">
+            <label class="form-check-label" for="id_confirmo">Quiero desvincular {{ empresa.nombre }} de mi cuenta de comprador.</label>
+        </div>
+        <button type="submit" class="btn btn-danger w-100 rounded-pill">Desvincular</button>
+    </form>
+    <p class="text-center small mt-3 mb-0"><a href="{% url 'comprador_cuenta' %}">Cancelar y volver a mi cuenta</a></p>
+</div>
+{% endblock %}

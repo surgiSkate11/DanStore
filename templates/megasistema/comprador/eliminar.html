@@ -1,0 +1,24 @@
+{% extends 'megasistema/comprador/_base.html' %}
+
+{% block titulo %}Eliminar mi cuenta{% endblock %}
+
+{% block cuerpo %}
+<div class="dir-tarjeta">
+    <h1 class="h4 fw-bold">Eliminar mi cuenta</h1>
+    <p class="text-muted">Se borrarán tu nombre, correo y teléfono de tu cuenta de comprador y se retirarán todos tus vínculos con negocios; antes de hacerlo retiraremos tus promociones y sorteos de todos los negocios vinculados. No se puede deshacer. Los pedidos y las cuentas que tienes en cada negocio no se borran: son del negocio y la ley le exige conservarlos. Si quieres, antes puedes <a href="{% url 'comprador_descargar' %}">descargar tus datos</a>. Después podrás crear una cuenta nueva con el mismo correo.</p>
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="mb-3">
+            <label for="id_password" class="form-label fw-semibold">Tu contraseña actual</label>
+            <input type="password" class="form-control" id="id_password" name="password" autocomplete="current-password" maxlength="128" required>
+        </div>
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="confirmo" id="id_confirmo">
+            <label class="form-check-label" for="id_confirmo">Entiendo que mi cuenta se eliminará y que no se puede deshacer.</label>
+        </div>
+        <button type="submit" class="btn btn-danger w-100 rounded-pill">Eliminar mi cuenta</button>
+    </form>
+    <p class="text-center small mt-3 mb-0"><a href="{% url 'comprador_cuenta' %}">Cancelar y volver a mi cuenta</a></p>
+</div>
+{% endblock %}

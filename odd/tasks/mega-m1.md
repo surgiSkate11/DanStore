@@ -30,8 +30,8 @@ Rama `feat/mega-m1` (worktree `.worktrees/mega-m1`) desde `integracion/fase-clie
 - T6 · S9 · abrir/cerrar el directorio con motivo y registro · worker · commit: 62a6ad0.
 - T7 · S10 · F4 monitoreo y alertas · worker · commit: 26e7b2c + ver L11.
 - T8 · S11 · F6 cuenta única del comprador (interruptor de registro cerrado) · worker · commit: 1f6db5e.
-- T9 · S11 · F7 vínculo con CuentaCliente y «Mis pedidos» global · worker · commit: ver L14.
-- T10 · S11 · F8 derechos: descargar, eliminar (anonimiza), desvincular, revocar promociones · worker · commit: pendiente.
+- T9 · S11 · F7 vínculo con CuentaCliente y «Mis pedidos» global · worker · commit: baf7da6.
+- T10 · S11 · F8 derechos: descargar, eliminar (anonimiza), desvincular, revocar promociones · worker · commit: ver L15.
 - T11 · S11 · verificación independiente (Risk: item 2 y 1) y revisión nativa del bloque F6–F8 · verify.
 
 ## Log
@@ -50,3 +50,4 @@ Rama `feat/mega-m1` (worktree `.worktrees/mega-m1`) desde `integracion/fase-clie
 - L12: T6/F4 integrados (bb15466); la línea de visitas en /tienda/<slug>/ la agrega la coordinadora tras P2. Merge de bb15466 antes de F6.
 - L13: F6: Comprador y ConsentimientoComprador (migración 0004; sin cédula ni IP), AjustesMega.registro_abierto=False solo por activacion.cambiar_registro (sin botón todavía), /explorar/cuenta/* 404 salvo superadmin mientras esté cerrado, código al correo propio en megasistema/codigos.py (clientes.verificacion depende de CuentaCliente) con enviar_transaccional, sesión comprador_id con cycle_key, términos y privacidad versionados. 323 pruebas de megasistema OK en SQLite y PostgreSQL.
 - L14: F7: VinculoComprador + finalidad enlace_negocio (migración 0005). enlace.enlazar_desde_pedido(request, venta) — gancho a conectar por la coordinadora en ventas/views_pedidos.py:160 (antes de _respuesta_pedido) y {% casilla_enlace_negocio empresa %} en la plantilla de P2; opcional: clientes/cuentas.py cuenta_de_la_sesion puede caer a enlace.cuenta_vinculada. Cuenta existente con el mismo correo solo con credenciales del negocio (/explorar/cuenta/negocios/<slug>/enlazar/). «Mis pedidos» global de solo lectura. Aislamiento A/B y X/Y probado. 404 pruebas de megasistema OK.
+- L15: F8: derechos.py (descargar JSON solo del comprador, eliminar anonimiza y conserva ventas y CuentaCliente), enlace.revocar (desvincular revoca también promociones/sorteos del negocio con clientes.consentimientos.revocar), POST /saas/mega/registro/ para abrir/cerrar el registro con motivo. El interruptor cierra solo el alta (registro y verificación); quien ya tiene cuenta conserva ingreso y derechos con el registro cerrado. Textos legales VERSION_TEXTOS 2026-12-23 con «Responsable del tratamiento: pendiente de designar». 502 pruebas de megasistema OK.

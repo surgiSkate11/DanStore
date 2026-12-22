@@ -85,6 +85,7 @@ def lista(request):
         'filas': filas, 'pagina': pagina, 'filtros': filtros,
         'categorias': CategoriaMega.objects.all(),
         'directorio_publico': AjustesMega.directorio_publico(),
+        'registro_abierto': AjustesMega.registro_comprador_abierto(),
     })
 
 
@@ -137,6 +138,19 @@ def directorio(request):
         messages.error(request, 'Elige si quieres abrir o cerrar el directorio.')
         return redirect('mega_lista')
     resultado = activacion.cambiar_directorio(request.user, accion == 'abrir', request.POST.get('motivo'))
+    (messages.success if resultado.ok else messages.error)(request, resultado.mensaje)
+    return redirect('mega_lista')
+
+
+@solo_superadmin
+@require_POST
+def registro_compradores(request):
+    """Abre o cierra el registro global de compradores (`AjustesMega.registro_abierto`) con motivo y registro (F8)."""
+    accion = request.POST.get('accion')
+    if accion not in ('abrir', 'cerrar'):
+        messages.error(request, 'Elige si quieres abrir o cerrar el registro de compradores.')
+        return redirect('mega_lista')
+    resultado = activacion.cambiar_registro(request.user, accion == 'abrir', request.POST.get('motivo'))
     (messages.success if resultado.ok else messages.error)(request, resultado.mensaje)
     return redirect('mega_lista')
 
