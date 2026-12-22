@@ -10,13 +10,22 @@ Rama `feat/mega-m1` (worktree `.worktrees/mega-m1`) desde `integracion/fase-clie
 - S4 (decisiones del dueño, literal del plan): "Quién activa un negocio: **solo el superadmin** (sin «quiero aparecer» del negocio)." · "Categorías: lista corta controlada por el superadmin." · "D2 faltantes: **bloquear la activación** si falta horario, productos o ubicación, mostrando un toast general del sistema («Falta completar datos del negocio para activarlo»); la lista de lo que falta se ve en la ficha del negocio." · "D4: el superadmin ve solo conteos y tiempos, sin datos personales." · "D5: **piloto cerrado** (directorio apagado hasta que el dueño lo abra)."
 - S5 (reglas del proyecto): datos de un negocio nunca visibles para otro; textos en español; sin dependencias nuevas; migración con su modelo en el mismo commit; compatible con PostgreSQL.
 
+- S6 (literal, sesión coordinadora, correlación 5d4bc8c193e943e3a27207f3a445b6b0): "El bloqueo extra por tienda_abierta se queda. Siguiente, en la MISMA rama feat/mega-m1 (yo la integro después): (1) cerrá las dos carreras (doble POST en ficha nueva y guardar_categoria) con select_for_update/get_or_create + IntegrityError → toast, con prueba;"
+- S7 (literal): "(2) F2 directorio público apagado (piloto cerrado: solo superadmin lo ve hasta que se abra) con categorías, ficha, abierto/cerrado, promedio de reseñas (app resenas, solo lectura) y enlace a /tienda/<slug>/;"
+- S8 (literal): "(3) F3 vista del cliente del superadmin (no crea pedidos). Mismas reglas: solo megasistema/** y templates/megasistema/** salvo líneas mínimas de urls/sidebar; no toques tienda_publica.html ni empresas/clientes/ventas."
+
 ## Tasks
 
-- T1 · S1–S5 · modelos (CategoriaMega, AjustesMega con publico=False, FichaMega, CambioMega solo-agregar) + migración + servicio activacion.cambiar + vistas /saas/mega/ (lista con buscador y filtros, ficha con faltantes, POST activar/desactivar con motivo, historial) + menú + pruebas · worker · commit: pendiente.
+- T1 · S1–S5 · modelos (CategoriaMega, AjustesMega con publico=False, FichaMega, CambioMega solo-agregar) + migración + servicio activacion.cambiar + vistas /saas/mega/ (lista con buscador y filtros, ficha con faltantes, POST activar/desactivar con motivo, historial) + menú + pruebas · worker · commit: 0449148.
 - T2 · verificación independiente (Risk: item 2, solo superadmin) · verify · OK sin bloqueantes, solo por lectura (L3).
+
+- T3 · S6 · cerrar carreras (doble POST en ficha nueva y guardar_categoria) · worker · commit: pendiente.
+- T4 · S7 · F2 directorio público apagado · worker · commit: pendiente.
+- T5 · S8 · F3 vista del cliente del superadmin · worker · commit: pendiente.
 
 ## Log
 
 - L1 (asignación de la sesión 01a26d78, correlación 0e0e8ae74d5846219576761064bb1a37): ver S1–S3 literales. El dueño había indicado a esta sesión tomar la fase cuando llegara («continua»).
 - L2: La coordinadora aprobó la línea 'megasistema' en INSTALLED_APPS (correlación b6b470b59f6f42c6a4ab6bd1ce429bf6).
 - L3: Worker: 57 pruebas; luego se cerró que el panel genérico pudiera activar sin registro o alterar CambioMega (ContextVar escritura_del_servicio + QuerySet propios), 74 pruebas. Verificación independiente (solo lectura, sin .env): puntos 1–5 OK; observaciones: también bloquea si tienda_abierta es falso (no pedido literalmente), la categoría no pide motivo, carrera de doble POST en ficha nueva, _base_manager evade el bloqueo (sin camino de usuario). Hallazgo corregido inline: dígito unicode («²») en ?categoria daba 500 → isascii()+isdigit(), con pruebas RED→GREEN (76 OK). Suite completa OK.
+- L4: Coordinadora: M1 aprobado, se mantiene el bloqueo por tienda_abierta; asigna T3–T5 en la misma rama, un commit por tarea.

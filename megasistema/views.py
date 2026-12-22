@@ -9,6 +9,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -135,12 +136,19 @@ def guardar_categoria(request, empresa_id):
         if categoria is None:
             messages.error(request, 'Elige una categoría válida.')
             return redirect('mega_ficha', empresa_id=empresa.pk)
-    ficha_mega = FichaMega.objects.filter(empresa=empresa).first()
-    if ficha_mega is None and categoria is not None:
-        ficha_mega = FichaMega.objects.create(empresa=empresa)
-    if ficha_mega is not None:
-        ficha_mega.categoria = categoria
-        ficha_mega.save(update_fields=['categoria', 'actualizado_en'])
+    try:
+        with transaction.atomic():
+            if categoria is not None:
+                # get_or_create: si otro POST crea la ficha a la vez, se usa la ya creada en lugar de duplicarla.
+                ficha_mega, _ = FichaMega.objects.get_or_create(empresa=empresa)
+            else:
+                ficha_mega = FichaMega.objects.filter(empresa=empresa).first()
+            if ficha_mega is not None:
+                ficha_mega.categoria = categoria
+                ficha_mega.save(update_fields=['categoria', 'actualizado_en'])
+    except IntegrityError:
+        messages.error(request, 'No se pudo guardar la categoría porque otro cambio se hizo al mismo tiempo. Inténtalo de nuevo.')
+        return redirect('mega_ficha', empresa_id=empresa.pk)
     messages.success(request, 'Categoría guardada.')
     return redirect('mega_ficha', empresa_id=empresa.pk)
 
