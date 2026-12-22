@@ -1,0 +1,151 @@
+"""Pantallas del superadmin para el mega sistema (F1). Solo conteos y nombres de negocio: sin datos personales (D4).
+
+El control de acceso es el mismo de las vistas `saas_*` de `dashboard/views.py`: `login_required` y
+`es_superadmin`, y quien no lo es recibe `PermissionDenied` (403).
+"""
+from functools import wraps
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from empresas.models import Empresa
+from empresas.modulos import tienda_abierta
+from usuarios.utils import es_superadmin
+
+from . import activacion
+from .models import AjustesMega, CambioMega, CategoriaMega, FichaMega
+
+POR_PAGINA = 25
+POR_PAGINA_HISTORIAL = 50
+
+
+def solo_superadmin(vista):
+    @login_required
+    @wraps(vista)
+    def envuelta(request, *args, **kwargs):
+        if not es_superadmin(request.user):
+            raise PermissionDenied("Acceso exclusivo para administradores globales.")
+        return vista(request, *args, **kwargs)
+    return envuelta
+
+
+def _filtrar(params):
+    """(queryset de Empresa anotado, filtros normalizados) según el buscador y los filtros de la lista."""
+    empresas = activacion.con_faltantes(
+        Empresa.objects.select_related('suscripcion__plan', 'ficha_mega__categoria')).order_by('nombre', 'id')
+    q = (params.get('q') or '').strip()
+    estado = params.get('estado') or ''
+    categoria = params.get('categoria') or ''
+    faltantes = params.get('faltantes') or ''
+    if q:
+        empresas = empresas.filter(Q(nombre__icontains=q) | Q(slug__icontains=q))
+    if estado == 'activo':
+        empresas = empresas.filter(ficha_mega__activo=True)
+    elif estado == 'inactivo':
+        empresas = empresas.exclude(ficha_mega__activo=True)
+    else:
+        estado = ''
+    if categoria == 'sin':
+        empresas = empresas.filter(ficha_mega__categoria__isnull=True)
+    elif categoria.isascii() and categoria.isdigit():
+        empresas = empresas.filter(ficha_mega__categoria_id=int(categoria))
+    else:
+        categoria = ''
+    if faltantes == '1':
+        empresas = empresas.filter(Q(tiene_horario=False) | Q(tiene_productos=False))
+    elif faltantes == '0':
+        empresas = empresas.filter(tiene_horario=True, tiene_productos=True)
+    else:
+        faltantes = ''
+    return empresas, {'q': q, 'estado': estado, 'categoria': categoria, 'faltantes': faltantes}
+
+
+@solo_superadmin
+def lista(request):
+    empresas, filtros = _filtrar(request.GET)
+    pagina = Paginator(empresas, POR_PAGINA).get_page(request.GET.get('page'))
+    filas = []
+    for empresa in pagina:
+        ficha = getattr(empresa, 'ficha_mega', None)
+        suscripcion = getattr(empresa, 'suscripcion', None)
+        filas.append({
+            'empresa': empresa,
+            'activo': bool(ficha and ficha.activo),
+            'categoria': ficha.categoria if ficha else None,
+            'plan': suscripcion.plan.nombre if suscripcion and suscripcion.plan else '',
+            'faltantes': activacion.lista_de_faltantes(empresa.tiene_horario, empresa.tiene_productos),
+        })
+    return render(request, 'megasistema/lista.html', {
+        'filas': filas, 'pagina': pagina, 'filtros': filtros,
+        'categorias': CategoriaMega.objects.all(),
+        'directorio_publico': AjustesMega.directorio_publico(),
+    })
+
+
+@solo_superadmin
+def ficha(request, empresa_id):
+    empresa = get_object_or_404(Empresa.objects.select_related('suscripcion__plan'), pk=empresa_id)
+    ficha_mega = FichaMega.objects.filter(empresa=empresa).select_related('categoria').first()
+    suscripcion = getattr(empresa, 'suscripcion', None)
+    return render(request, 'megasistema/ficha.html', {
+        'empresa': empresa,
+        'ficha': ficha_mega,
+        'activo': bool(ficha_mega and ficha_mega.activo),
+        'faltantes': activacion.faltantes(empresa),
+        'acceso_tienda': tienda_abierta(empresa),
+        'plan': suscripcion.plan.nombre if suscripcion and suscripcion.plan else '',
+        'categorias': CategoriaMega.objects.filter(activa=True),
+        'cambios': CambioMega.objects.filter(empresa=empresa)[:POR_PAGINA_HISTORIAL],
+    })
+
+
+def _cambiar(request, empresa_id, activo):
+    empresa = get_object_or_404(Empresa.objects.select_related('suscripcion__plan'), pk=empresa_id)
+    resultado = activacion.cambiar(empresa, request.user, activo, request.POST.get('motivo'))
+    (messages.success if resultado.ok else messages.error)(request, resultado.mensaje)
+    return redirect('mega_ficha', empresa_id=empresa.pk)
+
+
+@solo_superadmin
+@require_POST
+def activar(request, empresa_id):
+    return _cambiar(request, empresa_id, True)
+
+
+@solo_superadmin
+@require_POST
+def desactivar(request, empresa_id):
+    return _cambiar(request, empresa_id, False)
+
+
+@solo_superadmin
+@require_POST
+def guardar_categoria(request, empresa_id):
+    """Asigna (o quita) la categoría de la ficha. No toca `activo` ni el historial."""
+    empresa = get_object_or_404(Empresa, pk=empresa_id)
+    valor = (request.POST.get('categoria') or '').strip()
+    categoria = None
+    if valor:
+        categoria = CategoriaMega.objects.filter(pk=int(valor), activa=True).first() if valor.isascii() and valor.isdigit() else None
+        if categoria is None:
+            messages.error(request, 'Elige una categoría válida.')
+            return redirect('mega_ficha', empresa_id=empresa.pk)
+    ficha_mega = FichaMega.objects.filter(empresa=empresa).first()
+    if ficha_mega is None and categoria is not None:
+        ficha_mega = FichaMega.objects.create(empresa=empresa)
+    if ficha_mega is not None:
+        ficha_mega.categoria = categoria
+        ficha_mega.save(update_fields=['categoria', 'actualizado_en'])
+    messages.success(request, 'Categoría guardada.')
+    return redirect('mega_ficha', empresa_id=empresa.pk)
+
+
+@solo_superadmin
+def historial(request):
+    pagina = Paginator(CambioMega.objects.all(), POR_PAGINA_HISTORIAL).get_page(request.GET.get('page'))
+    return render(request, 'megasistema/historial.html', {'pagina': pagina})

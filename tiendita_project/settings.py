@@ -210,6 +210,7 @@ INSTALLED_APPS = [
     'empresas',
     'asistente',
     'resenas',  # P3: reseñas de la tienda online
+    'megasistema',  # Mega sistema F1: activador con registro
 ]
 
 
