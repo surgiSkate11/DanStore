@@ -203,6 +203,8 @@ INSTALLED_APPS = [
     'productos',
     'catalogos',
     'clientes',
+    'cupones',
+    'referidos',
     'ventas',
     'sorteos',
     'empresas',

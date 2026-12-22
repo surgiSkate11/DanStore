@@ -21,7 +21,10 @@ from .cuentas import (
     autenticar, cerrar_sesion, cuenta_de_la_sesion, cuenta_en_primer_acceso, descartar_clave_temporal,
     establecer_contrasena, iniciar_sesion, marcar_primer_acceso, verificar_clave_temporal,
 )
-from .forms_tienda import CrearContrasenaForm, IngresoClienteForm
+from tiendita_project.utils import obtener_ip_cliente
+
+from . import privacidad, verificacion
+from .forms_tienda import CorregirDatosForm, CrearContrasenaForm, IngresoClienteForm
 
 LIMITE_INGRESOS_POR_IP = '10/m'
 MENSAJE_CREDENCIALES = 'Usuario o contraseña incorrectos.'
@@ -84,6 +87,65 @@ def tienda_salir(request, slug):
     empresa = get_object_or_404(Empresa, slug=slug)
     cerrar_sesion(request, empresa)
     return _destino(empresa)
+
+
+_MENSAJES_ENVIO = {
+    'duplicado': 'Ese correo ya lo usa otra cuenta de esta tienda.',
+    'fallo': 'No pudimos enviar el código. Intenta de nuevo en unos minutos.',
+    'invalido': 'Ingresa un correo válido.',
+}
+
+
+@never_cache
+@ratelimit(group='clientes.tienda_mi_cuenta', key='ip', rate=LIMITE_INGRESOS_POR_IP, method='POST', block=True)
+def tienda_mi_cuenta(request, slug):
+    """Referidos R0a: el cliente agrega su correo y lo verifica con el código de 6 dígitos que le llega."""
+    empresa = _tienda(slug)
+    cuenta = cuenta_de_la_sesion(request, empresa)
+    if cuenta is None:
+        return redirect('tienda_ingresar', slug=empresa.slug)
+    if request.method == 'POST':
+        accion = request.POST.get('accion')
+        if accion == 'enviar_codigo':
+            email = (request.POST.get('email') or '').strip().lower()
+            resultado = verificacion.enviar_codigo(cuenta, email)
+            if resultado == 'enviado':
+                messages.success(request, f'Te enviamos un código a {email}.')
+            else:
+                messages.error(request, _MENSAJES_ENVIO[resultado])
+        elif accion == 'verificar':
+            if verificacion.verificar(cuenta, request.POST.get('codigo')):
+                messages.success(request, 'Tu correo quedó verificado.')
+            else:
+                messages.error(request, 'El código no es correcto o venció. Pide uno nuevo.')
+        elif accion == 'actualizar_datos':  # Tienda T4d: corregir nombre y teléfono
+            form = CorregirDatosForm(request.POST)
+            if form.is_valid():
+                cuenta.nombre, cuenta.telefono = form.cleaned_data['nombre'], form.cleaned_data['telefono']
+                cuenta.save(update_fields=['nombre', 'telefono'])
+                messages.success(request, 'Tus datos quedaron actualizados.')
+            else:
+                messages.error(request, 'No pudimos guardar tus datos: ' + ' '.join(
+                    e for errores in form.errors.values() for e in errores))
+        elif accion == 'promociones':  # Tienda T4d: otorgar o revocar, nunca marcado de antemano
+            if request.POST.get('acepta_promociones'):
+                privacidad.otorgar_promociones(cuenta, obtener_ip_cliente(request))
+                messages.success(request, 'Activaste las promociones y sorteos. Puedes cambiarlo cuando quieras.')
+            else:
+                privacidad.revocar_promociones(cuenta)
+                messages.success(request, 'Dejaste de recibir promociones y sorteos.')
+        elif accion == 'eliminar':  # Tienda T4d: anonimiza la cuenta y cierra la sesión
+            if (request.POST.get('confirmar') or '').strip() != privacidad.PALABRA_CONFIRMAR:
+                messages.error(request, f'Escribe {privacidad.PALABRA_CONFIRMAR} para confirmar que quieres eliminar tu cuenta.')
+            else:
+                privacidad.eliminar_cuenta(cuenta)
+                cerrar_sesion(request, empresa)
+                return _destino(empresa)
+        return redirect('tienda_mi_cuenta', slug=empresa.slug)
+    from referidos.servicio import panel_de_invitacion  # Referidos R1b: su enlace, QR y botón de WhatsApp
+    return render(request, 'tienda/mi_cuenta.html', {
+        'empresa': empresa, 'cuenta': cuenta, 'invitacion': panel_de_invitacion(request, empresa, cuenta),
+        'promociones': privacidad.promociones_vigentes(cuenta)})
 
 
 @never_cache

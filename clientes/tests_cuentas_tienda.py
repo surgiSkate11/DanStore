@@ -32,7 +32,7 @@ class Base(TestCase):
 
 
 class SinRegistroLibreTests(Base):
-    """Tienda T9 (S14): el cliente no se registra solo; la cuenta la crea el personal desde el sistema."""
+    """Tienda T9 (S14): la cuenta de caja la crea el personal (el registro propio de la Tienda T3 vive en /registro/)."""
 
     def test_la_ruta_de_registro_no_existe(self):
         for metodo in ('get', 'post'):
@@ -43,7 +43,7 @@ class SinRegistroLibreTests(Base):
                 self.assertEqual(respuesta.status_code, 404)
         self.assertFalse(CuentaCliente.objects.exists())
 
-    def test_el_ingreso_es_solo_el_formulario_sin_ofrecer_registro(self):
+    def test_el_ingreso_es_un_formulario_limpio_sin_recuperacion_aparte(self):
         respuesta = self.client.get(self.url('tienda_ingresar'))
         self.assertNotContains(respuesta, 'Crea tu cuenta')
         self.assertNotContains(respuesta, 'registrarse')

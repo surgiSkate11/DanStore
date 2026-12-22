@@ -947,6 +947,8 @@
         .order-done [hidden] { display: none !important; }
         .order-done h3 { margin: 0; font-size: 1.1rem; }
         .order-done p { margin: 0; font-size: 0.9rem; color: var(--ink-muted); }
+        .order-guest-note { margin: 0; font-size: .85rem; color: var(--ink-muted, inherit); }
+        .order-guest-note a { color: var(--brand); font-weight: 600; }
         .order-done a.btn-checkout { text-decoration: none; text-align: center; justify-content: center; }
         .order-actions { padding: 14px 20px; border-top: 1px solid var(--border); background: var(--surface); }
 
@@ -1033,6 +1035,8 @@
             flex-wrap: wrap;
         }
         .footer-brand { font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: var(--ink); }
+        .footer-legal { display: flex; gap: 1rem; font-size: .8rem; }
+        .footer-legal a { color: inherit; opacity: .75; text-decoration: underline; }
         .footer-powered {
             font-size: 0.78rem;
             color: var(--ink-faint);
@@ -1242,6 +1246,7 @@
                 {% if cuenta_cliente %}
                 <span class="header-cuenta-nombre"><i class="bi bi-person-circle" aria-hidden="true"></i> {{ cuenta_cliente.nombre|truncatechars:18 }}</span>
                 <a class="header-cuenta-link" href="{% url 'tienda_mis_pedidos' empresa.slug %}">Mis pedidos</a>
+                <a class="header-cuenta-link" href="{% url 'tienda_mi_cuenta' empresa.slug %}">Mi cuenta</a>
                 <form method="post" action="{% url 'tienda_salir' empresa.slug %}" style="display:inline;">
                     {% csrf_token %}<button type="submit" class="header-cuenta-link">Salir</button>
                 </form>
@@ -1435,6 +1440,10 @@
             <a href="{{ empresa.youtube_url }}" id="socialYoutubeFooter" target="_blank" aria-label="YouTube" style="{% if not empresa.youtube_url %}display:none;{% endif %}"><i class="bi bi-youtube"></i></a>
             <a href="{{ empresa.sitio_web }}" id="socialWebFooter" target="_blank" aria-label="Sitio web" style="{% if not empresa.sitio_web %}display:none;{% endif %}"><i class="bi bi-globe"></i></a>
         </div>
+        <nav class="footer-legal" aria-label="Documentos legales">
+            <a href="{% url 'tienda_privacidad' empresa.slug %}">Privacidad</a>
+            <a href="{% url 'tienda_terminos' empresa.slug %}">Términos</a>
+        </nav>
         <div class="footer-powered">
             Impulsado por <a href="/">{{ app_name|default:"Tiendita SaaS" }}</a>
         </div>
@@ -1480,6 +1489,10 @@
         {% csrf_token %}
         <div class="order-fields">
             <div id="orderErrors" class="order-errors" role="alert" hidden></div>
+            {% if not cuenta_cliente and not ajustes_tienda.exige_cuenta %}
+            <p class="order-guest-note"><strong>Comprar como invitado</strong>: solo nombre y teléfono, sin crear cuenta.
+                <a href="{% url 'tienda_ingresar' empresa.slug %}">Ya tengo cuenta</a></p>
+            {% endif %}
             <div>
                 <label for="pedNombre">Nombre</label>
                 <input type="text" id="pedNombre" name="nombre" maxlength="200" autocomplete="name" required>
@@ -1544,6 +1557,9 @@
         <p>Estado: <strong id="doneEstado"></strong></p>
         <p>Ya quedó guardado. Ahora puedes pagar y seguirlo en la página de tu pedido.</p>
         <a class="btn-checkout" id="doneLink" href="#"><i class="bi bi-receipt"></i> Ver mi pedido</a>
+        <a class="btn-checkout btn-secondary-checkout" id="doneGuardar" href="#" hidden>
+            <i class="bi bi-person-plus"></i> Guardar mis datos para la próxima
+        </a>
     </div>
 </aside>
 
@@ -1898,6 +1914,11 @@
         $('doneNumero').textContent = body.numero;
         $('doneEstado').textContent = typeof body.estado === 'string' ? body.estado : '';
         $('doneLink').href = body.url;
+        // T3c: solo el invitado ve «Guardar mis datos»; la dirección es de esta misma tienda.
+        const guardar = $('doneGuardar');
+        const guardarUrl = typeof body.guardar_url === 'string' && body.guardar_url.startsWith('/') && !body.guardar_url.startsWith('//') ? body.guardar_url : '';
+        guardar.hidden = !guardarUrl;
+        if (guardarUrl) guardar.href = guardarUrl;
         state.cart = {};
         renderCart();
         orderForm.reset();

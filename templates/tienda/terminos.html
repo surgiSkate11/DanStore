@@ -1,0 +1,33 @@
+{% extends 'tienda/legal_base.html' %}
+{% block titulo %}Términos y condiciones{% endblock %}
+{% block encabezado %}Términos y condiciones{% endblock %}
+{% block contenido %}
+<p>Estos términos regulan el uso de la tienda en línea de <strong>{{ empresa.nombre }}</strong>.
+Al crear una cuenta o hacer un pedido los aceptas.</p>
+
+<h2>Pedidos y pagos</h2>
+<ul>
+    <li>Puedes comprar como invitado o con una cuenta.</li>
+    <li>Un pedido queda <em>pendiente</em> hasta que el negocio confirma el pago (transferencia, QR con comprobante o
+        efectivo al retirar). Los precios y el stock se validan al confirmar.</li>
+    <li>La tienda no guarda datos de tarjetas.</li>
+</ul>
+
+<h2>Tu cuenta</h2>
+<ul>
+    <li>Debes dar datos verdaderos y mantener tu contraseña en reserva.</li>
+    <li>Verificamos tu correo con un código de 6 dígitos antes de activar la cuenta.</li>
+    <li>Puedes eliminar tu cuenta cuando quieras desde «Mi cuenta».</li>
+</ul>
+
+<h2>Cancelaciones y reclamos</h2>
+<p>Para cancelar un pedido o hacer un reclamo escribe al negocio {% include 'tienda/_contacto.html' %} indicando el
+número de tu pedido.</p>
+
+<h2>Datos personales</h2>
+<p>Tratamos tus datos como explica la <a href="{% url 'tienda_privacidad' empresa.slug %}">política de privacidad</a>.</p>
+
+<h2>Cambios</h2>
+<p>El negocio puede actualizar estos términos; la versión vigente y su fecha aparecen arriba.
+Rigen las leyes de la República del Ecuador.</p>
+{% endblock %}

@@ -14,6 +14,7 @@ from django_ratelimit.decorators import ratelimit
 from decimal import Decimal
 
 from clientes.cuentas import cuenta_de_la_sesion
+from clientes.registro import recordar_pedido_invitado
 from empresas.models import AjustesTienda, CuentaBancaria, Empresa, ZonaEnvio
 from empresas.modulos import tienda_abierta
 
@@ -104,12 +105,17 @@ def pedido_crear(request, slug):
         return _rechazo(rechazo.errores)
 
     url = reverse('pedido_publico', args=[empresa.slug, venta.token])
-    return JsonResponse({
+    respuesta = {
         'ok': True,
         'numero': venta.numero_factura,
         'url': url,
         'estado': estado_para_cliente(venta),  # Pulido T2: la confirmación se queda en la página
-    }, status=201)
+    }
+    if cuenta is None:
+        # Tienda T3c: el invitado puede guardar sus datos; solo este navegador (token en la sesión) liga el pedido.
+        recordar_pedido_invitado(request, empresa, venta.token)
+        respuesta['guardar_url'] = f"{reverse('tienda_registro', args=[empresa.slug])}?pedido={venta.token}"
+    return JsonResponse(respuesta, status=201)
 
 
 def _pedido_de_la_tienda(slug, token):
