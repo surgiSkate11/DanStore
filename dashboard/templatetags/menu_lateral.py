@@ -63,6 +63,7 @@ PAGINAS = {
     'saas_pagos': ('saas', 'saas_pagos'),
     'saas_control_panel': ('saas', 'saas_control_panel'),
     'saas_configuracion': ('saas', 'saas_configuracion'),
+    'mega_lista': ('saas', 'mega_lista'),  # Mega sistema F1
 }
 
 # Subpáginas: nombre de URL -> (grupo, opción padre que se resalta).
@@ -113,6 +114,12 @@ SUBPAGINAS = {
     'saas_crear_registro': ('saas', 'saas_control_panel'),
     'saas_editar_registro': ('saas', 'saas_control_panel'),
     'saas_eliminar_registro': ('saas', 'saas_control_panel'),
+    # Mega sistema F1
+    'mega_ficha': ('saas', 'mega_lista'),
+    'mega_activar': ('saas', 'mega_lista'),
+    'mega_desactivar': ('saas', 'mega_lista'),
+    'mega_ficha_categoria': ('saas', 'mega_lista'),
+    'mega_historial': ('saas', 'mega_lista'),
 }
 
 SIN_ACTIVO = {'grupo': '', 'opcion': '', 'exacta': False}
