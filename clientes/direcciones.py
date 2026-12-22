@@ -27,12 +27,13 @@ def _bloquear(cuenta):
 
 
 @transaction.atomic
-def crear_direccion(cuenta, alias, direccion, zona, referencia, predeterminada=False):
+def crear_direccion(cuenta, alias, direccion, zona, referencia, predeterminada=False, latitud=None, longitud=None):
     _bloquear(cuenta)
     guardadas = cuenta.direcciones.count()
     if guardadas >= DireccionEntrega.MAXIMO_POR_CUENTA:
         raise MaximoDirecciones()
-    nueva = DireccionEntrega(cuenta=cuenta, alias=alias, direccion=direccion, zona=zona, referencia=referencia)
+    nueva = DireccionEntrega(cuenta=cuenta, alias=alias, direccion=direccion, zona=zona, referencia=referencia,
+                             latitud=latitud, longitud=longitud)
     if predeterminada or guardadas == 0:
         cuenta.direcciones.filter(predeterminada=True).update(predeterminada=False)
         nueva.predeterminada = True
@@ -41,10 +42,11 @@ def crear_direccion(cuenta, alias, direccion, zona, referencia, predeterminada=F
 
 
 @transaction.atomic
-def editar_direccion(direccion, alias, texto, zona, referencia, predeterminada=False):
+def editar_direccion(direccion, alias, texto, zona, referencia, predeterminada=False, latitud=None, longitud=None):
     """Cambia los datos. Marcarla como predeterminada se respeta; desmarcarla no deja a la cuenta sin una."""
     _bloquear(direccion.cuenta)
     direccion.alias, direccion.direccion, direccion.zona, direccion.referencia = alias, texto, zona, referencia
+    direccion.latitud, direccion.longitud = latitud, longitud
     if predeterminada and not direccion.predeterminada:
         direccion.cuenta.direcciones.filter(predeterminada=True).update(predeterminada=False)
         direccion.predeterminada = True

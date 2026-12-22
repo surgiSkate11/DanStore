@@ -4,18 +4,25 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="robots" content="noindex, nofollow">
-    <title>{% block titulo %}Mi cuenta{% endblock %} · {{ empresa.nombre }}</title>
+    <meta name="robots" content="noindex">
+    <title>{% block titulo %}Mi cuenta{% endblock %} | {{ empresa.nombre }}</title>
     <style>
-        :root { --brand: {{ empresa.color_primario|color_marca_seguro }}; --ink: #1a1611; --muted: #6b6560; --border: #e5e1db; }
+        :root {
+            --brand: {{ empresa.color_primario|color_marca_seguro }};
+            --ink: {{ empresa.color_texto|color_seguro:'#1A1611' }};
+            --surface: {{ empresa.color_fondo|color_seguro:'#FAF9F7' }};
+            --muted: color-mix(in srgb, var(--ink) 65%, transparent);
+            --border: color-mix(in srgb, var(--ink) 14%, transparent);
+        }
         * { box-sizing: border-box; }
-        body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #faf9f7; }
+        body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--surface); }
         main { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
         h1 { font-size: 1.35rem; margin: 0 0 4px; }
         h2 { font-size: 1.05rem; margin: 0 0 10px; }
         .muted { color: var(--muted); font-size: 0.9rem; }
         nav.menu { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 16px; font-size: 0.95rem; }
         nav.menu a { color: var(--brand); font-weight: 600; text-decoration: none; }
+        nav.menu .logo { width: 28px; height: 28px; border-radius: 8px; object-fit: cover; vertical-align: middle; margin-right: 6px; }
         nav.menu form { margin: 0 0 0 auto; }
         .card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-top: 16px; }
         label { display: block; font-weight: 600; font-size: 0.88rem; margin: 12px 0 4px; }
@@ -36,7 +43,7 @@
 <body>
 <main>
     <nav class="menu" aria-label="Mi cuenta">
-        <a href="{% url 'tienda_publica' empresa.slug %}">← {{ empresa.nombre }}</a>
+        <a href="{% url 'tienda_publica' empresa.slug %}">{% if empresa.logo %}<img src="{{ empresa.logo.url }}" alt="" class="logo">{% endif %}{{ empresa.nombre }}</a>
         <a href="{% url 'tienda_mi_cuenta' empresa.slug %}">Mi cuenta</a>
         <a href="{% url 'tienda_mis_pedidos' empresa.slug %}">Mis pedidos</a>
         <form method="post" action="{% url 'tienda_salir' empresa.slug %}">{% csrf_token %}<button type="submit" class="suave">Salir</button></form>

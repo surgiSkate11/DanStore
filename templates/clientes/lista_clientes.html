@@ -135,7 +135,7 @@
                     <p class="mb-0 opacity-90">Gestión general, ranking de compras y control de deudas en un solo lugar.</p>
                 </div>
                 <div class="col-auto d-flex gap-2">
-                    <a href="{% url 'crear_cliente' %}" class="btn btn-light btn-lg shadow-sm">
+                    <a href="{% url 'crear_cliente' %}" class="btn btn-light btn-lg shadow-sm" data-modal-crear="cliente">
                         <i class="bi bi-plus-circle"></i> Crear Cliente
                     </a>
                     <a href="{% url 'exportar_clientes_csv' %}" class="btn btn-outline-light btn-lg shadow-sm">
@@ -270,4 +270,6 @@
     </div>
     {% endif %}
 </div>
+{% url 'crear_cliente' as url_crear_cliente %}
+{% include 'productos/_modal_crear.html' with recurso='cliente' url_formulario=url_crear_cliente titulo_modal='Nuevo cliente' %}
 {% endblock %}

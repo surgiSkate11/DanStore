@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-{% load color_marca %}
+{% load color_marca resenas_tienda %}
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -18,6 +18,17 @@
                               text-decoration: none; cursor: pointer; border-radius: 8px; }
         .header-cuenta-link:hover { background: var(--brand-light); }
         .header-cuenta-nombre { white-space: nowrap; }
+        /* P3: opiniones de los clientes */
+        .opiniones { max-width: 1200px; margin: 0 auto; padding: 2.5rem 1.25rem; }
+        .opiniones-resumen { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem; margin-bottom: 1.25rem; }
+        .opiniones-promedio { font-size: 2rem; font-weight: 700; }
+        .opiniones-estrellas { color: #f59e0b; letter-spacing: .1rem; }
+        .opiniones-total { color: var(--ink-muted); font-size: .95rem; }
+        .opiniones-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; list-style: none; margin: 0; padding: 0; }
+        .opinion { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1rem 1.1rem; }
+        .opinion-autor { font-weight: 700; margin-right: .4rem; }
+        .opinion-fecha { color: var(--ink-muted); font-size: .82rem; }
+        .opinion-texto { margin: .5rem 0 0; white-space: pre-line; word-break: break-word; }
         @media (max-width: 575.98px) { .header-cuenta-nombre { display: none; } }
 
         /* ============================================================
@@ -527,6 +538,40 @@
         }
         .product-card:hover .product-img-wrap img { transform: scale(1.06); }
 
+        /* Pulido T2 (S2): cantidad elegida de cada producto, arriba a la derecha de su imagen */
+        .card-qty-badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            z-index: 3;
+            min-width: 26px;
+            height: 26px;
+            padding: 0 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 999px;
+            background: var(--brand);
+            color: var(--brand-ink);
+            font-size: 0.8rem;
+            font-weight: 700;
+            line-height: 1;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), 0 0 0 2px #fff;
+            pointer-events: none;
+        }
+        .card-qty-badge[hidden] { display: none; }
+        @media (max-width: 640px) {
+            .card-qty-badge { top: 6px; right: 6px; min-width: 24px; height: 24px; font-size: 0.75rem; }
+        }
+        @keyframes card-qty-pop {
+            0% { transform: scale(0.6); }
+            60% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            .card-qty-badge.pop { animation: card-qty-pop 0.3s var(--easing); }
+        }
+
         .product-img-placeholder {
             width: 100%;
             height: 100%;
@@ -902,6 +947,8 @@
         .order-done [hidden] { display: none !important; }
         .order-done h3 { margin: 0; font-size: 1.1rem; }
         .order-done p { margin: 0; font-size: 0.9rem; color: var(--ink-muted); }
+        .order-guest-note { margin: 0; font-size: .85rem; color: var(--ink-muted, inherit); }
+        .order-guest-note a { color: var(--brand); font-weight: 600; }
         .order-done a.btn-checkout { text-decoration: none; text-align: center; justify-content: center; }
         .order-actions { padding: 14px 20px; border-top: 1px solid var(--border); background: var(--surface); }
 
@@ -988,6 +1035,8 @@
             flex-wrap: wrap;
         }
         .footer-brand { font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: var(--ink); }
+        .footer-legal { display: flex; gap: 1rem; font-size: .8rem; }
+        .footer-legal a { color: inherit; opacity: .75; text-decoration: underline; }
         .footer-powered {
             font-size: 0.78rem;
             color: var(--ink-faint);
@@ -1196,6 +1245,8 @@
             <div class="header-cuenta">
                 {% if cuenta_cliente %}
                 <span class="header-cuenta-nombre"><i class="bi bi-person-circle" aria-hidden="true"></i> {{ cuenta_cliente.nombre|truncatechars:18 }}</span>
+                <a class="header-cuenta-link" href="{% url 'tienda_mis_pedidos' empresa.slug %}">Mis pedidos</a>
+                <a class="header-cuenta-link" href="{% url 'tienda_mi_cuenta' empresa.slug %}">Mi cuenta</a>
                 <form method="post" action="{% url 'tienda_salir' empresa.slug %}" style="display:inline;">
                     {% csrf_token %}<button type="submit" class="header-cuenta-link">Salir</button>
                 </form>
@@ -1308,6 +1359,7 @@
                 {% endif %}
 
                 {% if producto.estado == 'disponible' %}
+                <span class="card-qty-badge" data-id="{{ producto.id }}" aria-live="polite" hidden></span>
                 <div class="product-quick-add">
                     <button class="btn-quick-add" onclick="addToCart(this)" data-id="{{ producto.id }}">
                         <i class="bi bi-bag-plus"></i> Agregar al carrito
@@ -1352,6 +1404,29 @@
     </div>
 </main>
 
+{# P3: opiniones de los clientes (solo reseñas visibles de esta tienda; el comentario se escapa solo) #}
+{% resenas_de_la_tienda empresa as opiniones %}
+{% if opiniones.cantidad %}
+<section class="opiniones" aria-labelledby="opinionesTitulo">
+    <h2 class="section-title" id="opinionesTitulo">Opiniones de nuestros clientes</h2>
+    <div class="opiniones-resumen">
+        <span class="opiniones-promedio">{{ opiniones.promedio|floatformat:1 }}</span>
+        <span class="opiniones-estrellas" role="img" aria-label="{{ opiniones.promedio|floatformat:1 }} de 5 estrellas">{% for n in opiniones.rango %}<i class="bi {% if n <= opiniones.promedio_entero %}bi-star-fill{% else %}bi-star{% endif %}" aria-hidden="true"></i>{% endfor %}</span>
+        <span class="opiniones-total">{{ opiniones.cantidad }} reseña{{ opiniones.cantidad|pluralize:"s" }}</span>
+    </div>
+    <ul class="opiniones-lista">
+        {% for r in opiniones.recientes %}
+        <li class="opinion">
+            <span class="opinion-autor">{{ r.nombre_de_pila }}</span>
+            <span class="opiniones-estrellas" role="img" aria-label="{{ r.estrellas }} de 5 estrellas">{% for n in opiniones.rango %}<i class="bi {% if n <= r.estrellas %}bi-star-fill{% else %}bi-star{% endif %}" aria-hidden="true"></i>{% endfor %}</span>
+            <span class="opinion-fecha">{{ r.creada|date:"d/m/Y" }}</span>
+            {% if r.comentario %}<p class="opinion-texto">{{ r.comentario }}</p>{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
 <!-- FOOTER -->
 <footer class="store-footer">
     <div class="footer-inner">
@@ -1365,6 +1440,10 @@
             <a href="{{ empresa.youtube_url }}" id="socialYoutubeFooter" target="_blank" aria-label="YouTube" style="{% if not empresa.youtube_url %}display:none;{% endif %}"><i class="bi bi-youtube"></i></a>
             <a href="{{ empresa.sitio_web }}" id="socialWebFooter" target="_blank" aria-label="Sitio web" style="{% if not empresa.sitio_web %}display:none;{% endif %}"><i class="bi bi-globe"></i></a>
         </div>
+        <nav class="footer-legal" aria-label="Documentos legales">
+            <a href="{% url 'tienda_privacidad' empresa.slug %}">Privacidad</a>
+            <a href="{% url 'tienda_terminos' empresa.slug %}">Términos</a>
+        </nav>
         <div class="footer-powered">
             Impulsado por <a href="/">{{ app_name|default:"Tiendita SaaS" }}</a>
         </div>
@@ -1398,14 +1477,10 @@
             <span>Total estimado</span>
             <span id="cartTotal">$0.00</span>
         </div>
-        <p class="cart-note"><i class="bi bi-info-circle me-1"></i>Haz tu pedido aquí o escríbenos por WhatsApp</p>
+        <p class="cart-note"><i class="bi bi-info-circle me-1"></i>Haz tu pedido aquí mismo: recibirás tu número de pedido y podrás seguirlo.</p>
         <button type="button" class="btn-checkout" id="btnPedido">
             <i class="bi bi-bag-check"></i>
             Hacer pedido
-        </button>
-        <button class="btn-checkout btn-secondary-checkout" id="btnCheckout">
-            <i class="bi bi-whatsapp"></i>
-            Pedir por WhatsApp
         </button>
     </div>
 
@@ -1414,6 +1489,10 @@
         {% csrf_token %}
         <div class="order-fields">
             <div id="orderErrors" class="order-errors" role="alert" hidden></div>
+            {% if not cuenta_cliente and not ajustes_tienda.exige_cuenta %}
+            <p class="order-guest-note"><strong>Comprar como invitado</strong>: solo nombre y teléfono, sin crear cuenta.
+                <a href="{% url 'tienda_ingresar' empresa.slug %}">Ya tengo cuenta</a></p>
+            {% endif %}
             <div>
                 <label for="pedNombre">Nombre</label>
                 <input type="text" id="pedNombre" name="nombre" maxlength="200" autocomplete="name" required>
@@ -1472,13 +1551,14 @@
         </div>
     </form>
 
-    <!-- Pedido enviado (T7, S12): el pedido ya está guardado; el aviso por WhatsApp es opcional. -->
+    <!-- Pedido enviado (Pulido T2, S3): la confirmación se queda en la página; no se redirige a WhatsApp. -->
     <div class="order-done" id="orderDone" role="status">
         <h3>¡Pedido <span id="doneNumero"></span> recibido!</h3>
+        <p>Estado: <strong id="doneEstado"></strong></p>
         <p>Ya quedó guardado. Ahora puedes pagar y seguirlo en la página de tu pedido.</p>
         <a class="btn-checkout" id="doneLink" href="#"><i class="bi bi-receipt"></i> Ver mi pedido</a>
-        <a class="btn-checkout btn-secondary-checkout" id="doneWhatsapp" href="#" target="_blank" rel="noopener" hidden>
-            <i class="bi bi-whatsapp"></i> Avisar por WhatsApp
+        <a class="btn-checkout btn-secondary-checkout" id="doneGuardar" href="#" hidden>
+            <i class="bi bi-person-plus"></i> Guardar mis datos para la próxima
         </a>
     </div>
 </aside>
@@ -1494,8 +1574,7 @@
     // ─── STATE ───────────────────────────────────────────────
     const state = {
         cart: {},       // { id: { name, price, img, qty } }
-        filter: { query: '', category: 'all' },
-        whatsapp: '{{ empresa.telefono_whatsapp }}'
+        filter: { query: '', category: 'all' }
     };
 
     // Tienda T4a: el carrito se guarda en el navegador (por tienda) para no perderlo al ingresar.
@@ -1559,7 +1638,6 @@
     const cartFooter = $('cartFooter');
     const cartTotal = $('cartTotal');
     const cartTitleCount = $('cartTitleCount');
-    const btnCheckout = $('btnCheckout');
     const mainSearch = $('mainSearch');
     const mobileSearch = $('mobileSearch');
     const mobileSearchToggle = $('mobileSearchToggle');
@@ -1702,6 +1780,30 @@
 
         cartTotal.textContent = `$${getCartTotal().toFixed(2)}`;
         updateBadge();
+        syncCardBadges();
+    }
+
+    // Pulido T2 (S2): la insignia de cada tarjeta refleja state.cart (agregar, sumar, restar, quitar, restaurar, vaciar).
+    function syncCardBadges() {
+        document.querySelectorAll('.card-qty-badge').forEach(badge => {
+            const qty = state.cart[badge.dataset.id] ? state.cart[badge.dataset.id].qty : 0;
+            const anterior = parseInt(badge.dataset.qty || '0', 10);
+            badge.dataset.qty = String(qty);
+            if (qty <= 0) {
+                badge.hidden = true;
+                badge.textContent = '';
+                badge.removeAttribute('aria-label');
+                return;
+            }
+            badge.hidden = false;
+            badge.textContent = qty;
+            badge.setAttribute('aria-label', `${qty} en el carrito`);
+            if (qty !== anterior) {
+                badge.classList.remove('pop');
+                void badge.offsetWidth; // reinicia la animación
+                badge.classList.add('pop');
+            }
+        });
     }
 
     // Exposed globally for onclick handlers
@@ -1746,25 +1848,6 @@
         renderCart();
         showToast(`<i class="bi bi-trash3"></i> ${escHtml(name.substring(0, 28))} eliminado`);
     };
-
-    // ─── CHECKOUT → WHATSAPP ──────────────────────────────────
-    btnCheckout.addEventListener('click', () => {
-        const items = Object.values(state.cart);
-        if (!items.length) return;
-
-        let msg = `¡Hola! 👋 Me gustaría hacer el siguiente pedido:\n\n`;
-        items.forEach((item, i) => {
-            msg += `*${i + 1}. ${item.name}*\n   Cantidad: ${item.qty} × $${item.price.toFixed(2)} = $${(item.price * item.qty).toFixed(2)}\n\n`;
-        });
-        msg += `━━━━━━━━━━━━\n*Total: $${getCartTotal().toFixed(2)}*\n\nPor favor, ¿me pueden confirmar disponibilidad y forma de pago? ¡Gracias! 🙏`;
-
-        const wa = state.whatsapp || '';
-        if (!wa) {
-            showToast('<i class="bi bi-exclamation-triangle"></i> No hay WhatsApp configurado');
-            return;
-        }
-        window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, '_blank');
-    });
 
     // ─── PEDIDO EN LÍNEA (T3) ─────────────────────────────────
     // Se envían solo ids y cantidades: el servidor toma precios, IVA y total de Producto. El resumen es una estimación.
@@ -1826,14 +1909,17 @@
     });
     $('btnVolverCarrito').addEventListener('click', () => cartDrawer.classList.remove('checkout-mode'));
 
-    // S12: el pedido ya está guardado; el enlace de WhatsApp lo arma el servidor y es opcional.
+    // Pulido T2 (S3): el pedido ya está guardado y la confirmación se queda aquí (número, estado y enlace al pedido).
     function showOrderDone(body) {
         $('doneNumero').textContent = body.numero;
+        $('doneEstado').textContent = typeof body.estado === 'string' ? body.estado : '';
         $('doneLink').href = body.url;
-        const wa = $('doneWhatsapp');
-        const waUrl = typeof body.whatsapp_url === 'string' && body.whatsapp_url.startsWith('https://wa.me/') ? body.whatsapp_url : '';
-        wa.hidden = !waUrl;
-        if (waUrl) wa.href = waUrl;
+        // T3c: solo el invitado ve «Guardar mis datos»; la dirección es de esta misma tienda.
+        const guardar = $('doneGuardar');
+        const guardarUrl = typeof body.guardar_url === 'string' && body.guardar_url.startsWith('/') && !body.guardar_url.startsWith('//') ? body.guardar_url : '';
+        guardar.hidden = !guardarUrl;
+        if (guardarUrl) guardar.href = guardarUrl;
+        claveEnvio = nuevaClaveEnvio();
         state.cart = {};
         renderCart();
         orderForm.reset();
@@ -1842,12 +1928,23 @@
         cartDrawer.classList.add('order-sent');
     }
 
+    // Compra robusta: una clave por intento de compra; un reenvío con la misma clave no duplica el pedido.
+    function nuevaClaveEnvio() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+            const r = Math.random() * 16 | 0;
+            return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+        });
+    }
+    let claveEnvio = nuevaClaveEnvio();
+
     orderForm.addEventListener('submit', async e => {
         e.preventDefault();
         const items = Object.values(state.cart);
         if (!items.length) { showOrderErrors(['Tu carrito está vacío.']); return; }
         const data = new FormData(orderForm);
         items.forEach(item => data.append('cantidad_' + item.id, item.qty));
+        data.set('clave_envio', claveEnvio);
         btnConfirmar.disabled = true;
         orderErrors.hidden = true;
         try {

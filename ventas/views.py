@@ -22,6 +22,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from productos.models import Producto, normalizar_busqueda
 from .forms import PorcentajeIvaForm, leer_gastos
 from .auditoria import auditar
+from referidos import servicio as referidos_servicio
 from .models import (
     CONSUMIDOR_FINAL_SRI, ESTADOS_COBRADOS, ConfiguracionFactura, DetalleVenta, Venta, es_consumidor_final,
     validar_tope_consumidor_final,
@@ -276,6 +277,7 @@ def _registrar_venta(request, empresa, config, token):
     # Lote 3c (S4): constancia de la venta, en la misma transacción que la crea.
     auditar(empresa, request.user, 'venta_creada', venta, f'Venta {venta.numero_factura} creada',
             {'total': str(venta.total), 'unidades': len(productos_a_vender), 'metodo_pago': venta.metodo_pago})
+    referidos_servicio.al_confirmar_venta(venta)  # Referidos R1b (S6): primera compra del cliente referido
     return venta
 
 
@@ -590,6 +592,7 @@ def anular_venta(request, venta_id):
             auditar(request.empresa, request.user, 'venta_anulada', venta,
                     f'Venta {venta.numero_factura} anulada',
                     {'total': str(venta.total), 'unidades_devueltas': sum(unidades.values())})
+            referidos_servicio.al_anular_venta(venta)  # Referidos R1b (S6): la venta anulada deja de contar
     except ValidationError as error:
         messages.error(request, ' '.join(error.messages))
         return redirect('detalle_venta', venta_id=venta.id)

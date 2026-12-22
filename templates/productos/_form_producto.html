@@ -1,0 +1,97 @@
+{% comment %}Formulario de producto: lo comparten la página completa (form_producto.html) y el modal de Productos (en_modal).{% endcomment %}
+<form method="post" enctype="multipart/form-data" class="needs-validation" novalidate>
+    {% csrf_token %}
+
+
+
+    <div class="row g-4">
+        {% for field in form %}
+            {% if field.name in 'nombre,descripcion,imagen' %}
+                <div class="col-12">
+            {% elif field.name in 'precio,precio_costo,precio_oferta,stock' %}
+                <div class="col-12 col-md-3">
+            {% elif field.name in 'categoria,tipo_producto,marca' %}
+                <div class="col-12 col-md-4">
+            {% elif field.name in 'variante,color,estado' %}
+                <div class="col-12 col-md-4">
+            {% else %}
+                <div class="col-12 col-md-6">
+            {% endif %}
+                <div class="form-group position-relative">
+                    <label for="{{ field.id_for_label }}" class="form-label">
+                        {{ field.label }}
+                    </label>
+
+                    {% if field.field.widget.input_type == "file" %}
+                        <div class="custom-file-upload" id="dropZoneImagen">
+                            <i class="bi bi-cloud-arrow-up-fill fs-3 text-primary mb-2"></i>
+                            {{ field }}
+                            <small class="d-block text-muted mt-1">
+                                <i class="bi bi-clipboard-image"></i>
+                                También puedes arrastrar una imagen aquí o pegarla con <kbd>Ctrl</kbd> + <kbd>V</kbd>
+                            </small>
+                            <img id="vistaPreviaImagen"
+                                class="img-fluid rounded mt-3 {% if not form.instance.imagen %}d-none{% endif %}"
+                                style="max-height: 200px;"
+                                alt="Vista previa"
+                                {% if form.instance.imagen %}src="{{ form.instance.imagen.url }}"{% endif %}>
+                        </div>
+                    {% elif field.name in "tipo_producto,categoria" %}
+                        <div class="input-group">
+                            {{ field }}
+                            {% if en_modal %}
+                            {% elif field.name == "tipo_producto" %}
+                            <button type="button" class="btn btn-outline-primary shadow-sm" style="border-radius: 0 8px 8px 0;" data-bs-toggle="modal" data-bs-target="#modalNuevoTipo" title="Agregar nuevo tipo">
+                                <i class="bi bi-plus-lg fw-bold"></i>
+                            </button>
+                            {% else %}
+                            <button type="button" class="btn btn-outline-primary shadow-sm" style="border-radius: 0 8px 8px 0;" data-bs-toggle="modal" data-bs-target="#modalNuevaCategoria" title="Agregar nueva categoría">
+                                <i class="bi bi-plus-lg fw-bold"></i>
+                            </button>
+                            {% endif %}
+                        </div>
+                    {% else %}
+                        {{ field }}
+                    {% endif %}
+
+                    <!-- Feedback si hay error (Boostrap Validación) -->
+                    <div class="invalid-feedback fw-bold mt-1">
+                        <i class="bi bi-exclamation-circle"></i> Este campo es obligatorio.
+                    </div>
+
+                    {% if field.errors %}
+                        <div class="invalid-feedback d-block fw-bold mt-1">
+                            <i class="bi bi-exclamation-circle text-danger"></i> 
+                            {% for error in field.errors %}
+                                {{ error }}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    {% if field.help_text %}
+                        <small class="form-text text-muted d-block mt-2">
+                            <i class="bi bi-info-circle"></i> {{ field.help_text|safe }}
+                        </small>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    <hr class="{% if en_modal %}my-3{% else %}my-5{% endif %}" style="opacity: 0.1;">
+
+    <div class="d-flex gap-3 justify-content-end">
+        {% if en_modal %}
+        <button type="button" class="btn btn-light btn-action text-secondary border" data-bs-dismiss="modal">
+            <i class="bi bi-x-lg"></i> Cancelar
+        </button>
+        {% else %}
+        <a href="{% url 'lista_productos' %}" class="btn btn-light btn-action text-secondary border">
+            <i class="bi bi-x-lg"></i> Cancelar
+        </a>
+        {% endif %}
+        <button type="submit" class="btn btn-primary btn-action shadow-sm" id="btnGuardarProducto" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none;">
+            <i class="bi bi-check2-circle"></i> Guardar Producto
+        </button>
+    </div>
+</form>

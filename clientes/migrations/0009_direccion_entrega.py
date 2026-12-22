@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('clientes', '0004_cuenta_creada_en_caja'),
+        ('clientes', '0008_registro_pendiente'),
         ('empresas', '0035_diseno_tienda'),
     ]
 

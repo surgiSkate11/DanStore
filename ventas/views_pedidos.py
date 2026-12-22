@@ -3,6 +3,10 @@
 - `pedido_crear`: POST con el carrito; responde JSON (el carrito de la tienda lo envía con fetch).
 - `pedido_publico`: página del pedido, solo por el token UUID.
 """
+import uuid
+
+from django.db import IntegrityError
+from django.contrib import messages
 from django.db.models import Count, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -14,6 +18,7 @@ from django_ratelimit.decorators import ratelimit
 from decimal import Decimal
 
 from clientes.cuentas import cuenta_de_la_sesion
+from clientes.registro import recordar_pedido_invitado
 from empresas.models import AjustesTienda, CuentaBancaria, Empresa, ZonaEnvio
 from empresas.modulos import tienda_abierta
 
@@ -22,9 +27,10 @@ from .forms_pedidos import (
 )
 from .models import MENSAJE_DIRECCION_DOMICILIO, Venta
 from .pedidos import (
-    estado_para_cliente,
+    AccionRechazada, MAX_MOTIVO_CANCELACION, MENSAJE_RECLAMO_RECIBIDO, MENSAJE_MOTIVO_LARGO, ReclamoRechazado,
+    aplicar_accion_pedido, cliente_puede_cancelar, cliente_puede_reclamar, crear_reclamo,
     MENSAJE_TIENDA_SUSPENDIDA, MENSAJE_TIENDA_SUSPENDIDA_COMPROBANTE, ComprobanteRechazado, PedidoRechazado,
-    crear_pedido_tienda, enlace_whatsapp_pedido, leer_cantidades, motivo_sin_comprobante, registrar_comprobante, ultimo_comprobante,
+    crear_pedido_tienda, estado_para_cliente, leer_cantidades, motivo_sin_comprobante, registrar_comprobante, ultimo_comprobante,
 )
 
 # S10: mismo límite (10 por minuto por IP) y misma caché `ratelimit` que las rutas públicas del Sprint 0.
@@ -32,6 +38,10 @@ from .pedidos import (
 LIMITE_PEDIDOS_POR_IP = '10/m'
 # T4: subir comprobantes tiene su propio grupo (contador aparte) con el mismo límite.
 LIMITE_COMPROBANTES_POR_IP = '10/m'
+# T1c: cancelar el pedido tiene su propio contador, con el mismo límite.
+LIMITE_CANCELAR_POR_IP = '10/m'
+# T1d: enviar un reclamo, igual.
+LIMITE_RECLAMO_POR_IP = '10/m'
 # Un envío con el cuerpo más grande que esto no puede traer un archivo de 5 MB: se corta sin leerlo.
 # El margen cubre la cabecera multipart y el campo del monto.
 MAX_BYTES_ENVIO_COMPROBANTE = MAX_BYTES_COMPROBANTE + 256 * 1024
@@ -42,6 +52,38 @@ def _rechazo(errores, status=400):
 
 
 MENSAJE_INGRESAR = 'Ingresa o crea tu cuenta para hacer el pedido.'
+
+
+def _leer_clave_envio(post):
+    """UUID que generó la tienda para este intento de compra, o None si falta o no es válido (el pedido se acepta igual)."""
+    crudo = (post.get('clave_envio') or '').strip()
+    try:
+        return uuid.UUID(crudo) if len(crudo) <= 40 else None
+    except ValueError:
+        return None
+
+
+def _pedido_con_clave(empresa, clave, cuenta):
+    """El pedido de la tienda de ESTA empresa que ya se creó con esa clave (y para esa cuenta), o None."""
+    if clave is None:
+        return None
+    return Venta.objects.filter(empresa=empresa, canal='tienda', token_envio=clave, cuenta_cliente=cuenta).first()
+
+
+def _respuesta_pedido(request, venta, status):
+    """Respuesta JSON de un pedido recién creado (o repetido): la confirmación se queda en la página (sin WhatsApp)."""
+    empresa = venta.empresa
+    respuesta = {
+        'ok': True,
+        'numero': venta.numero_factura,
+        'url': reverse('pedido_publico', args=[empresa.slug, venta.token]),
+        'estado': estado_para_cliente(venta),  # Pulido T2
+    }
+    if venta.cuenta_cliente_id is None:
+        # Tienda T3c: el invitado puede guardar sus datos; solo este navegador (token en la sesión) liga el pedido.
+        recordar_pedido_invitado(request, empresa, venta.token)
+        respuesta['guardar_url'] = f"{reverse('tienda_registro', args=[empresa.slug])}?pedido={venta.token}"
+    return JsonResponse(respuesta, status=status)
 
 
 def _validar_entrega(empresa, ajustes, datos, zona_id):
@@ -84,6 +126,12 @@ def pedido_crear(request, slug):
         return JsonResponse({'ok': False, 'errores': {'__all__': [MENSAJE_INGRESAR]},
                              'ingresar_url': reverse('tienda_ingresar', args=[empresa.slug])}, status=401)
 
+    # Compra robusta T1a (S3): un envío repetido (doble toque, reintento) devuelve el pedido que ya se creó.
+    clave = _leer_clave_envio(request.POST)
+    repetido = _pedido_con_clave(empresa, clave, cuenta)
+    if repetido is not None:
+        return _respuesta_pedido(request, repetido, 200)
+
     formulario = PedidoPublicoForm(request.POST)
     cantidades, errores_carrito = leer_cantidades(request.POST)
     if not formulario.is_valid() or errores_carrito:
@@ -100,18 +148,17 @@ def pedido_crear(request, slug):
         return _rechazo(errores_entrega)
 
     try:
-        venta = crear_pedido_tienda(empresa, datos, cantidades)
+        venta = crear_pedido_tienda(empresa, datos, cantidades, clave_envio=clave)
     except PedidoRechazado as rechazo:
         return _rechazo(rechazo.errores)
+    except IntegrityError:
+        # Dos envíos con la misma clave a la vez: gana el primero que confirma y el otro recibe su pedido.
+        repetido = _pedido_con_clave(empresa, clave, cuenta)
+        if repetido is None:
+            raise
+        return _respuesta_pedido(request, repetido, 200)
 
-    url = reverse('pedido_publico', args=[empresa.slug, venta.token])
-    return JsonResponse({
-        'ok': True,
-        'numero': venta.numero_factura,
-        'url': url,
-        # S12: aviso opcional; '' si el negocio no tiene WhatsApp. El pedido ya está guardado.
-        'whatsapp_url': enlace_whatsapp_pedido(venta, request.build_absolute_uri(url)),
-    }, status=201)
+    return _respuesta_pedido(request, venta, 201)
 
 
 def _pedido_de_la_tienda(slug, token):
@@ -129,6 +176,7 @@ def _pagina_del_pedido(request, venta, errores_subida=(), monto_previo='', statu
         .order_by('producto__nombre')
     )
     recibe_pagos = tienda_abierta(empresa)
+    reclamo = venta.reclamos.first()  # el más reciente (Meta.ordering)
     paga_al_retirar = venta.metodo_pago == 'efectivo'
     context = {
         'empresa': empresa,
@@ -138,13 +186,17 @@ def _pagina_del_pedido(request, venta, errores_subida=(), monto_previo='', statu
         'paga_al_retirar': paga_al_retirar,
         'cuentas': CuentaBancaria.activas_de(empresa) if venta.metodo_pago == 'transferencia' and recibe_pagos else [],
         'recibe_pagos': recibe_pagos,
+        # T1e (S1): el QR gratuito del negocio (Deuna, banco), solo de ESTA empresa y solo al pagar por transferencia.
+        'qr_pago': (AjustesTienda.objects.filter(empresa=empresa).first() or AjustesTienda()).qr_pago
+        if venta.metodo_pago == 'transferencia' and recibe_pagos else None,
         # T4: solo el último comprobante de ESTE pedido; la imagen no se muestra, solo su estado.
         'comprobante': None if paga_al_retirar else ultimo_comprobante(venta),
         'puede_subir': recibe_pagos and motivo_sin_comprobante(venta) is None,
+        'puede_cancelar': cliente_puede_cancelar(venta),
+        'reclamo': reclamo,
+        'puede_reclamar': cliente_puede_reclamar(venta) and (reclamo is None or reclamo.atendido),
         'errores_subida': list(errores_subida),
         'monto_previo': monto_previo,
-        'whatsapp_url': enlace_whatsapp_pedido(
-            venta, request.build_absolute_uri(reverse('pedido_publico', args=[empresa.slug, venta.token]))),
     }
     return render(request, 'ventas/pedido_publico.html', context, status=status)
 
@@ -186,4 +238,48 @@ def comprobante_subir(request, slug, token):
         registrar_comprobante(venta, formulario.cleaned_data['imagen'], formulario.cleaned_data['monto_declarado'])
     except ComprobanteRechazado as rechazo:
         return _pagina_del_pedido(request, venta, [rechazo.mensaje], status=400)
+    return redirect('pedido_publico', slug=venta.empresa.slug, token=venta.token)
+
+
+@never_cache
+@ratelimit(group='ventas.pedido_cancelar', key='ip', rate=LIMITE_CANCELAR_POR_IP, method='POST', block=True)
+@require_POST
+def pedido_cancelar_cliente(request, slug, token):
+    """El cliente cancela su pedido mientras el negocio no lo haya confirmado (T1c, S3).
+
+    Reutiliza la acción `cancelar` del panel (misma tabla de transiciones, bloqueos y auditoría) con actor «cliente».
+    Siempre vuelve a la página del pedido (302) con un aviso; si el pedido ya no se puede cancelar no cambia nada.
+    """
+    venta = _pedido_de_la_tienda(slug, token)
+    destino = redirect('pedido_publico', slug=venta.empresa.slug, token=venta.token)
+    motivo = ' '.join((request.POST.get('motivo') or '').split())
+    if len(motivo) > MAX_MOTIVO_CANCELACION:
+        messages.error(request, MENSAJE_MOTIVO_LARGO)
+        return destino
+    try:
+        aplicar_accion_pedido(
+            venta.empresa, venta.pk, 'cancelar', None, estado_actual=venta.estado, actor='cliente', motivo=motivo,
+        )
+    except AccionRechazada as rechazo:
+        messages.error(request, rechazo.mensaje)
+    else:
+        messages.success(request, 'Tu pedido fue cancelado.')
+    return destino
+
+
+@never_cache
+@ratelimit(group='ventas.pedido_reclamo', key='ip', rate=LIMITE_RECLAMO_POR_IP, method='POST', block=True)
+@require_POST
+def pedido_reclamo_enviar(request, slug, token):
+    """El cliente envía un reclamo corto sobre su pedido entregado o cancelado (T1d, S3).
+
+    Siempre vuelve a la página del pedido (302) con un aviso; un reclamo rechazado no guarda nada.
+    """
+    venta = _pedido_de_la_tienda(slug, token)
+    try:
+        crear_reclamo(venta, request.POST.get('texto', ''))
+    except ReclamoRechazado as rechazo:
+        messages.error(request, rechazo.mensaje)
+    else:
+        messages.success(request, MENSAJE_RECLAMO_RECIBIDO)
     return redirect('pedido_publico', slug=venta.empresa.slug, token=venta.token)

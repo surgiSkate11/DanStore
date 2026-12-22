@@ -40,17 +40,22 @@ PAGINAS = {
     'lista_deudas': ('ventas', 'lista_deudas'),
     'panel_pedidos': ('ventas', 'panel_pedidos'),
     'crear_venta': ('ventas', 'crear_venta'),
+    'canjear_cupon': ('ventas', 'canjear_cupon'),  # Referidos R0b
     'configuracion_facturas': ('ventas', 'configuracion_facturas'),
     # Sorteos
     'lista_sorteos': ('sorteos', 'lista_sorteos'),
     'crear_sorteo': ('sorteos', 'crear_sorteo'),
+    # Referidos (R1a)
+    'programa_referidos': ('referidos', 'programa_referidos'),
     # Tienda en línea
+    'datos_tienda': ('tienda', 'datos_tienda'),
     'configuracion_tienda': ('tienda', 'configuracion_tienda'),
     # Tienda en línea: pantallas del módulo (Tienda T1/T3/T7)
     'diseno_tienda': ('tienda', 'diseno_tienda'),
     'entrega_tienda': ('tienda', 'entrega_tienda'),
     'horarios_tienda': ('tienda', 'horarios_tienda'),
     'cuentas_bancarias': ('tienda', 'cuentas_bancarias'),
+    'lista_resenas': ('tienda', 'lista_resenas'),  # P3: reseñas de los clientes
     # Administración del software (superadmin)
     'dashboard_saas': ('saas', 'dashboard_saas'),
     'saas_empresas': ('saas', 'saas_empresas'),
@@ -94,6 +99,9 @@ SUBPAGINAS = {
     'gestionar_premios': ('sorteos', 'lista_sorteos'),
     'agregar_premio': ('sorteos', 'lista_sorteos'),
     'eliminar_premio': ('sorteos', 'lista_sorteos'),
+    # Referidos (R1a): las acciones del programa resaltan su pantalla
+    'guardar_programa_referidos': ('referidos', 'programa_referidos'),
+    'estado_programa_referidos': ('referidos', 'programa_referidos'),
     # Administración del software
     'toggle_estado_empresa': ('saas', 'saas_empresas'),
     'exportar_empresas_csv': ('saas', 'saas_empresas'),

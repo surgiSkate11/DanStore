@@ -1,11 +1,11 @@
 {% extends 'clientes/tienda_base.html' %}
-{% block titulo %}Mi cuenta{% endblock %}
+{% block titulo %}Mis direcciones{% endblock %}
 {% block contenido %}
-<h1>Mi cuenta</h1>
-<p class="muted">{{ cuenta.nombre }}{% if cuenta.email %} · {{ cuenta.email }}{% endif %}</p>
+<h1>Mis direcciones</h1>
+<p class="muted">{{ cuenta.nombre }}{% if cuenta.email %} · {{ cuenta.email }}{% endif %} · <a href="{% url 'tienda_mi_cuenta' empresa.slug %}">Volver a Mi cuenta</a></p>
 
 <section class="card" aria-labelledby="titulo-direcciones">
-    <h2 id="titulo-direcciones">Mis direcciones de entrega</h2>
+    <h2 id="titulo-direcciones">Direcciones de entrega guardadas</h2>
     {% if direcciones %}
     <ul class="lista">
         {% for d in direcciones %}

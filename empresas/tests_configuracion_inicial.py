@@ -9,13 +9,14 @@ from django.test import TestCase
 from django.urls import reverse
 
 from empresas.configuracion_inicial import estado_configuracion
-from empresas.models import CuentaBancaria, HorarioAtencion
+from empresas.models import AjustesTienda, CuentaBancaria, HorarioAtencion
 from empresas.testing import crear_empresa_con_dueno
 from productos.models import Producto, TipoProducto
 from usuarios.models import ModuloSaaS, RolEmpresa, UserProfile
 
 CLAVE = 'Clave-prueba-123'
 AVISO = 'Configura tu tienda'
+FALTA_UNO = f'{AVISO} (falta 1 paso obligatorio)'
 
 
 def _cuenta(empresa, **cambios):
@@ -31,6 +32,11 @@ def _producto(empresa, nombre='Pan'):
         empresa=empresa, nombre=nombre, tipo_producto=tipo,
         precio=Decimal('1'), stock=5, estado='disponible',
     )
+
+
+def _confirmar_horario(empresa):
+    """Lo que hace guardar los horarios en la pantalla de la tienda (pulido T1: abrirla ya no basta)."""
+    AjustesTienda.de(empresa).confirmar_horario()
 
 
 def _configurar_tienda(empresa, telefono='593991234567'):
@@ -65,19 +71,18 @@ class AsistenteBase(TestCase):
 
 
 class EstadoDeLosPasosTests(AsistenteBase):
-    def test_empresa_nueva_tiene_4_pasos_en_orden_y_ninguno_completo(self):
+    def test_empresa_nueva_tiene_3_pasos_en_orden_y_ninguno_completo(self):
+        # Pulido T1: la guía ya no tiene el paso de cuenta bancaria (vive en la Tienda en línea).
         estado = estado_configuracion(self.empresa)
-        self.assertEqual([p['codigo'] for p in estado['pasos']],
-                         ['tienda', 'cuenta_bancaria', 'horario', 'primer_producto'])
-        self.assertEqual([p['obligatorio'] for p in estado['pasos']], [True, True, False, False])
-        self.assertEqual([p['completo'] for p in estado['pasos']], [False] * 4)
-        self.assertEqual((estado['completos'], estado['total'], estado['faltan_obligatorios']), (0, 4, 2))
+        self.assertEqual([p['codigo'] for p in estado['pasos']], ['tienda', 'horario', 'primer_producto'])
+        self.assertEqual([p['obligatorio'] for p in estado['pasos']], [True, False, False])
+        self.assertEqual([p['completo'] for p in estado['pasos']], [False] * 3)
+        self.assertEqual((estado['completos'], estado['total'], estado['faltan_obligatorios']), (0, 3, 1))
         self.assertFalse(estado['obligatorios_completos'])
 
     def test_cada_paso_trae_titulo_descripcion_y_url_de_su_pantalla(self):
         pasos = self.pasos()
-        self.assertEqual(pasos['tienda']['url'], reverse('configuracion_tienda'))
-        self.assertEqual(pasos['cuenta_bancaria']['url'], reverse('cuentas_bancarias'))
+        self.assertEqual(pasos['tienda']['url'], reverse('datos_tienda'))
         self.assertEqual(pasos['horario']['url'], reverse('horarios_tienda'))
         self.assertEqual(pasos['primer_producto']['url'], reverse('crear_producto'))
         for paso in pasos.values():
@@ -92,16 +97,8 @@ class EstadoDeLosPasosTests(AsistenteBase):
         _configurar_tienda(self.empresa, telefono='   ')
         self.assertFalse(self.pasos()['tienda']['completo'])
 
-    def test_cuenta_bancaria_activa_completa_el_paso(self):
-        _cuenta(self.empresa)
-        self.assertTrue(self.pasos()['cuenta_bancaria']['completo'])
-
-    def test_cuenta_inactiva_no_completa_el_paso(self):
-        _cuenta(self.empresa, activa=False)
-        self.assertFalse(self.pasos()['cuenta_bancaria']['completo'])
-
     def test_horario_y_producto_completan_sus_pasos(self):
-        HorarioAtencion.semana(self.empresa)
+        _confirmar_horario(self.empresa)
         _producto(self.empresa)
         pasos = self.pasos()
         self.assertTrue(pasos['horario']['completo'])
@@ -109,37 +106,32 @@ class EstadoDeLosPasosTests(AsistenteBase):
 
     def test_los_pasos_opcionales_no_bloquean(self):
         _configurar_tienda(self.empresa)
-        _cuenta(self.empresa)
         estado = estado_configuracion(self.empresa)
         self.assertTrue(estado['obligatorios_completos'])
-        self.assertEqual((estado['completos'], estado['faltan_obligatorios']), (2, 0))
+        self.assertEqual((estado['completos'], estado['faltan_obligatorios']), (1, 0))
 
     def test_calcular_el_estado_no_escribe_nada(self):
         estado_configuracion(self.empresa)
         self.assertFalse(HorarioAtencion.objects.filter(empresa=self.empresa).exists())
+        self.assertFalse(AjustesTienda.objects.filter(empresa=self.empresa).exists())
 
 
 class AvisoEnElDashboardTests(AsistenteBase):
     def test_empresa_nueva_el_dueno_ve_el_aviso_con_enlace_al_asistente(self):
         resp = self.client.get(self.dashboard)
-        self.assertContains(resp, f'{AVISO} (0 de 4)')
+        self.assertContains(resp, FALTA_UNO)
         self.assertContains(resp, f'href="{self.url}"')
 
-    def test_el_aviso_cuenta_los_pasos_completos(self):
-        _configurar_tienda(self.empresa)
-        resp = self.client.get(self.dashboard)
-        self.assertContains(resp, f'{AVISO} (1 de 4)')
+    def test_el_aviso_cuenta_solo_los_obligatorios_no_los_opcionales(self):
+        _producto(self.empresa)
+        _confirmar_horario(self.empresa)
+        self.assertContains(self.client.get(self.dashboard), FALTA_UNO)
 
     def test_con_los_obligatorios_completos_el_aviso_desaparece(self):
         _configurar_tienda(self.empresa)
-        _cuenta(self.empresa)
         resp = self.client.get(self.dashboard)
         self.assertNotContains(resp, AVISO)
         self.assertNotContains(resp, f'href="{self.url}"')
-
-    def test_si_falta_solo_la_cuenta_el_aviso_sigue(self):
-        _configurar_tienda(self.empresa)
-        self.assertContains(self.client.get(self.dashboard), f'{AVISO} (1 de 4)')
 
     def test_el_empleado_no_ve_el_aviso(self):
         self.client.force_login(self.empleado())
@@ -150,15 +142,16 @@ class AvisoEnElDashboardTests(AsistenteBase):
 
 
 class VistaDelAsistenteTests(AsistenteBase):
-    def test_el_dueno_ve_la_barra_de_progreso_y_los_4_pasos(self):
+    def test_el_dueno_ve_la_barra_de_progreso_y_los_3_pasos(self):
         resp = self.client.get(self.url)
         self.assertEqual(resp.status_code, 200)
         self.assertTemplateUsed(resp, 'empresas/configuracion_inicial.html')
         self.assertContains(resp, 'role="progressbar"')
         self.assertContains(resp, 'aria-valuenow="0"')
-        self.assertContains(resp, '0 de 4')
-        for titulo in ('Datos de tu tienda', 'Cuenta bancaria', 'Horario de atención', 'Primer producto'):
+        self.assertContains(resp, '0 de 3')
+        for titulo in ('Datos de tu tienda', 'Horario de atención', 'Primer producto'):
             self.assertContains(resp, titulo)
+        self.assertNotContains(resp, 'Cuenta bancaria')
         for paso in self.pasos().values():
             self.assertContains(resp, f'href="{paso["url"]}"')
         self.assertNotContains(resp, 'Tu tienda está lista')
@@ -166,28 +159,27 @@ class VistaDelAsistenteTests(AsistenteBase):
     def test_marca_obligatorios_y_opcionales(self):
         resp = self.client.get(self.url)
         # Se cuenta la etiqueta del paso: la plantilla base también usa la palabra "Opcional" en el soporte.
-        self.assertContains(resp, 'ds-step-pending">Obligatorio<', count=2)
+        self.assertContains(resp, 'ds-step-pending">Obligatorio<', count=1)
         self.assertContains(resp, 'ds-step-optional">Opcional<', count=2)
 
     def test_el_progreso_sigue_a_los_datos_reales(self):
         _configurar_tienda(self.empresa)
         resp = self.client.get(self.url)
-        self.assertContains(resp, 'aria-valuenow="25"')
-        self.assertContains(resp, '1 de 4')
-        self.assertNotContains(resp, 'Tu tienda está lista')
+        self.assertContains(resp, 'aria-valuenow="33"')
+        self.assertContains(resp, '1 de 3')
+        # Solo la tienda es obligatoria: con ella lista, la guía ya muestra el éxito.
+        self.assertContains(resp, 'Tu tienda está lista')
 
     def test_con_los_obligatorios_completos_muestra_exito_y_enlace_al_dashboard(self):
         _configurar_tienda(self.empresa)
-        _cuenta(self.empresa)
         resp = self.client.get(self.url)
         self.assertContains(resp, 'Tu tienda está lista')
         self.assertContains(resp, f'href="{self.dashboard}"')
 
     def test_los_pasos_opcionales_pendientes_no_impiden_el_exito(self):
         _configurar_tienda(self.empresa)
-        _cuenta(self.empresa)
         resp = self.client.get(self.url)
-        self.assertFalse(resp.context['configuracion']['pasos'][2]['completo'])
+        self.assertFalse(resp.context['configuracion']['pasos'][1]['completo'])
         self.assertContains(resp, 'Tu tienda está lista')
 
     def test_el_empleado_no_puede_abrir_el_asistente(self):
@@ -216,25 +208,25 @@ class AislamientoDelAsistenteTests(AsistenteBase):
     def preparar_otra_completa(self):
         _configurar_tienda(self.otra)
         _cuenta(self.otra, banco='Banco Ajeno')
-        HorarioAtencion.semana(self.otra)
+        _confirmar_horario(self.otra)
         _producto(self.otra, nombre='Producto Ajeno')
 
     def test_los_datos_de_otra_empresa_no_completan_ningun_paso(self):
         self.preparar_otra_completa()
         estado = estado_configuracion(self.empresa)
-        self.assertEqual([p['completo'] for p in estado['pasos']], [False] * 4)
+        self.assertEqual([p['completo'] for p in estado['pasos']], [False] * 3)
         self.assertEqual(estado['completos'], 0)
         self.assertFalse(estado['obligatorios_completos'])
 
     def test_la_otra_empresa_si_ve_sus_pasos_completos(self):
         self.preparar_otra_completa()
         estado = estado_configuracion(self.otra)
-        self.assertEqual(estado['completos'], 4)
+        self.assertEqual(estado['completos'], 3)
         self.assertTrue(estado['obligatorios_completos'])
 
     def test_el_aviso_y_el_asistente_de_a_ignoran_los_datos_de_b(self):
         self.preparar_otra_completa()
-        self.assertContains(self.client.get(self.dashboard), f'{AVISO} (0 de 4)')
+        self.assertContains(self.client.get(self.dashboard), FALTA_UNO)
         resp = self.client.get(self.url)
         self.assertEqual(resp.context['configuracion']['completos'], 0)
         self.assertNotContains(resp, 'Tu tienda está lista')
@@ -255,7 +247,7 @@ class AislamientoDelAsistenteTests(AsistenteBase):
         resp = self.client.get(self.url)
         self.assertEqual(resp.context['configuracion']['completos'], 1)
         self.assertFalse(resp.context['configuracion']['pasos'][0]['completo'])
-        self.assertTrue(resp.context['configuracion']['pasos'][3]['completo'])
+        self.assertTrue(resp.context['configuracion']['pasos'][2]['completo'])
 
 
 class GuiaSoloConModulosDelPlanTests(TestCase):
@@ -275,4 +267,4 @@ class GuiaSoloConModulosDelPlanTests(TestCase):
         from empresas.testing import crear_empresa_con_dueno, plan_con_modulos
         empresa, _ = crear_empresa_con_dueno('guia-sin-prod', plan=plan_con_modulos('tienda'))
         self.assertEqual([p['codigo'] for p in estado_configuracion(empresa)['pasos']],
-                         ['tienda', 'cuenta_bancaria', 'horario'])
+                         ['tienda', 'horario'])

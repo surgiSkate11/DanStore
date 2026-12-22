@@ -1,4 +1,4 @@
-"""«Mi cuenta» de la tienda online: direcciones de entrega guardadas (P2 T1: S2).
+"""Direcciones de entrega guardadas del cliente, desde «Mi cuenta» de la tienda online (P2 T1: S2).
 
 Solo para el cliente que ingresó en ESTA tienda y solo sus direcciones: la de otro cliente o la de otra tienda
 responde 404, igual que una que no existe.
@@ -36,11 +36,11 @@ def _direccion_o_404(cuenta, direccion_id):
 
 
 def _volver(empresa):
-    return redirect('tienda_mi_cuenta', slug=empresa.slug)
+    return redirect('tienda_mis_direcciones', slug=empresa.slug)
 
 
-def _pagina_mi_cuenta(request, empresa, cuenta, form, status=200):
-    return render(request, 'clientes/tienda_mi_cuenta.html', {
+def _pagina_direcciones(request, empresa, cuenta, form, status=200):
+    return render(request, 'clientes/tienda_mis_direcciones.html', {
         'empresa': empresa, 'cuenta': cuenta, 'form': form,
         'direcciones': cuenta.direcciones.select_related('zona'),
         'maximo': direcciones.DireccionEntrega.MAXIMO_POR_CUENTA,
@@ -48,13 +48,14 @@ def _pagina_mi_cuenta(request, empresa, cuenta, form, status=200):
 
 
 @con_cuenta
-def mi_cuenta(request, empresa, cuenta):
-    return _pagina_mi_cuenta(request, empresa, cuenta, DireccionEntregaForm(empresa=empresa))
+def mis_direcciones(request, empresa, cuenta):
+    return _pagina_direcciones(request, empresa, cuenta, DireccionEntregaForm(empresa=empresa))
 
 
 def _datos(form):
     datos = form.cleaned_data
-    return datos['alias'], datos['direccion'], datos['zona'], datos['referencia'], datos['predeterminada']
+    return (datos['alias'], datos['direccion'], datos['zona'], datos['referencia'], datos['predeterminada'],
+            datos['latitud'], datos['longitud'])
 
 
 @con_cuenta
@@ -68,7 +69,7 @@ def direccion_nueva(request, empresa, cuenta):
             form.add_error(None, exc.mensaje)
         else:
             return _volver(empresa)
-    return _pagina_mi_cuenta(request, empresa, cuenta, form, status=400)
+    return _pagina_direcciones(request, empresa, cuenta, form, status=400)
 
 
 @con_cuenta
@@ -84,7 +85,8 @@ def direccion_editar(request, empresa, cuenta, direccion_id):
     else:
         form = DireccionEntregaForm(empresa=empresa, initial={
             'alias': direccion.alias, 'direccion': direccion.direccion, 'zona': direccion.zona_id,
-            'referencia': direccion.referencia, 'predeterminada': direccion.predeterminada})
+            'referencia': direccion.referencia, 'predeterminada': direccion.predeterminada,
+            'latitud': direccion.latitud, 'longitud': direccion.longitud})
         status = 200
     return render(request, 'clientes/tienda_direccion_editar.html',
                   {'empresa': empresa, 'cuenta': cuenta, 'form': form, 'direccion': direccion}, status=status)

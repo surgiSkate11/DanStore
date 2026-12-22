@@ -1,23 +1,20 @@
-"""«Mis pedidos» de la tienda online y datos para «Volver a pedir» (P2 T3: S4).
+"""Datos para «Volver a pedir» (P2 T3: S4).
 
-Solo el cliente que ingresó en ESTA tienda ve sus propios pedidos de esa tienda. `volver_a_pedir` solo
-responde con datos (no toca el carrito, el stock ni el pedido); el carrito lo rellena la página de la tienda.
+La pantalla «Mis pedidos» es una sola (`clientes.views_tienda.tienda_mis_pedidos`). Aquí solo está el JSON que usa su
+botón: responde con datos (no toca el carrito, el stock ni el pedido); el carrito lo rellena el navegador.
 """
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from clientes.cuentas import cuenta_de_la_sesion
-from clientes.views_direcciones import con_cuenta
 from clientes.views_tienda import _tienda
 from productos.models import Producto
 
 from .models import DetalleVenta, Venta
-from .pedidos import estado_para_cliente
 
-MAX_PEDIDOS_EN_LISTA = 50
 MENSAJE_INGRESAR_PARA_VOLVER_A_PEDIR = 'Ingresa para volver a pedir.'
 MOTIVO_NO_DISPONIBLE = 'Ya no está disponible.'
 MOTIVO_AGOTADO = 'Está agotado.'
@@ -25,19 +22,8 @@ MOTIVO_SIN_PRECIO = 'Ya no se puede pedir en línea.'
 
 
 def _pedidos_de_la_cuenta(empresa, cuenta):
-    """Pedidos de la tienda de ESTA cuenta en ESTA empresa: la única consulta de «Mis pedidos»."""
+    """Pedidos de la tienda de ESTA cuenta en ESTA empresa: los que se pueden volver a pedir."""
     return Venta.objects.filter(empresa=empresa, cuenta_cliente=cuenta, canal='tienda')
-
-
-@con_cuenta
-def mis_pedidos(request, empresa, cuenta):
-    pedidos = list(_pedidos_de_la_cuenta(empresa, cuenta).order_by('-creado_en', '-id')[:MAX_PEDIDOS_EN_LISTA])
-    for pedido in pedidos:
-        pedido.estado_cliente = estado_para_cliente(pedido)
-        pedido.url_seguimiento = reverse('pedido_publico', args=[empresa.slug, pedido.token])
-        pedido.url_volver_a_pedir = reverse('tienda_volver_a_pedir', args=[empresa.slug, pedido.token])
-    return render(request, 'ventas/tienda_mis_pedidos.html',
-                  {'empresa': empresa, 'cuenta': cuenta, 'pedidos': pedidos, 'maximo': MAX_PEDIDOS_EN_LISTA})
 
 
 def _unidades(cantidad):

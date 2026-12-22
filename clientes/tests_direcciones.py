@@ -60,7 +60,7 @@ class ModeloTests(Base):
 
 class SesionTests(Base):
     def test_sin_sesion_mi_cuenta_manda_a_ingresar(self):
-        respuesta = self.client.get(self.url('tienda_mi_cuenta'))
+        respuesta = self.client.get(self.url('tienda_mis_direcciones'))
         self.assertRedirects(respuesta, self.url('tienda_ingresar'), fetch_redirect_response=False)
 
     def test_sin_sesion_no_se_puede_crear_editar_borrar_ni_marcar(self):
@@ -85,7 +85,7 @@ class SesionTests(Base):
     def test_tienda_cerrada_da_404(self):
         self.ingresar()
         SuscripcionEmpresa.objects.filter(empresa=self.tienda).delete()
-        self.assertEqual(self.client.get(self.url('tienda_mi_cuenta')).status_code, 404)
+        self.assertEqual(self.client.get(self.url('tienda_mis_direcciones')).status_code, 404)
 
 
 class ListaTests(Base):
@@ -94,7 +94,7 @@ class ListaTests(Base):
         self.direccion(self.beto, alias='Casa de Beto')
         self.direccion(self.cuenta_b, alias='Casa en la otra tienda')
         self.ingresar()
-        respuesta = self.client.get(self.url('tienda_mi_cuenta'))
+        respuesta = self.client.get(self.url('tienda_mis_direcciones'))
         self.assertEqual(respuesta.status_code, 200)
         self.assertContains(respuesta, 'Mi casa')
         self.assertNotContains(respuesta, 'Casa de Beto')
@@ -102,7 +102,7 @@ class ListaTests(Base):
 
     def test_sin_direcciones_lo_dice(self):
         self.ingresar()
-        self.assertContains(self.client.get(self.url('tienda_mi_cuenta')), 'Aún no tienes direcciones guardadas.')
+        self.assertContains(self.client.get(self.url('tienda_mis_direcciones')), 'Aún no tienes direcciones guardadas.')
 
 
 class CrearTests(Base):
@@ -112,7 +112,7 @@ class CrearTests(Base):
 
     def test_agregar_guarda_en_mi_cuenta_y_la_primera_queda_predeterminada(self):
         respuesta = self.client.post(self.url('tienda_direccion_nueva'), self.datos())
-        self.assertRedirects(respuesta, self.url('tienda_mi_cuenta'), fetch_redirect_response=False)
+        self.assertRedirects(respuesta, self.url('tienda_mis_direcciones'), fetch_redirect_response=False)
         direccion = DireccionEntrega.objects.get()
         self.assertEqual(direccion.cuenta, self.ana)
         self.assertEqual((direccion.alias, direccion.zona, direccion.referencia),
@@ -185,7 +185,7 @@ class EditarTests(Base):
     def test_editar_la_propia(self):
         respuesta = self.client.post(self.url('tienda_direccion_editar', self.mia.pk),
                                      self.datos(alias='Oficina', direccion='Calle Nueva 5', referencia='Piso 2'))
-        self.assertRedirects(respuesta, self.url('tienda_mi_cuenta'), fetch_redirect_response=False)
+        self.assertRedirects(respuesta, self.url('tienda_mis_direcciones'), fetch_redirect_response=False)
         self.mia.refresh_from_db()
         self.assertEqual((self.mia.alias, self.mia.direccion, self.mia.referencia),
                          ('Oficina', 'Calle Nueva 5', 'Piso 2'))
@@ -230,7 +230,7 @@ class BorrarTests(Base):
 
     def test_borrar_la_propia(self):
         respuesta = self.client.post(self.url('tienda_direccion_eliminar', self.trabajo.pk))
-        self.assertRedirects(respuesta, self.url('tienda_mi_cuenta'), fetch_redirect_response=False)
+        self.assertRedirects(respuesta, self.url('tienda_mis_direcciones'), fetch_redirect_response=False)
         self.assertFalse(DireccionEntrega.objects.filter(pk=self.trabajo.pk).exists())
 
     def test_borrar_la_predeterminada_pasa_la_marca_a_otra_de_la_cuenta(self):
@@ -264,7 +264,7 @@ class PredeterminadaTests(Base):
 
     def test_marcar_otra_cambia_la_predeterminada(self):
         respuesta = self.client.post(self.url('tienda_direccion_predeterminada', self.trabajo.pk))
-        self.assertRedirects(respuesta, self.url('tienda_mi_cuenta'), fetch_redirect_response=False)
+        self.assertRedirects(respuesta, self.url('tienda_mis_direcciones'), fetch_redirect_response=False)
         self.assertEqual(list(self.ana.direcciones.filter(predeterminada=True)), [self.trabajo])
 
     def test_no_toca_las_de_otros_clientes(self):
@@ -286,5 +286,125 @@ class CuentaIntactaTests(Base):
     def test_ingresar_y_salir_siguen_igual(self):
         self.ingresar()
         self.assertEqual(self.client.post(self.url('tienda_salir')).status_code, 302)
-        self.assertEqual(self.client.get(self.url('tienda_mi_cuenta')).status_code, 302)
+        self.assertEqual(self.client.get(self.url('tienda_mis_direcciones')).status_code, 302)
         self.assertEqual(CuentaCliente.objects.count(), 3)
+
+
+class UbicacionTests(Base):
+    """P2 T5 (S8): latitud y longitud opcionales de la dirección guardada, validadas en el servidor."""
+    MSG_LATITUD = 'La latitud debe estar entre -90 y 90.'
+    MSG_LONGITUD = 'La longitud debe estar entre -180 y 180.'
+    MSG_INVALIDA = 'Escribe un número válido para la ubicación.'
+    MSG_JUNTAS = 'Indica la latitud y la longitud juntas, o deja las dos vacías.'
+
+    def setUp(self):
+        super().setUp()
+        self.ingresar()
+
+    def test_guarda_latitud_y_longitud_validas(self):
+        respuesta = self.client.post(self.url('tienda_direccion_nueva'),
+                                     self.datos(latitud='-2.170998', longitud='-79.922359'))
+        self.assertRedirects(respuesta, self.url('tienda_mis_direcciones'), fetch_redirect_response=False)
+        direccion = DireccionEntrega.objects.get()
+        self.assertEqual((direccion.latitud, direccion.longitud), (Decimal('-2.170998'), Decimal('-79.922359')))
+
+    def test_sin_ubicacion_se_guarda_igual_y_queda_vacia(self):
+        self.client.post(self.url('tienda_direccion_nueva'), self.datos())
+        direccion = DireccionEntrega.objects.get()
+        self.assertEqual((direccion.latitud, direccion.longitud), (None, None))
+
+    def test_los_limites_exactos_valen(self):
+        self.client.post(self.url('tienda_direccion_nueva'), self.datos(latitud='90', longitud='-180'))
+        direccion = DireccionEntrega.objects.get()
+        self.assertEqual((direccion.latitud, direccion.longitud), (Decimal('90'), Decimal('-180')))
+
+    def test_el_gps_con_muchos_decimales_se_redondea_a_seis(self):
+        self.client.post(self.url('tienda_direccion_nueva'),
+                         self.datos(latitud='-2.1709981234567', longitud='-79.9223594999999'))
+        direccion = DireccionEntrega.objects.get()
+        self.assertEqual((direccion.latitud, direccion.longitud), (Decimal('-2.170998'), Decimal('-79.922359')))
+
+    def test_latitud_fuera_de_rango_se_rechaza_y_no_guarda(self):
+        for valor in ('90.000001', '-91', '1000'):
+            with self.subTest(latitud=valor):
+                respuesta = self.client.post(self.url('tienda_direccion_nueva'),
+                                             self.datos(latitud=valor, longitud='-79.9'))
+                self.assertContains(respuesta, self.MSG_LATITUD, status_code=400)
+        self.assertFalse(DireccionEntrega.objects.exists())
+
+    def test_longitud_fuera_de_rango_se_rechaza_y_no_guarda(self):
+        for valor in ('180.000001', '-181', '9999'):
+            with self.subTest(longitud=valor):
+                respuesta = self.client.post(self.url('tienda_direccion_nueva'),
+                                             self.datos(latitud='-2.1', longitud=valor))
+                self.assertContains(respuesta, self.MSG_LONGITUD, status_code=400)
+        self.assertFalse(DireccionEntrega.objects.exists())
+
+    def test_texto_o_valores_especiales_se_rechazan(self):
+        for valor in ('abc', 'NaN', 'Infinity'):
+            with self.subTest(valor=valor):
+                respuesta = self.client.post(self.url('tienda_direccion_nueva'),
+                                             self.datos(latitud=valor, longitud='-79.9'))
+                self.assertContains(respuesta, self.MSG_INVALIDA, status_code=400)
+        self.assertFalse(DireccionEntrega.objects.exists())
+
+    def test_una_sola_de_las_dos_se_rechaza(self):
+        for extra in ({'latitud': '-2.1'}, {'longitud': '-79.9'}):
+            with self.subTest(extra=extra):
+                respuesta = self.client.post(self.url('tienda_direccion_nueva'), self.datos(**extra))
+                self.assertContains(respuesta, self.MSG_JUNTAS, status_code=400)
+        self.assertFalse(DireccionEntrega.objects.exists())
+
+    def test_editar_cambia_la_ubicacion_y_se_puede_quitar(self):
+        direccion = self.direccion(self.ana, predeterminada=True)
+        self.client.post(self.url('tienda_direccion_editar', direccion.pk),
+                         self.datos(latitud='-0.180653', longitud='-78.467834'))
+        direccion.refresh_from_db()
+        self.assertEqual((direccion.latitud, direccion.longitud), (Decimal('-0.180653'), Decimal('-78.467834')))
+        self.client.post(self.url('tienda_direccion_editar', direccion.pk), self.datos())
+        direccion.refresh_from_db()
+        self.assertEqual((direccion.latitud, direccion.longitud), (None, None))
+
+    def test_editar_con_ubicacion_invalida_no_cambia_nada(self):
+        direccion = self.direccion(self.ana, predeterminada=True)
+        DireccionEntrega.objects.filter(pk=direccion.pk).update(latitud=Decimal('-2.1'), longitud=Decimal('-79.9'))
+        respuesta = self.client.post(self.url('tienda_direccion_editar', direccion.pk),
+                                     self.datos(alias='Otra', latitud='95', longitud='-79.9'))
+        self.assertContains(respuesta, self.MSG_LATITUD, status_code=400)
+        direccion.refresh_from_db()
+        self.assertEqual((direccion.alias, direccion.latitud, direccion.longitud),
+                         ('Casa', Decimal('-2.1'), Decimal('-79.9')))
+
+    def test_el_formulario_de_editar_muestra_la_ubicacion_guardada(self):
+        direccion = self.direccion(self.ana, predeterminada=True)
+        DireccionEntrega.objects.filter(pk=direccion.pk).update(latitud=Decimal('-2.170998'),
+                                                                longitud=Decimal('-79.922359'))
+        respuesta = self.client.get(self.url('tienda_direccion_editar', direccion.pk))
+        self.assertContains(respuesta, 'value="-2.170998"')
+        self.assertContains(respuesta, 'value="-79.922359"')
+
+
+class IntegracionConMiCuentaTests(Base):
+    """Las direcciones cuelgan de la «Mi cuenta» de la integración (`tienda_mi_cuenta`), no la duplican."""
+
+    def test_las_rutas_de_direcciones_viven_bajo_mi_cuenta(self):
+        self.assertEqual(self.url('tienda_mi_cuenta'), '/tienda/tienda-a/mi-cuenta/')
+        self.assertEqual(self.url('tienda_mis_direcciones'), '/tienda/tienda-a/mi-cuenta/direcciones/')
+        self.assertEqual(self.url('tienda_direccion_nueva'), '/tienda/tienda-a/mi-cuenta/direcciones/nueva/')
+        self.assertEqual(self.url('tienda_direccion_editar', 7), '/tienda/tienda-a/mi-cuenta/direcciones/7/editar/')
+
+    def test_mi_cuenta_enlaza_a_mis_direcciones(self):
+        self.ingresar()
+        respuesta = self.client.get(self.url('tienda_mi_cuenta'))
+        self.assertContains(respuesta, f'href="{self.url("tienda_mis_direcciones")}"')
+        self.assertContains(respuesta, 'Mis direcciones')
+
+    def test_mi_cuenta_sigue_mostrando_correo_y_datos(self):
+        self.ingresar()
+        respuesta = self.client.get(self.url('tienda_mi_cuenta'))
+        self.assertContains(respuesta, 'Guardar mis datos')
+        self.assertContains(respuesta, 'ana@example.com')
+
+    def test_mis_direcciones_ya_no_responde_en_la_ruta_vieja(self):
+        self.ingresar()
+        self.assertEqual(self.client.get('/tienda/tienda-a/cuenta/').status_code, 404)

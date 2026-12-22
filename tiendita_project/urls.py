@@ -24,7 +24,6 @@ from ventas.urls import urlpatterns_tienda as ventas_urls_tienda
 
 urlpatterns = [
     path('', include('dashboard.urls')),  # Ruta para el dashboard
-    path('', include('clientes.urls_tienda')),  # Tienda pública: «Mi cuenta» del cliente (P2)
     path('', include(ventas_urls_tienda)),  # Tienda pública: «Mis pedidos» y seguimiento (P2)
     path(settings.ADMIN_URL, admin.site.urls),
     # Trampas: rutas que solo prueban los robots. Responden 404 y registran el intento.
@@ -52,7 +51,11 @@ urlpatterns = [
     path('ventas/', include('ventas.urls')),
     path('sorteos/', include('sorteos.urls')),
     path('empresa/', include('empresas.urls')),
+    path('resenas/', include('resenas.urls')),  # P3: moderación de reseñas del dueño
+    path('tienda/<slug:slug>/', include('clientes.urls_tienda')),  # P3: «Mis pedidos» y reseñas; P2: direcciones de entrega
     path('asistente/', include('asistente.urls')),  # Fase 2: el webhook da 404 sin ASISTENTE_ACTIVO
+    path('cupones/', include('cupones.urls')),  # Referidos R0b: canje y cupones manuales
+    path('referidos/', include('referidos.urls')),  # Referidos R1a: programa y niveles
 ]
 
 # Servir archivos media en desarrollo

@@ -1,4 +1,7 @@
+import re
+
 from django.db import models
+from django.utils import timezone
 from django.db.models.functions import Lower
 from empresas.fields import EncryptedTextField
 from empresas.models import Empresa
@@ -44,6 +47,12 @@ class Cliente(models.Model):
             cliente=self, empresa=empresa, estado__in=ESTADOS_COBRADOS,
         ).aggregate(total=Sum('total'))['total'] or 0
 
+def normalizar_telefono(texto):
+    """Solo dígitos (y un «+» inicial): «098 765-4321» y «0987654321» son el mismo teléfono."""
+    texto = (texto or '').strip()
+    return ('+' if texto.startswith('+') else '') + re.sub(r'\D', '', texto)
+
+
 def normalizar_cedula(valor):
     """Cédula, RUC o pasaporte sin espacios ni guiones y en mayúsculas: una sola forma para no duplicar cuentas."""
     return ''.join(c for c in (valor or '').upper() if c.isalnum())
@@ -71,7 +80,19 @@ class CuentaCliente(models.Model):
     codigo_activacion = EncryptedTextField('Código de activación', blank=True, default='')
     codigo_vence = models.DateTimeField('El código vence', null=True, blank=True)
     intentos_activacion = models.PositiveSmallIntegerField('Intentos fallidos de activación', default=0)
+    # Referidos R0a: el cliente verifica su correo con un código de 6 dígitos (cifrado, vence, 5 intentos).
+    email_verificado_en = models.DateTimeField('Correo verificado', null=True, blank=True)
+    codigo_verificacion = EncryptedTextField('Código de verificación del correo', blank=True, default='')
+    codigo_verificacion_vence = models.DateTimeField('El código de verificación vence', null=True, blank=True)
+    intentos_verificacion = models.PositiveSmallIntegerField('Intentos fallidos de verificación', default=0)
+    # Referidos R1b (S5, S8): código para invitar (único por empresa, se crea al pedirlo) y huella del dispositivo
+    # (hash de IP + navegador, nunca el dato crudo) con la que se compara a los referidos.
+    codigo_referido = models.CharField('Código de referido', max_length=8, blank=True, default='')
+    huella_dispositivo = models.CharField('Huella del dispositivo', max_length=64, blank=True, default='')
     activa = models.BooleanField('Activa', default=True)
+    # Tienda T3: registro libre. La cuenta queda inactiva y pendiente hasta que el cliente verifica el código del
+    # correo; una pendiente que nadie verifica se descarta (ver `clientes.registro`). No es lo mismo que desactivada.
+    pendiente_verificacion = models.BooleanField('Pendiente de verificar el correo', default=False)
     cliente = models.ForeignKey('clientes.Cliente', on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name='cuentas_tienda', verbose_name='Cliente para facturar')
     creado_en = models.DateTimeField('Creada', auto_now_add=True)
@@ -86,6 +107,8 @@ class CuentaCliente(models.Model):
             # Tienda T8: una sola cuenta por cédula en cada tienda (cajero y registro usan la misma regla).
             models.UniqueConstraint(fields=['empresa', 'cedula'], condition=~models.Q(cedula=''),
                                     name='clientes_cuenta_cedula_unica_por_empresa'),
+            models.UniqueConstraint(fields=['empresa', 'codigo_referido'], condition=~models.Q(codigo_referido=''),
+                                    name='clientes_cuenta_codigo_referido_unico_por_empresa'),
         ]
 
     def __str__(self):
@@ -117,6 +140,9 @@ class DireccionEntrega(models.Model):
     zona = models.ForeignKey('empresas.ZonaEnvio', on_delete=models.SET_NULL, null=True, blank=True,
                              related_name='direcciones_entrega', verbose_name='Zona de entrega')
     referencia = models.CharField('Referencia', max_length=200, blank=True, default='')
+    # Ubicación opcional (P2 T5, S8): el cliente la escribe o la toma del GPS de su navegador. Siempre las dos o ninguna.
+    latitud = models.DecimalField('Latitud', max_digits=9, decimal_places=6, null=True, blank=True)
+    longitud = models.DecimalField('Longitud', max_digits=9, decimal_places=6, null=True, blank=True)
     predeterminada = models.BooleanField('Predeterminada', default=False)
     creado_en = models.DateTimeField('Creada', auto_now_add=True)
     actualizado_en = models.DateTimeField('Actualizada', auto_now=True)
@@ -136,3 +162,44 @@ class DireccionEntrega(models.Model):
     @property
     def empresa(self):
         return self.cuenta.empresa
+
+
+class ConsentimientoCliente(models.Model):
+    """Tienda T4 (S4, LOPDP): un consentimiento demostrable de una cuenta, por finalidad. Solo se agrega.
+
+    Cada vez que la persona acepta se guarda una fila con la versión del texto, la fecha y la IP. Revocar no borra:
+    marca `revocado_en`. Aceptar otra vez después de revocar agrega una fila nueva. Usar `clientes.consentimientos`.
+    """
+    TERMINOS = 'terminos_privacidad'
+    PROMOCIONES = 'promociones'
+    SORTEOS = 'sorteos_ranking'
+    FINALIDAD_CHOICES = [
+        (TERMINOS, 'Términos y política de privacidad'),
+        (PROMOCIONES, 'Recibir promociones'),
+        (SORTEOS, 'Sorteos y ranking de clientes'),
+    ]
+    cuenta = models.ForeignKey(CuentaCliente, on_delete=models.CASCADE, related_name='consentimientos')
+    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='consentimientos_clientes')
+    finalidad = models.CharField('Finalidad', max_length=30, choices=FINALIDAD_CHOICES)
+    version = models.CharField('Versión del texto', max_length=20)
+    otorgado_en = models.DateTimeField('Otorgado', default=timezone.now)
+    ip = models.CharField('IP', max_length=45, blank=True, default='')
+    revocado_en = models.DateTimeField('Revocado', null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'consentimiento de cliente'
+        verbose_name_plural = 'consentimientos de clientes'
+        ordering = ['-otorgado_en', '-id']
+        indexes = [models.Index(fields=['cuenta', 'finalidad'])]
+
+    def __str__(self):
+        return f'{self.finalidad} de la cuenta {self.cuenta_id}'
+
+    def save(self, *args, **kwargs):
+        # Historial que solo se agrega: una fila existente únicamente puede marcarse como revocada.
+        if self.pk and kwargs.get('update_fields') != ['revocado_en']:
+            raise ValueError('El historial de consentimientos no se edita.')
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError('El historial de consentimientos no se borra.')

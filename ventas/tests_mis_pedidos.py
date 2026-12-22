@@ -1,5 +1,4 @@
-"""P2 T3 (S4): «Mis pedidos» del cliente de la tienda y datos para «Volver a pedir» (solo servidor)."""
-from datetime import timedelta
+"""P2 T3 (S4): «Volver a pedir» en la pantalla «Mis pedidos» del cliente (la de reseñas) y su endpoint JSON."""
 from decimal import Decimal
 from unittest import mock
 
@@ -61,6 +60,8 @@ class Base(TestCase):
 
 
 class MisPedidosTests(Base):
+    """La pantalla es una sola: la de reseñas (`tienda_mis_pedidos`). Aquí solo lo que P2 le agrega."""
+
     def test_sin_sesion_manda_a_ingresar(self):
         respuesta = self.client.get(self.url('tienda_mis_pedidos'))
         self.assertRedirects(respuesta, self.url('tienda_ingresar'), fetch_redirect_response=False)
@@ -79,39 +80,98 @@ class MisPedidosTests(Base):
         self.assertNotContains(respuesta, str(de_beto.token))
         self.assertNotContains(respuesta, str(de_otra_tienda.token))
 
-    def test_no_aparecen_ventas_de_mostrador_ni_pedidos_sin_cuenta(self):
+    def test_no_aparecen_los_pedidos_sin_cuenta(self):
         mio = self.pedir([(self.pan, 1)])
-        mostrador = self.pedir([(self.cafe, 1)])
-        Venta.objects.filter(pk=mostrador.pk).update(canal='mostrador')
         sin_cuenta = self.pedir([(self.cafe, 2)])
         Venta.objects.filter(pk=sin_cuenta.pk).update(cuenta_cliente=None)
         self.ingresar()
-        contenido = self.client.get(self.url('tienda_mis_pedidos')).content.decode()
-        self.assertIn(mio.numero_factura, contenido)
-        self.assertNotIn(mostrador.numero_factura, contenido)
-        self.assertNotIn(sin_cuenta.numero_factura, contenido)
+        respuesta = self.client.get(self.url('tienda_mis_pedidos'))
+        self.assertContains(respuesta, str(mio.token))
+        self.assertNotContains(respuesta, str(sin_cuenta.token))
 
-    def test_el_mas_nuevo_va_primero_con_su_estado_y_el_enlace_al_seguimiento(self):
-        viejo = self.pedir([(self.pan, 1)])
-        nuevo = self.pedir([(self.cafe, 1)])
-        Venta.objects.filter(pk=viejo.pk).update(creado_en=AHORA - timedelta(days=2))
-        Venta.objects.filter(pk=nuevo.pk).update(creado_en=AHORA - timedelta(days=1), estado='en_camino')
+    def test_cada_pedido_de_la_tienda_trae_el_boton_volver_a_pedir_con_su_endpoint(self):
+        uno = self.pedir([(self.pan, 1)])
+        otro = self.pedir([(self.cafe, 1)])
         self.ingresar()
         respuesta = self.client.get(self.url('tienda_mis_pedidos'))
-        contenido = respuesta.content.decode()
-        self.assertLess(contenido.index(nuevo.numero_factura), contenido.index(viejo.numero_factura))
-        self.assertContains(respuesta, 'En camino')
-        self.assertContains(respuesta, 'Recibido')
-        self.assertContains(respuesta, self.url('pedido_publico', nuevo.token))
+        self.assertContains(respuesta, '>Volver a pedir</button>', count=2)
+        for pedido in (uno, otro):
+            self.assertContains(respuesta, f'data-volver-a-pedir data-url="{self.url("tienda_volver_a_pedir", pedido.token)}"')
+
+    def test_el_boton_llena_el_carrito_con_la_clave_y_el_formato_de_la_tienda(self):
+        self.pedir([(self.pan, 1)])
+        self.ingresar()
+        contenido = self.client.get(self.url('tienda_mis_pedidos')).content.decode()
+        # Misma clave y formato {id: cantidad} que el carrito de templates/dashboard/tienda_publica.html.
+        self.assertIn(r"var CLAVE_CARRITO = 'carrito_mis\u002Dpedidos'", contenido)  # escapejs escribe el guion así
+        self.assertIn('localStorage.setItem(CLAVE_CARRITO, JSON.stringify(carrito))', contenido)
+        self.assertIn(f"var URL_TIENDA = '{self.url('tienda_publica')}'", contenido)
+        tienda = self.client.get(self.url('tienda_publica')).content.decode()
+        self.assertIn(r"const CLAVE_CARRITO = 'carrito_mis\u002Dpedidos'", tienda)
+
+    def test_los_avisos_de_lo_que_ya_no_esta_se_muestran_antes_de_ir_a_la_tienda(self):
+        self.pedir([(self.pan, 1)])
+        self.ingresar()
+        contenido = self.client.get(self.url('tienda_mis_pedidos')).content.decode()
+        self.assertIn('data-volver-a-pedir-aviso', contenido)
+        self.assertIn('datos.avisos', contenido)
+        self.assertIn('Ir a la tienda para terminar el pedido', contenido)
+
+    def test_el_estado_se_refresca_cada_20_s_con_el_endpoint_del_pedido(self):
+        pedido = self.pedir([(self.pan, 1)])
+        self.ingresar()
+        respuesta = self.client.get(self.url('tienda_mis_pedidos'))
+        self.assertContains(respuesta, 'data-estado-pedido data-estado-codigo="pendiente_pago"')
+        self.assertContains(respuesta, f'data-url-estado="{self.url("pedido_estado", pedido.token)}"')
+        self.assertContains(respuesta, 'data-intervalo-ms="20000"')
+        self.assertContains(respuesta, 'Recibido')  # El mismo texto que la página de seguimiento.
+
+    def test_un_pedido_en_estado_final_no_se_refresca(self):
+        entregado = self.pedir([(self.pan, 1)])
+        Venta.objects.filter(pk=entregado.pk).update(estado='completada')
+        self.ingresar()
+        respuesta = self.client.get(self.url('tienda_mis_pedidos'))
+        self.assertContains(respuesta, 'Entregado')
+        self.assertNotContains(respuesta, 'data-estado-pedido data-estado-codigo')
+        self.assertContains(respuesta, '>Volver a pedir</button>')  # Volver a pedir sigue disponible en un pedido entregado.
+
+    def test_un_pedido_de_mostrador_no_ofrece_volver_a_pedir_ni_se_refresca(self):
+        mostrador = self.pedir([(self.cafe, 1)])
+        Venta.objects.filter(pk=mostrador.pk).update(canal='mostrador')
+        self.ingresar()
+        respuesta = self.client.get(self.url('tienda_mis_pedidos'))
+        self.assertNotContains(respuesta, 'data-volver-a-pedir data-url')
+        self.assertNotContains(respuesta, 'data-estado-pedido data-estado-codigo')
+
+    def test_la_pagina_no_expone_nada_de_pedidos_ajenos_en_los_endpoints(self):
+        self.pedir([(self.pan, 1)])
+        de_beto = self.pedir([(self.cafe, 1)], correo='beto@example.com')
+        self.ingresar()
+        respuesta = self.client.get(self.url('tienda_mis_pedidos'))
+        self.assertNotContains(respuesta, self.url('tienda_volver_a_pedir', de_beto.token))
+        self.assertNotContains(respuesta, self.url('pedido_estado', de_beto.token))
+
+    def test_las_resenas_siguen_igual(self):
+        pedido = self.pedir([(self.pan, 1)])
+        Venta.objects.filter(pk=pedido.pk).update(estado='completada')
+        self.ingresar()
+        respuesta = self.client.get(self.url('tienda_mis_pedidos'))
+        self.assertContains(respuesta, self.url('resena_crear', pedido.token))
+        self.assertContains(respuesta, 'Publicar reseña')
 
     def test_sin_pedidos_lo_dice(self):
         self.ingresar()
-        self.assertContains(self.client.get(self.url('tienda_mis_pedidos')), 'Aún no has hecho pedidos en esta tienda.')
+        self.assertContains(self.client.get(self.url('tienda_mis_pedidos')), 'Todavía no tienes pedidos en esta tienda.')
 
     def test_tienda_cerrada_da_404(self):
         self.ingresar()
         SuscripcionEmpresa.objects.filter(empresa=self.tienda).delete()
         self.assertEqual(self.client.get(self.url('tienda_mis_pedidos')).status_code, 404)
+
+    def test_la_ruta_vieja_de_ventas_ya_no_existe_y_la_canonica_es_la_de_reseñas(self):
+        self.assertEqual(self.url('tienda_mis_pedidos'), '/tienda/mis-pedidos/mis-pedidos/')
+        self.assertEqual(self.url('resena_crear', '8e1a1c52-6d4c-4a52-9a08-5e6f1f6a3b10'),
+                         '/tienda/mis-pedidos/mis-pedidos/8e1a1c52-6d4c-4a52-9a08-5e6f1f6a3b10/resenar/')
 
 
 class VolverAPedirTests(Base):

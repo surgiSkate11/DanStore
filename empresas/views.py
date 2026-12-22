@@ -31,7 +31,7 @@ from tiendita_project.utils import cerrar_sesiones_de_usuario
 from usuarios.utils import es_superadmin
 from usuarios.models import ModuloSaaS, RolEmpresa, UserProfile
 from .configuracion_inicial import estado_configuracion
-from .forms import CuentaBancariaForm, DisenoTiendaForm, HorariosSemanaForm
+from .forms import CuentaBancariaForm, DatosTiendaForm, DisenoTiendaForm, HorariosSemanaForm
 from .mail_utils import enviar_correo_saas
 from .mixins import requiere_modulo, requiere_rol_dueño
 from .validators import MENSAJE_COLOR_INVALIDO, es_color_hex, mensaje_color_invalido
@@ -273,7 +273,10 @@ def cuenta_suspendida(request):
 @login_required
 @requiere_modulo('tienda', accion='editar')
 def configuracion_tienda(request):
-    """Módulo para que el dueño o empleado autorizado personalice la tienda pública"""
+    """Editor visual: colores, logo, textos de portada y mensaje promocional de la tienda pública.
+
+    Los datos de contacto van en `datos_tienda` y el nombre del negocio solo en Perfil (pulido T1, S1).
+    """
     empresa = request.empresa
     if request.method == 'POST':
         # Primero el color: si es inválido no se toca ni se guarda nada de este envío.
@@ -290,17 +293,7 @@ def configuracion_tienda(request):
                 messages.error(request, mensaje_color_invalido(de_que))
                 return redirect('configuracion_tienda')
             otros_colores[campo] = valor
-        nuevo_nombre = request.POST.get('nombre_empresa', '').strip()
-        if nuevo_nombre:
-            empresa.nombre = nuevo_nombre
-
-        empresa.telefono_whatsapp = request.POST.get('telefono_whatsapp', '').strip()
-        empresa.instagram_url = request.POST.get('instagram_url', '').strip()
-        empresa.facebook_url = request.POST.get('facebook_url', '').strip()
-        empresa.youtube_url = request.POST.get('youtube_url', '').strip()
-        empresa.sitio_web = request.POST.get('sitio_web', '').strip()
-        empresa.tiktok_url = request.POST.get('tiktok_url', '').strip()
-        empresa.x_url = request.POST.get('x_url', '').strip()
+        # Nombre, WhatsApp, redes y sitio web ya no se editan aquí (Perfil y «Datos de la tienda»).
         empresa.landing_titulo = request.POST.get('landing_titulo', '').strip()
         empresa.landing_descripcion = request.POST.get('landing_descripcion', '').strip()
         empresa.mensaje_promocional = request.POST.get('mensaje_promocional', '').strip()
@@ -322,6 +315,24 @@ def configuracion_tienda(request):
         return redirect('configuracion_tienda')
 
     return render(request, 'empresas/configuracion_tienda.html', {'empresa': empresa})
+
+
+@login_required
+@requiere_modulo('tienda', accion='editar')
+def datos_tienda(request):
+    """Pulido T1 (S1): WhatsApp, redes y sitio web de la tienda. La empresa sale de la petición, nunca del POST."""
+    empresa = request.empresa
+    if request.method == 'POST':
+        form = DatosTiendaForm(request.POST, instance=empresa)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Datos de la tienda guardados.')
+        else:
+            # Errores como toasts, sin repetir el mismo mensaje.
+            for mensaje in dict.fromkeys(m for errores in form.errors.values() for m in errores):
+                messages.error(request, mensaje)
+        return redirect('datos_tienda')
+    return render(request, 'empresas/datos_tienda.html', {'empresa': empresa, 'form': DatosTiendaForm(instance=empresa)})
 
 
 @login_required
@@ -365,6 +376,8 @@ def horarios_tienda(request):
         if form.is_valid():
             with transaction.atomic():
                 form.save()
+                # Solo al GUARDAR cuenta el paso «Horario» de la guía; abrir la pantalla no lo marca.
+                AjustesTienda.de(empresa).confirmar_horario()
             messages.success(request, 'Horarios de atención guardados.')
             return redirect('horarios_tienda')
         messages.error(request, 'Revisa los horarios: hay días con datos incorrectos.')
@@ -449,14 +462,19 @@ def entrega_tienda(request):
                 messages.success(request, f'Zona «{zona.nombre}» eliminada.')
         return redirect('entrega_tienda')
     zonas = ZonaEnvio.objects.filter(empresa=empresa)
-    return render(request, 'empresas/entrega_tienda.html', {'empresa': empresa, 'ajustes': ajustes, 'zonas': zonas})
+    # La tienda siempre ofrece pagar por transferencia: sin cuentas activas el cliente no sabría dónde pagar.
+    sin_cuentas = not CuentaBancaria.activas_de(empresa).exists()
+    return render(request, 'empresas/entrega_tienda.html', {
+        'empresa': empresa, 'ajustes': ajustes, 'zonas': zonas, 'sin_cuentas_activas': sin_cuentas})
 
 
 @login_required
 @requiere_modulo('tienda', accion='editar')
 def cuentas_bancarias(request):
-    """Lista las cuentas del negocio y agrega una nueva (S5)."""
+    """Lista las cuentas del negocio y agrega una nueva (S5). También guarda o quita el QR de pago (T1e)."""
     empresa = _empresa_de_la_sesion(request)
+    if request.method == 'POST' and request.POST.get('accion') in ('guardar_qr', 'quitar_qr'):
+        return _guardar_qr_pago(request, empresa)
     form = CuentaBancariaForm(request.POST or None)
     if request.method == 'POST':
         form.instance.empresa = empresa
@@ -467,7 +485,37 @@ def cuentas_bancarias(request):
     cuentas = CuentaBancaria.objects.filter(empresa=empresa)
     return render(request, 'empresas/cuentas_bancarias.html', {
         'empresa': empresa, 'cuentas': cuentas, 'form': form, 'editando': None,
+        'qr_pago': AjustesTienda.de(empresa).qr_pago,
     })
+
+
+def _guardar_qr_pago(request, empresa):
+    """Sube, reemplaza o quita el QR de pago de ESTA empresa (opcional; misma validación de imagen que el logo)."""
+    ajustes = AjustesTienda.de(empresa)
+    anterior = ajustes.qr_pago.name if ajustes.qr_pago else ''
+    almacen = ajustes.qr_pago.storage
+    if request.POST.get('accion') == 'quitar_qr':
+        if anterior:
+            ajustes.qr_pago = None
+            ajustes.save(update_fields=['qr_pago', 'actualizado_en'])
+            almacen.delete(anterior)
+        messages.success(request, 'QR de pago quitado.')
+        return redirect('cuentas_bancarias')
+    archivo = request.FILES.get('qr_pago')
+    if archivo is None:
+        messages.error(request, 'Elige la imagen de tu QR de pago.')
+        return redirect('cuentas_bancarias')
+    try:
+        extension = validar_imagen(archivo, permitidas=('jpg', 'png', 'webp'))
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+        return redirect('cuentas_bancarias')
+    ajustes.qr_pago = renombrar_con_extension(archivo, extension)
+    ajustes.save(update_fields=['qr_pago', 'actualizado_en'])
+    if anterior and anterior != ajustes.qr_pago.name:
+        almacen.delete(anterior)
+    messages.success(request, 'QR de pago guardado.')
+    return redirect('cuentas_bancarias')
 
 
 @login_required
@@ -483,6 +531,7 @@ def cuenta_bancaria_editar(request, pk):
     cuentas = CuentaBancaria.objects.filter(empresa=empresa)
     return render(request, 'empresas/cuentas_bancarias.html', {
         'empresa': empresa, 'cuentas': cuentas, 'form': form, 'editando': cuenta,
+        'qr_pago': AjustesTienda.de(empresa).qr_pago,
     })
 
 

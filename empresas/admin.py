@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import ComprobantePagoSuscripcion, Empresa, PagoSuscripcion, Plan, SuscripcionEmpresa, Ticket, MensajeTicket, ConfiguracionSaaS, HorarioAtencion, CuentaBancaria
+from .models import ComprobantePagoSuscripcion, Empresa, PagoSuscripcion, Plan, SuscripcionEmpresa, Ticket, MensajeTicket, ConfiguracionSaaS, HorarioAtencion, CuentaBancaria, PlantillaCorreo
 
 
 class SinBorradoAdmin(admin.ModelAdmin):
@@ -172,3 +172,24 @@ class CuentaBancariaAdmin(admin.ModelAdmin):
     list_display = ('empresa', 'banco', 'tipo', 'numero', 'titular', 'activa')
     list_filter = ('empresa', 'tipo', 'activa')
     search_fields = ('empresa__nombre', 'banco', 'titular', 'numero')
+
+
+@admin.register(PlantillaCorreo)
+class PlantillaCorreoAdmin(admin.ModelAdmin):
+    """Referidos R0a: solo el superadmin edita los textos de los correos transaccionales."""
+    list_display = ('clave', 'asunto', 'actualizado_en')
+
+    def has_module_permission(self, request):
+        return bool(request.user.is_active and request.user.is_superuser)
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        return self.has_module_permission(request)
+
+    def has_change_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return self.has_module_permission(request)

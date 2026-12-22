@@ -19,7 +19,7 @@
         <h1 class="h4 fw-bold mb-0"><i class="bi bi-bank text-primary me-2"></i>Cuentas bancarias</h1>
         <a href="{% url 'configuracion_tienda' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Volver al diseño de la tienda</a>
     </div>
-    <p class="text-muted small">Son las cuentas de tu negocio donde tus clientes pagan por transferencia. Solo las cuentas activas se muestran al cliente.</p>
+    <p class="text-muted small">Cuentas donde tus clientes pagan por transferencia. Solo se muestran las activas.</p>
 
     <div class="row g-3">
         <div class="col-12 col-lg-7">
@@ -64,12 +64,33 @@
                     </table>
                 </div>
                 {% else %}
-                <p class="text-muted mb-0">Aún no tienes cuentas bancarias. Agrega la primera con el formulario.</p>
+                <p class="text-muted mb-0">Aún no tienes cuentas. Agrega la primera.</p>
                 {% endif %}
             </div>
         </div>
 
         <div class="col-12 col-lg-5">
+            <div class="cuentas-card mb-3">
+                <h2 class="h6 fw-bold mb-2"><i class="bi bi-qr-code me-1"></i> QR de pago (opcional)</h2>
+                <p class="text-muted small">Sube el QR de Deuna o de tu banco para que tus clientes paguen escaneándolo. Se muestra junto a tus cuentas cuando pagan por transferencia.</p>
+                {% if qr_pago %}
+                <img src="{{ qr_pago.url }}" alt="QR de pago actual" class="img-fluid border rounded mb-2" style="max-height: 200px; background:#fff;">
+                {% endif %}
+                <form method="post" action="{% url 'cuentas_bancarias' %}" enctype="multipart/form-data" class="d-grid gap-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="guardar_qr">
+                    <input type="file" name="qr_pago" accept="image/jpeg,image/png,image/webp" class="form-control" required aria-label="Imagen del QR de pago">
+                    <div class="form-text">JPG, PNG o WEBP, máximo 5 MB.</div>
+                    <button type="submit" class="btn btn-outline-primary">{% if qr_pago %}Reemplazar QR{% else %}Subir QR{% endif %}</button>
+                </form>
+                {% if qr_pago %}
+                <form method="post" action="{% url 'cuentas_bancarias' %}" class="mt-2" onsubmit="return confirm('¿Quitar el QR de pago?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="quitar_qr">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Quitar QR</button>
+                </form>
+                {% endif %}
+            </div>
             <div class="cuentas-card">
                 <h2 class="h6 fw-bold mb-3">{% if editando %}Editar cuenta{% else %}Agregar cuenta{% endif %}</h2>
                 <form method="post" action="{% if editando %}{% url 'cuenta_bancaria_editar' editando.pk %}{% else %}{% url 'cuentas_bancarias' %}{% endif %}" novalidate>

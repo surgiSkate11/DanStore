@@ -396,11 +396,11 @@ def toggle_estado_empresa(request, empresa_id):
     if empresa.activa:
         # Activar administrativamente no cambia el período contratado.
         if hasattr(empresa, 'suscripcion') and empresa.suscripcion.esta_vencida:
-            messages.warning(request, f"Empresa '{empresa.nombre}' activada administrativamente, pero su suscripción está vencida y requiere renovación.")
+            messages.warning(request, f"Empresa '{empresa.nombre}' activada, pero su suscripción está vencida.")
         else:
-            messages.success(request, f"La empresa '{empresa.nombre}' ha sido activada con éxito.")
+            messages.success(request, f"Empresa '{empresa.nombre}' activada.")
     else:
-        messages.success(request, f"La empresa '{empresa.nombre}' ha sido suspendida con éxito.")
+        messages.success(request, f"Empresa '{empresa.nombre}' suspendida.")
         
     return redirect('saas_empresas')
 
@@ -496,7 +496,7 @@ def saas_configuracion(request):
             config.login_max_attempts = max(3, int(request.POST.get('login_max_attempts', 5)))
             config.login_lockout_minutes = max(1, int(request.POST.get('login_lockout_minutes', 15)))
         except (TypeError, ValueError):
-            messages.error(request, 'La política de bloqueo de login no es válida. Se conservaron sus valores anteriores.')
+            messages.error(request, 'Política de bloqueo no válida. Se conservaron los valores anteriores.')
 
         # Respaldo de sesión para superadmins sin empresa.
         session_timeout_raw = request.POST.get('session_timeout', '').strip()
@@ -508,8 +508,7 @@ def saas_configuracion(request):
         except (TypeError, ValueError):
             messages.error(
                 request,
-                "La duración de sesión no es válida: debe ser un número entero de minutos, mínimo 5. "
-                "Se mantuvo el valor anterior."
+                "Duración de sesión no válida: usa minutos enteros (mínimo 5). Se mantuvo el valor anterior."
             )
 
         config.save()
@@ -520,7 +519,7 @@ def saas_configuracion(request):
         cache.delete('saas_session_timeout')
 
         tab_activa = request.POST.get('active_tab', 'branding')
-        messages.success(request, 'Ajustes del sistema guardados correctamente.')
+        messages.success(request, 'Ajustes guardados.')
         return redirect(f"{reverse('saas_configuracion')}#{tab_activa}")
         
     return render(request, 'dashboard/saas_configuracion.html', {'config': config})
@@ -554,7 +553,7 @@ def saas_configuracion_test_smtp(request):
 
     recipient = overrides['smtp_test_recipient'] or request.user.email or config.support_email
     if not recipient:
-        return JsonResponse({'ok': False, 'message': 'Debes indicar un correo de prueba o tener un correo en tu usuario.'}, status=400)
+        return JsonResponse({'ok': False, 'message': 'Indica un correo de prueba.'}, status=400)
 
     subject = f"Prueba SMTP - {config.nombre_plataforma or 'Tiendita SaaS'}"
     body = (
@@ -596,7 +595,7 @@ def saas_configuracion_test_smtp(request):
             fail_silently=False,
         )
         config.smtp_last_test_status = 'success'
-        success_message = f'¡Conexión exitosa! Se envió un correo de prueba a {recipient}.'
+        success_message = f'Conexión exitosa. Correo de prueba enviado a {recipient}.'
         config.smtp_last_test_message = success_message
         config.smtp_last_test_at = timezone.now()
         config.save(update_fields=['smtp_last_test_status', 'smtp_last_test_message', 'smtp_last_test_at'])
@@ -778,7 +777,7 @@ def saas_crear_registro(request, app_label, model_name):
                     instancia.save()
                     if hasattr(form, 'save_m2m'):
                         form.save_m2m()
-                messages.success(request, f"¡Registro creado exitosamente en {Modelo._meta.verbose_name.title()}!")
+                messages.success(request, f"Registro creado en {Modelo._meta.verbose_name.title()}.")
                 return redirect('saas_control_panel')
             except IntegrityError:
                 # El ModelForm ya valida duplicados/campos vacíos ANTES de llegar
@@ -787,13 +786,13 @@ def saas_crear_registro(request, app_label, model_name):
                 # base de datos, o una condición de carrera con otro guardado
                 # simultáneo — para que nunca se vea una página de error técnica.
                 logger.warning("IntegrityError creando %s.%s", app_label, model_name, exc_info=True)
-                messages.error(request, "No se pudo guardar: ya existe un registro con esos mismos datos, o falta completar una relación obligatoria.")
+                messages.error(request, "No se pudo guardar: el registro está duplicado o falta una relación obligatoria.")
             except ValidationError as error:
                 # Reglas del modelo (Lote 3b): anual→mensual, pagos revisados inmutables.
                 messages.error(request, ' '.join(error.messages))
             except Exception:
                 logger.exception("Error inesperado creando %s.%s", app_label, model_name)
-                messages.error(request, "Ocurrió un error inesperado al guardar el registro. Verifica los datos e intenta nuevamente.")
+                messages.error(request, "Error inesperado al guardar. Revisa los datos e inténtalo de nuevo.")
         else:
             form_errors_to_messages(request, form)
     else:
@@ -979,7 +978,7 @@ def saas_pagos(request):
 def _pago_ya_revisado(request, pago):
     messages.warning(
         request,
-        f"El pago de {pago.empresa.nombre} ya fue revisado ({pago.get_estado_display().lower()}): no se hizo ningún cambio.",
+        f"El pago de {pago.empresa.nombre} ya fue revisado ({pago.get_estado_display().lower()}). Sin cambios.",
     )
     return redirect('saas_pagos')
 
@@ -1116,17 +1115,17 @@ def saas_editar_registro(request, app_label, model_name, object_id):
                     instancia_guardada.save()
                     if hasattr(form, 'save_m2m'):
                         form.save_m2m()
-                messages.success(request, f"¡Registro actualizado exitosamente en {Modelo._meta.verbose_name.title()}!")
+                messages.success(request, f"Registro actualizado en {Modelo._meta.verbose_name.title()}.")
                 return redirect('saas_listar_registros', app_label=app_label, model_name=model_name)
             except IntegrityError:
                 logger.warning("IntegrityError editando %s.%s #%s", app_label, model_name, object_id, exc_info=True)
-                messages.error(request, "No se pudo guardar: ese cambio genera un dato duplicado, o falta completar una relación obligatoria.")
+                messages.error(request, "No se pudo guardar: el dato está duplicado o falta una relación obligatoria.")
             except ValidationError as error:
                 # Reglas del modelo (Lote 3b): anual→mensual, pagos revisados inmutables.
                 messages.error(request, ' '.join(error.messages))
             except Exception:
                 logger.exception("Error inesperado editando %s.%s #%s", app_label, model_name, object_id)
-                messages.error(request, "Ocurrió un error inesperado al guardar los cambios. Verifica los datos e intenta nuevamente.")
+                messages.error(request, "Error inesperado al guardar. Revisa los datos e inténtalo de nuevo.")
         else:
             form_errors_to_messages(request, form)
     else:
@@ -1192,13 +1191,13 @@ def saas_eliminar_registro(request, app_label, model_name, object_id):
             messages.error(request, "No se puede eliminar: hay otros registros del sistema que dependen de este.")
         except IntegrityError:
             logger.warning("IntegrityError eliminando %s.%s #%s", app_label, model_name, object_id, exc_info=True)
-            messages.error(request, "No se pudo eliminar el registro por una restricción de la base de datos.")
+            messages.error(request, "No se pudo eliminar: lo impide una restricción de la base de datos.")
         except ValidationError as error:
             # Reglas del modelo (Lote 3b): anual→mensual, pagos revisados inmutables.
             messages.error(request, ' '.join(error.messages))
         except Exception:
             logger.exception("Error inesperado eliminando %s.%s #%s", app_label, model_name, object_id)
-            messages.error(request, "Ocurrió un error inesperado al eliminar el registro.")
+            messages.error(request, "Error inesperado al eliminar el registro.")
 
     return redirect('saas_listar_registros', app_label=app_label, model_name=model_name)
 
@@ -1533,27 +1532,27 @@ def saas_equipo(request):
                         user.is_superuser = True
                         user.save()
 
-                        messages.success(request, f"Administrador {username} añadido exitosamente al Equipo del Sistema.")
+                        messages.success(request, f"Administrador {username} añadido al equipo.")
                 except Exception:
-                    messages.error(request, "No se pudo crear el administrador: Ya existe un usuario con ese nombre o correo.")
+                    messages.error(request, "No se pudo crear el administrador: el usuario o correo ya existe.")
 
         elif action == 'eliminar':
             admin_id = request.POST.get('admin_id')
             target = get_object_or_404(User, id=admin_id, is_superuser=True)
 
             if target == request.user:
-                messages.error(request, "Por políticas de seguridad, no puedes eliminar tu propia cuenta.")
+                messages.error(request, "No puedes eliminar tu propia cuenta.")
             else:
                 username = target.username
                 target.delete()
-                messages.success(request, f"Administrador {username} eliminado del Equipo del Sistema.")
+                messages.success(request, f"Administrador {username} eliminado del equipo.")
 
         elif action == 'suspender':
             admin_id = request.POST.get('admin_id')
             target = get_object_or_404(User, id=admin_id, is_superuser=True)
 
             if target == request.user:
-                messages.error(request, "Por políticas de seguridad, no puedes suspender tu propia cuenta.")
+                messages.error(request, "No puedes suspender tu propia cuenta.")
             else:
                 target.is_active = False
                 target.save(update_fields=['is_active'])

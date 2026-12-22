@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+{% load color_marca %}
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Mis pedidos | {{ empresa.nombre }}</title>
+    <style>
+        :root {
+            --brand: {{ empresa.color_primario|color_marca_seguro }};
+            --ink: {{ empresa.color_texto|color_seguro:'#1A1611' }};
+            --surface: {{ empresa.color_fondo|color_seguro:'#FAF9F7' }};
+            --border: color-mix(in srgb, var(--ink) 14%, transparent);
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; padding: 1.25rem; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+               background: var(--surface); color: var(--ink); }
+        main { width: 100%; max-width: 640px; margin: 0 auto; }
+        .marca { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; color: inherit; text-decoration: none; }
+        .marca img { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; }
+        .marca span { font-weight: 700; font-size: 1.05rem; }
+        h1 { font-size: 1.35rem; margin: 0 0 .25rem; }
+        .sub { margin: 0 0 1.25rem; color: color-mix(in srgb, var(--ink) 65%, transparent); font-size: .92rem; }
+        .aviso { border-radius: 10px; padding: .65rem .8rem; font-size: .92rem; margin: 0 0 1rem; }
+        .aviso.success { background: #ecfdf3; color: #067647; }
+        .aviso.error { background: #fef3f2; color: #b42318; }
+        .pedido { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 1rem 1.1rem; margin-bottom: .9rem; }
+        .pedido-cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem; align-items: baseline; }
+        .pedido-cabecera strong { font-size: 1rem; }
+        .estado { font-size: .8rem; font-weight: 700; padding: .15rem .55rem; border-radius: 999px; background: color-mix(in srgb, var(--brand) 14%, #fff); }
+        .meta { color: color-mix(in srgb, var(--ink) 65%, transparent); font-size: .88rem; margin: .25rem 0 0; }
+        .resena { margin-top: .85rem; padding-top: .85rem; border-top: 1px dashed var(--border); }
+        .resena h2 { font-size: .95rem; margin: 0 0 .4rem; }
+        .estrellas-fijas { color: #f59e0b; letter-spacing: .1rem; }
+        .comentario { white-space: pre-line; word-break: break-word; margin: .35rem 0 0; }
+        fieldset { border: 0; padding: 0; margin: 0 0 .6rem; }
+        legend { font-weight: 600; font-size: .88rem; margin-bottom: .3rem; padding: 0; }
+        .opciones { display: flex; flex-wrap: wrap; gap: .4rem; }
+        .opciones label { display: inline-flex; align-items: center; gap: .3rem; padding: .35rem .65rem; border: 1px solid var(--border);
+                          border-radius: 10px; cursor: pointer; font-size: .9rem; }
+        .opciones input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 3px; }
+        label.campo { display: block; font-weight: 600; font-size: .88rem; margin: .5rem 0 .3rem; }
+        textarea { width: 100%; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: 10px; font: inherit; resize: vertical; }
+        textarea:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+        button { margin-top: .7rem; padding: .65rem 1.1rem; border: 0; border-radius: 12px; font-size: .95rem; font-weight: 700;
+                 color: #fff; background: var(--brand); cursor: pointer; }
+        .vacio { text-align: center; padding: 2rem 1rem; color: color-mix(in srgb, var(--ink) 65%, transparent); }
+        .volver { display: inline-block; margin-top: .5rem; color: var(--brand); font-weight: 600; }
+        .acciones-pedido { margin-top: .75rem; }
+        button.suave { margin-top: 0; background: transparent; color: var(--brand); border: 1px solid var(--brand); }
+        button[disabled] { opacity: .6; cursor: progress; }
+        .repetir-aviso { margin: .6rem 0 0; padding: .55rem .75rem; border-radius: 10px; font-size: .88rem; background: #fffaeb; color: #b54708; }
+        .repetir-aviso ul { margin: .25rem 0 0; padding-left: 1.1rem; }
+        .repetir-aviso.error { background: #fef3f2; color: #b42318; }
+    </style>
+</head>
+<body>
+<main>
+    <a class="marca" href="{% url 'tienda_publica' empresa.slug %}">
+        {% if empresa.logo %}<img src="{{ empresa.logo.url }}" alt="">{% endif %}
+        <span>{{ empresa.nombre }}</span>
+    </a>
+    <h1>Mis pedidos</h1>
+    <p class="sub">Hola, {{ cuenta.nombre }}. Cuando recibas un pedido puedes dejar tu opinión: se publica al instante en la tienda.</p>
+
+    {% for mensaje in messages %}
+    <p class="aviso {% if mensaje.tags == 'error' %}error{% else %}success{% endif %}" role="{% if mensaje.tags == 'error' %}alert{% else %}status{% endif %}">{{ mensaje }}</p>
+    {% endfor %}
+
+    {% for pedido in pedidos %}
+    <article class="pedido">
+        <div class="pedido-cabecera">
+            <strong>Pedido {{ pedido.numero_factura }}</strong>
+            <span class="estado"{% if pedido.canal == 'tienda' and not pedido.estado_final %} data-estado-pedido data-estado-codigo="{{ pedido.estado }}" data-url-estado="{% url 'pedido_estado' empresa.slug pedido.token %}" data-intervalo-ms="20000" role="status" aria-live="polite"{% endif %}>{{ pedido.estado_cliente }}</span>
+        </div>
+        <p class="meta">{{ pedido.fecha|date:"d/m/Y" }} · Total ${{ pedido.total }} · <a href="{% url 'pedido_publico' empresa.slug pedido.token %}">Ver pedido</a></p>
+
+        {% if pedido.canal == 'tienda' %}
+        <div class="acciones-pedido">
+            <button type="button" class="suave" data-volver-a-pedir data-url="{% url 'tienda_volver_a_pedir' empresa.slug pedido.token %}">Volver a pedir</button>
+            <div class="repetir-aviso" data-volver-a-pedir-aviso hidden role="status" aria-live="polite"></div>
+        </div>
+        {% endif %}
+
+        {% if pedido.resena %}
+        <section class="resena" aria-label="Tu reseña del pedido {{ pedido.numero_factura }}">
+            <h2>Tu reseña</h2>
+            <div class="estrellas-fijas" role="img" aria-label="{{ pedido.resena.estrellas }} de 5 estrellas">{% for n in "12345" %}{% if forloop.counter <= pedido.resena.estrellas %}★{% else %}☆{% endif %}{% endfor %}</div>
+            {% if pedido.resena.comentario %}<p class="comentario">{{ pedido.resena.comentario }}</p>{% endif %}
+            {% if not pedido.resena.visible %}<p class="meta">Esta reseña no se muestra en la tienda.</p>{% endif %}
+        </section>
+        {% elif pedido.estado == 'completada' %}
+        <section class="resena" aria-label="Reseñar el pedido {{ pedido.numero_factura }}">
+            <h2>¿Cómo te fue con este pedido?</h2>
+            <form method="post" action="{% url 'resena_crear' empresa.slug pedido.token %}">
+                {% csrf_token %}
+                <fieldset>
+                    <legend>Tu calificación</legend>
+                    <div class="opciones">
+                        {% for n in "12345" %}
+                        <label><input type="radio" name="estrellas" value="{{ n }}" required><span>{{ n }} {% if n == "1" %}estrella{% else %}estrellas{% endif %}</span></label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+                <label class="campo" for="comentario-{{ pedido.pk }}">Comentario (opcional)</label>
+                <textarea id="comentario-{{ pedido.pk }}" name="comentario" rows="3" maxlength="1000" placeholder="Cuéntanos qué te pareció"></textarea>
+                <button type="submit">Publicar reseña</button>
+            </form>
+        </section>
+        {% endif %}
+    </article>
+    {% empty %}
+    <p class="vacio">Todavía no tienes pedidos en esta tienda.</p>
+    {% endfor %}
+
+    <a class="volver" href="{% url 'tienda_publica' empresa.slug %}">← Volver a la tienda</a>
+</main>
+<script>
+(function () {
+    'use strict';
+    var CLAVE_CARRITO = 'carrito_{{ empresa.slug|escapejs }}';  // La misma clave y formato {id: cantidad} de la tienda.
+    var URL_TIENDA = '{% url 'tienda_publica' empresa.slug %}';
+    var INTERVALO_MS = 20000;
+
+    // ─── Estado que se actualiza solo cada 20 s (se detiene en un estado final) ───
+    var etiquetas = Array.prototype.slice.call(document.querySelectorAll('[data-estado-pedido]'));
+    var enCurso = false;
+    var temporizador = null;
+
+    function consultar(etiqueta) {
+        return fetch(etiqueta.getAttribute('data-url-estado'), { headers: { 'Accept': 'application/json' }, cache: 'no-store', credentials: 'same-origin' })
+            .then(function (respuesta) {
+                if (respuesta.status === 404) { etiquetas = etiquetas.filter(function (e) { return e !== etiqueta; }); return null; }
+                return respuesta.ok ? respuesta.json() : null;
+            })
+            .then(function (datos) {
+                if (!datos || !datos.ok) { return; }
+                etiqueta.textContent = datos.estado_texto;
+                etiqueta.setAttribute('data-estado-codigo', datos.estado);
+                if (datos.final) { etiquetas = etiquetas.filter(function (e) { return e !== etiqueta; }); }
+            })
+            .catch(function () { /* sin red: se vuelve a intentar en el próximo ciclo */ });
+    }
+
+    function ciclo() {
+        if (enCurso || document.hidden) { return; }
+        if (!etiquetas.length) { clearInterval(temporizador); temporizador = null; return; }
+        enCurso = true;
+        Promise.all(etiquetas.slice().map(consultar)).then(function () { enCurso = false; });
+    }
+
+    if (window.fetch && etiquetas.length) {
+        temporizador = setInterval(ciclo, INTERVALO_MS);
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden && temporizador !== null) { ciclo(); }
+        });
+    }
+
+    // ─── «Volver a pedir»: pasa lo disponible al carrito de la tienda y avisa lo que ya no está ───
+    function leerCarrito() {
+        try {
+            var guardado = JSON.parse(localStorage.getItem(CLAVE_CARRITO) || '{}');
+            return (guardado && typeof guardado === 'object') ? guardado : {};
+        } catch (_) { return {}; }
+    }
+
+    function mostrar(aviso, mensajes, esError) {
+        aviso.hidden = false;
+        aviso.className = 'repetir-aviso' + (esError ? ' error' : '');
+        aviso.textContent = '';
+        if (mensajes.length === 1) { aviso.textContent = mensajes[0]; return; }
+        var lista = document.createElement('ul');
+        mensajes.forEach(function (texto) {
+            var item = document.createElement('li');
+            item.textContent = texto;
+            lista.appendChild(item);
+        });
+        aviso.appendChild(lista);
+    }
+
+    function volverAPedir(boton) {
+        var aviso = boton.parentNode.querySelector('[data-volver-a-pedir-aviso]');
+        boton.disabled = true;
+        fetch(boton.getAttribute('data-url'), { headers: { 'Accept': 'application/json' }, cache: 'no-store', credentials: 'same-origin' })
+            .then(function (respuesta) {
+                if (respuesta.status === 401) { window.location.reload(); return null; }
+                if (!respuesta.ok) { throw new Error('http'); }
+                return respuesta.json();
+            })
+            .then(function (datos) {
+                if (!datos) { return; }
+                var carrito = leerCarrito();
+                datos.disponibles.forEach(function (item) {
+                    var actual = parseInt(carrito[item.producto_id], 10) || 0;
+                    carrito[item.producto_id] = Math.min(actual + item.cantidad, item.stock, 99);
+                });
+                if (datos.disponibles.length) {
+                    try { localStorage.setItem(CLAVE_CARRITO, JSON.stringify(carrito)); }
+                    catch (_) { throw new Error('almacenamiento'); }
+                }
+                if (datos.disponibles.length && !datos.avisos.length) { window.location.href = URL_TIENDA; return; }
+                if (!datos.disponibles.length) {
+                    mostrar(aviso, ['No pudimos agregar nada al carrito.'].concat(datos.avisos), true);
+                    boton.disabled = false;
+                    return;
+                }
+                // Hay avisos (lo que ya no está o quedó con menos unidades): se leen antes de ir a la tienda.
+                mostrar(aviso, ['Agregamos al carrito lo que está disponible.'].concat(datos.avisos), false);
+                var ir = document.createElement('a');
+                ir.href = URL_TIENDA;
+                ir.textContent = 'Ir a la tienda para terminar el pedido';
+                ir.style.display = 'block';
+                ir.style.marginTop = '.4rem';
+                aviso.appendChild(ir);
+            })
+            .catch(function () {
+                mostrar(aviso, ['No pudimos preparar tu carrito. Inténtalo de nuevo.'], true);
+                boton.disabled = false;
+            });
+    }
+
+    document.addEventListener('click', function (evento) {
+        var boton = evento.target.closest ? evento.target.closest('[data-volver-a-pedir]') : null;
+        if (boton && !boton.disabled) { volverAPedir(boton); }
+    });
+})();
+</script>
+</body>
+</html>

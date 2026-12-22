@@ -5,10 +5,12 @@ from django.apps import apps
 from django.test import TestCase
 
 from empresas.models import Plan
-from empresas.modulos import CODIGOS_MODULOS
 from usuarios.models import ModuloSaaS
 
 migracion = importlib.import_module('usuarios.migrations.0012_modulos_en_todos_los_planes')
+# Los módulos que conoce ESA migración (los que existían entonces); los módulos nuevos, como 'referidos', no se
+# reparten solos a los planes existentes.
+CODIGOS_MODULOS = tuple(migracion.MODULOS)
 
 
 class MigracionModulosTests(TestCase):
