@@ -152,7 +152,8 @@ def _rechazar_si_ya_es_cliente(empresa, referidor, cedula, email, telefono):
     """Quien ya tiene cuenta en la empresa no puede ser referido; usar los datos del referidor es auto-referido."""
     if (cedula == referidor.cedula or email == referidor.email.lower()
             or (telefono and telefono == normalizar_telefono(referidor.telefono))):
-        raise RegistroRechazado(MSG_AUTO_REFERIDO)
+        # Mismo mensaje que "ya eres cliente": un enlace público no debe confirmar los datos del referidor.
+        raise RegistroRechazado(MSG_YA_CLIENTE)
     filtro = Q(cedula=cedula) | Q(email__iexact=email)
     if telefono:
         filtro |= Q(telefono=telefono)

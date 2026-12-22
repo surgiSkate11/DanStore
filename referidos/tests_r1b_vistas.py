@@ -80,6 +80,14 @@ class EnlaceTests(BaseVistas):
         codigos = {self.client.get(f'/tienda/{self.empresa.slug}/r/ZZZZZZZZ/').status_code for _ in range(65)}
         self.assertTrue(codigos & {403, 429}, codigos)
 
+    def test_el_limite_del_enlace_tambien_cuenta_head(self):
+        codigos = {self.client.head(f'/tienda/{self.empresa.slug}/r/ZZZZZZZZ/').status_code for _ in range(65)}
+        self.assertTrue(codigos & {403, 429}, codigos)
+
+    def test_el_enlace_solo_acepta_get_y_head(self):
+        self.assertEqual(self.client.options(self.url_enlace).status_code, 405)
+        self.assertEqual(self.client.post(self.url_enlace).status_code, 405)
+
     def test_el_enlace_acepta_minusculas(self):
         respuesta = self.client.get(reverse('referido_enlace', args=[self.empresa.slug, self.codigo.lower()]))
         self.assertEqual(respuesta.status_code, 302)
@@ -221,7 +229,9 @@ class InvitacionTests(BaseVistas):
             antes = self.estado_db()
             respuesta = self.registrar(Client(), **{campo: valor})
             self.assertEqual(respuesta.status_code, 200, campo)
-            self.assertContains(respuesta, 'No puedes referirte a ti mismo.')
+            # Mismo mensaje que "ya eres cliente": no confirma datos del referidor a quien tenga el enlace.
+            self.assertContains(respuesta, MSG_YA_CLIENTE)
+            self.assertNotContains(respuesta, 'No puedes referirte a ti mismo.')
             self.assertEqual(self.estado_db(), antes, campo)
 
     def test_pasarse_de_referidos_por_dia_deja_el_registro_en_revision_y_no_cuenta(self):
