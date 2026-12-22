@@ -1,0 +1,18 @@
+{% comment %}
+  Modal de «Nuevo producto» / «Nuevo cliente» dentro de su lista (Pulido T3). Variables: recurso, url_formulario, titulo_modal.
+  static/js/modal_crear.js carga el formulario (la misma vista de la página completa, en modo AJAX) y lo envía por fetch.
+{% endcomment %}
+<div class="modal fade" id="modalCrearRecurso" tabindex="-1" aria-labelledby="modalCrearRecursoTitulo" aria-hidden="true"
+     data-recurso="{{ recurso }}" data-url-formulario="{{ url_formulario }}">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content" style="border: none; border-radius: 16px;">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold" id="modalCrearRecursoTitulo"><i class="bi bi-plus-circle text-primary me-2" aria-hidden="true"></i>{{ titulo_modal }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body" data-modal-cuerpo>
+                <div class="text-center text-muted py-5" role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Cargando…</div>
+            </div>
+        </div>
+    </div>
+</div>

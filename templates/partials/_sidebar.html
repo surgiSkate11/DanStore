@@ -5,7 +5,7 @@
   Cada grupo es un acordeón: el grupo de la página actual llega abierto desde el servidor y los demás
   llevan `hidden` (no se pueden enfocar). La página actual lleva aria-current="page" y sus subpáginas
   marcan la opción padre con aria-current="true" (mapa en dashboard/templatetags/menu_lateral.py).
-{% endcomment %}{% load menu_lateral %}{% menu_activo request.resolver_match.url_name as menu %}
+{% endcomment %}{% load menu_lateral static %}{% menu_activo request.resolver_match.url_name as menu %}
 <aside id="ds-menu" class="ds-sidebar offcanvas-xl offcanvas-start" tabindex="-1" aria-labelledby="ds-menu-titulo">
     <div class="ds-sidebar__head">
         <a class="ds-marca" href="{% url 'dashboard_router' %}">
@@ -57,7 +57,7 @@
                             <li data-ds-item><a class="ds-link" href="{% url 'lista_productos' %}"{% aria_actual menu 'lista_productos' %}><i class="bi bi-list-ul" aria-hidden="true"></i><span>Productos</span></a></li>
                             {% endif %}
                             {% if 'crear' in permisos.productos %}
-                            <li data-ds-item><a class="ds-link" href="{% url 'crear_producto' %}"{% aria_actual menu 'crear_producto' %}><i class="bi bi-plus-circle" aria-hidden="true"></i><span>Nuevo producto</span></a></li>
+                            <li data-ds-item><a class="ds-link" href="{% url 'crear_producto' %}" data-modal-crear="producto" data-nuevo-url="{% url 'lista_productos' %}?nuevo=1"{% aria_actual menu 'crear_producto' %}><i class="bi bi-plus-circle" aria-hidden="true"></i><span>Nuevo producto</span></a></li>
                             <li data-ds-item><a class="ds-link" href="{% url 'importar_excel' %}"{% aria_actual menu 'importar_excel' %}><i class="bi bi-file-earmark-excel" aria-hidden="true"></i><span>Importar Excel/CSV</span></a></li>
                             <li data-ds-item><a class="ds-link" href="{% url 'sincronizar_sheets' %}"{% aria_actual menu 'sincronizar_sheets' %}><i class="bi bi-cloud-download" aria-hidden="true"></i><span>Sincronizar Google Sheets</span></a></li>
                             {% endif %}
@@ -87,7 +87,7 @@
                             <li data-ds-item><a class="ds-link" href="{% url 'lista_clientes' %}"{% aria_actual menu 'lista_clientes' %}><i class="bi bi-list-ul" aria-hidden="true"></i><span>Clientes</span></a></li>
                             {% endif %}
                             {% if 'crear' in permisos.clientes %}
-                            <li data-ds-item><a class="ds-link" href="{% url 'crear_cliente' %}"{% aria_actual menu 'crear_cliente' %}><i class="bi bi-plus-circle" aria-hidden="true"></i><span>Nuevo cliente</span></a></li>
+                            <li data-ds-item><a class="ds-link" href="{% url 'crear_cliente' %}" data-modal-crear="cliente" data-nuevo-url="{% url 'lista_clientes' %}?nuevo=1"{% aria_actual menu 'crear_cliente' %}><i class="bi bi-plus-circle" aria-hidden="true"></i><span>Nuevo cliente</span></a></li>
                             {% endif %}
                             {% if 'ver' in permisos.clientes or 'crear' in permisos.clientes %}
                             <li data-ds-item><a class="ds-link" href="{% url 'exportar_clientes_csv' %}"><i class="bi bi-cloud-download" aria-hidden="true"></i><span>Exportar CSV</span></a></li>
@@ -156,3 +156,5 @@
         <p id="ds-menu-vacio" class="ds-vacio" role="status" hidden>No hay opciones del menú con ese texto.</p>
     </div>
 </aside>
+{# «Nuevo producto» / «Nuevo cliente» abren un modal dentro de su lista (Pulido T3). #}
+<script src="{% static 'js/modal_crear.js' %}" defer></script>
