@@ -252,3 +252,26 @@ class CambioMega(models.Model):
     def delete(self, *args, **kwargs):
         raise ValueError('El historial del mega sistema no se borra.')
 
+
+
+class VisitaDia(models.Model):
+    """Contador diario de visitas por negocio y origen (F4). Solo cuenta: no guarda IP, cookie ni id de persona.
+
+    Se suma con `visitas.registrar` (un `UPDATE ... SET total = total + 1`, sin leer la fila antes).
+    """
+    ORIGENES = [('directo', 'Tienda directa'), ('explorar', 'Directorio')]
+
+    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='visitas_mega')
+    fecha = models.DateField('Día')
+    origen = models.CharField('Origen', max_length=10, choices=ORIGENES)
+    total = models.PositiveIntegerField('Visitas', default=0)
+
+    class Meta:
+        verbose_name = 'visitas del día'
+        verbose_name_plural = 'visitas por día'
+        constraints = [
+            models.UniqueConstraint(fields=['empresa', 'fecha', 'origen'], name='mega_visita_dia_unica'),
+        ]
+
+    def __str__(self):
+        return f'{self.empresa_id} {self.fecha} {self.origen}: {self.total}'

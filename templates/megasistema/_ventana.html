@@ -1,0 +1,8 @@
+<form method="get" class="d-flex flex-wrap gap-2 align-items-end" role="search" aria-label="Ventana de tiempo">
+    <div>
+        <label for="mega-dias" class="form-label small text-muted mb-1">Últimos días</label>
+        <input id="mega-dias" type="number" name="dias" value="{{ dias }}" min="1" max="365" class="form-control" style="width: 7rem;">
+    </div>
+    <button type="submit" class="btn btn-outline-primary">Ver</button>
+    {% for opcion in dias_opciones %}<a class="btn btn-sm btn-outline-secondary{% if opcion == dias %} active{% endif %}" href="?dias={{ opcion }}">{{ opcion }} d</a>{% endfor %}
+</form>
