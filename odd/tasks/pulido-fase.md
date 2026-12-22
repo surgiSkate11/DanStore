@@ -14,7 +14,7 @@ Ramas desde `integracion/entrega-final` (incluye #51 y #52): `feat/pulido-config
 ## Tasks
 
 - T1 · S1, S5 · configuración de la tienda sin duplicados · rama feat/pulido-config · commit: e6c4ae0 (datos_tienda, editor, entrega, menú) + 52f2246 (guía, horario, aviso)
-- T2 · S2, S3, S5 · indicador de cantidad por tarjeta y WhatsApp que guarda el pedido · rama feat/pulido-compra · commit: pendiente
+- T2 · S2, S3, S5 · indicador de cantidad por tarjeta y pedido solo desde la página (sin WhatsApp; ver L3) · rama feat/pulido-compra · commit: 17628a5
 - T3 · S4, S5 · Nuevo producto y Nuevo cliente en modal · rama feat/modales-creacion · commit: pendiente
 - P2 y P3 (direcciones guardadas, «Lo antes posible», Mis pedidos, seguimiento automático, reseñas): siguiente fase, no en estas ramas.
 
@@ -23,3 +23,4 @@ Ramas desde `integracion/entrega-final` (incluye #51 y #52): `feat/pulido-config
 - L1: pedido del dueño del 2026-12-21 («Optimización y finalización de la fase actual del sistema»), en la conversación; specs citadas arriba.
 - L2: análisis previo (explorer, 2026-12-21): «Revisar» abre el editor visual completo; nombre del negocio en Perfil y en el editor; cuentas bancarias en la guía y en el editor; el horario se marca completo al abrir la pantalla; el banner cuenta pasos opcionales; «Pedir por WhatsApp» no guarda pedido; badge a enganchar en renderCart(); patrón de modal con fetch en form_producto.html (tipo/categoría) y api_crear_cliente sin el gancho T10.
 - L3: T1 hecho (2026-12-21). `datos_tienda` (/empresa/configuracion-tienda/datos/) con WhatsApp+redes+sitio; el editor ya no los trae ni el nombre; guía de 3 pasos sin cuenta bancaria; Horario se completa con `AjustesTienda.horario_confirmado_en` (migración 0036) solo al guardar; aviso del Inicio «falta N paso(s) obligatorio(s)»; Entrega avisa sin cuentas activas (la tienda siempre ofrece transferencia: METODOS_PUBLICOS). Pruebas actualizadas por cambio de spec: tests_configuracion_inicial (4→3 pasos, aviso, horario), tests_cuentas y tests_subidas (el editor ya no guarda nombre/WhatsApp/cuentas). Verde: empresas 440, dashboard 234, usuarios 59.
+- L4: CAMBIO DEL DUEÑO (2026-12-21), reemplaza S3: «¿por qué no hacer el pedido desde la página? Y porque redirigir a WhatsApp, cuando ya se puede pedir desde la página misma». El pedido se hace solo desde la página: se quitan «Pedir por WhatsApp» del carrito y «Avisar por WhatsApp» de la pantalla de pedido recibido y de `pedido_publico`; la respuesta de `pedido_crear` ya no trae `whatsapp_url` (trae `numero`, `url` y `estado`). `enlace_whatsapp_pedido` se conserva sin uso en las vistas; el contacto general de la tienda por WhatsApp (hero/footer) queda como soporte. S2 (indicador de cantidad) sin cambios.
