@@ -39,7 +39,7 @@
 <main>
     <h1>Pedido {{ venta.numero_factura }}</h1>
     <p class="muted">{{ empresa.nombre }}</p>
-    <p><span class="estado">{{ estado_cliente }}</span></p>
+    <p><span class="estado" data-estado-pedido data-estado-codigo="{{ venta.estado }}" data-url-estado="{% url 'pedido_estado' empresa.slug venta.token %}" data-intervalo-ms="20000" role="status" aria-live="polite">{{ estado_cliente }}</span></p>
 
     <section class="card" aria-labelledby="titulo-detalle">
         <h2 id="titulo-detalle">Detalle</h2>
@@ -120,5 +120,49 @@
     {% endif %}
     <a class="volver" href="{% url 'tienda_publica' empresa.slug %}">Volver a la tienda</a>
 </main>
+<script>
+// Actualiza el estado cada 20 s sin recargar la página; se detiene al llegar a un estado final.
+(function () {
+    var etiqueta = document.querySelector('[data-estado-pedido]');
+    if (!etiqueta || !window.fetch) { return; }
+    var url = etiqueta.getAttribute('data-url-estado');
+    var intervalo = parseInt(etiqueta.getAttribute('data-intervalo-ms'), 10) || 20000;
+    var temporizador = null;
+    var enCurso = false;
+
+    function detener() {
+        if (temporizador !== null) { clearInterval(temporizador); temporizador = null; }
+    }
+
+    function consultar() {
+        if (enCurso || document.hidden) { return; }
+        enCurso = true;
+        fetch(url, { headers: { 'Accept': 'application/json' }, cache: 'no-store', credentials: 'same-origin' })
+            .then(function (respuesta) {
+                if (respuesta.status === 404) { detener(); return null; }
+                return respuesta.ok ? respuesta.json() : null;
+            })
+            .then(function (datos) {
+                if (!datos || !datos.ok) { return; }
+                var cambio = etiqueta.getAttribute('data-estado-codigo') !== datos.estado;
+                etiqueta.textContent = datos.estado_texto;
+                etiqueta.setAttribute('data-estado-codigo', datos.estado);
+                if (cambio) {
+                    // Lo que depende del pago ya no aplica cuando el pedido sale de «pendiente de pago».
+                    var formulario = document.querySelector('form.comprobante');
+                    if (formulario && datos.estado !== 'pendiente_pago') { formulario.hidden = true; }
+                }
+                if (datos.final) { detener(); }
+            })
+            .catch(function () { /* sin red: se vuelve a intentar en el próximo ciclo */ })
+            .then(function () { enCurso = false; });
+    }
+
+    temporizador = setInterval(consultar, intervalo);
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && temporizador !== null) { consultar(); }
+    });
+})();
+</script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_mis_pedidos, views_panel_pedidos
+from . import views, views_mis_pedidos, views_panel_pedidos, views_seguimiento_estado
 
 urlpatterns = [
     # Lista de ventas
@@ -43,4 +43,6 @@ urlpatterns_tienda = [
     path('tienda/<slug:slug>/mis-pedidos/', views_mis_pedidos.mis_pedidos, name='tienda_mis_pedidos'),
     path('tienda/<slug:slug>/mis-pedidos/<uuid:token>/volver-a-pedir/', views_mis_pedidos.volver_a_pedir,
          name='tienda_volver_a_pedir'),
+    path('tienda/<slug:slug>/pedido/<uuid:token>/estado/', views_seguimiento_estado.pedido_estado,
+         name='pedido_estado'),
 ]
