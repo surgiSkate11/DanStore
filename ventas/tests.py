@@ -362,9 +362,9 @@ class AislamientoVentasTests(TestCase):
         self.assertVentaBIntacta()
 
     def test_comprobante_de_deuda_con_cliente_de_otra_empresa_no_muestra_sus_datos(self):
-        respuesta = self.client.get(reverse('generar_comprobante_deuda_pdf', args=['Beto Cafetero']))
-        # Sin productos separados propios con ese nombre, la vista redirige a la lista de deudas
-        self.assertRedirects(respuesta, reverse('lista_deudas'), fetch_redirect_response=False)
+        respuesta = self.client.get(reverse('generar_comprobante_deuda_pdf', args=[self.cliente_b.pk]))
+        # El cliente se busca por id solo entre los de la empresa: el ajeno da 404.
+        self.assertEqual(respuesta.status_code, 404)
         self.assertNotEqual(respuesta.get('Content-Type'), 'application/pdf')
 
     def test_crear_venta_con_producto_de_otra_empresa_no_crea_venta_ni_toca_su_stock(self):

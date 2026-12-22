@@ -3,7 +3,6 @@ import logging
 import re
 import uuid
 from decimal import Decimal
-from datetime import datetime
 from collections import defaultdict
 
 from django.shortcuts import render, redirect, get_object_or_404
@@ -11,9 +10,10 @@ from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.db import IntegrityError, transaction
 from django.db.models import Sum, Count, Q
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 from django.template.loader import render_to_string
 from weasyprint import HTML
 from django.urls import reverse
@@ -98,8 +98,13 @@ def lista_deudas(request):
         deudas_por_cliente[nombre]['total'] += producto.precio or 0
         deudas_por_cliente[nombre]['cantidad'] += 1
 
+    # Los productos separados guardan solo el nombre: el comprobante necesita el id del cliente DE ESTA empresa.
+    ids_por_nombre = {}
+    if empresa:
+        for pk, nombre in Cliente.objects.filter(empresas=empresa, nombre__in=list(deudas_por_cliente)).order_by('-pk').values_list('pk', 'nombre'):
+            ids_por_nombre[nombre] = pk  # con nombres repetidos queda el más antiguo
     deudas_list = [
-        {'cliente': cliente, 'productos': info['productos'],
+        {'cliente': cliente, 'cliente_id': ids_por_nombre.get(cliente), 'productos': info['productos'],
          'total': info['total'], 'cantidad': info['cantidad']}
         for cliente, info in deudas_por_cliente.items()
     ]
@@ -696,7 +701,15 @@ def factura_pdf(request, venta_id):
 @login_required
 @requiere_modulo('ventas', accion='ver')
 def generar_comprobante_deuda_pdf(request, cliente_nombre):
-    """Genera PDF de comprobante de deuda para un cliente (A4)"""
+    """Genera PDF de comprobante de deuda para un cliente (A4).
+
+    El segmento de la URL (todavía declarado como <str:cliente_nombre> en ventas/urls.py) ahora es el id del
+    cliente: se busca solo entre los clientes de la empresa y cualquier otro valor da 404.
+    """
+    if not (cliente_nombre.isascii() and cliente_nombre.isdigit()):
+        raise Http404('Cliente no encontrado.')
+    cliente = get_object_or_404(Cliente, pk=int(cliente_nombre), empresas=request.empresa)
+    cliente_nombre = cliente.nombre
     productos = Producto.objects.filter(
         empresa=request.empresa,
         estado='reservado',
@@ -710,11 +723,6 @@ def generar_comprobante_deuda_pdf(request, cliente_nombre):
     empresa_id = request.empresa.id
     config = ConfiguracionFactura.obtener_configuracion(empresa_id)
 
-    try:
-        cliente = Cliente.objects.get(nombre=cliente_nombre, empresas=request.empresa)
-    except Cliente.DoesNotExist:
-        cliente = None
-        
     total_deuda = sum(p.precio for p in productos if p.precio)
 
     context = {
@@ -723,7 +731,7 @@ def generar_comprobante_deuda_pdf(request, cliente_nombre):
         'productos': productos,
         'total_deuda': total_deuda,
         'config': config,
-        'fecha_actual': datetime.now(),
+        'fecha_actual': timezone.localtime(),
     }
 
     html_string = render_to_string('ventas/comprobante_deuda_pdf.html', context, request=request)
