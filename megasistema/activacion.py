@@ -4,6 +4,7 @@
 - `con_faltantes(empresas)`: la misma regla como anotación SQL para la lista (sin una consulta por negocio).
 - `cambiar(empresa, usuario, activo, motivo)`: único camino que modifica `FichaMega.activo`.
 - `cambiar_directorio(usuario, publico, motivo)`: único camino que modifica `AjustesMega.publico`.
+- `cambiar_registro(usuario, abierto, motivo)`: único camino que modifica `AjustesMega.registro_abierto` (F6).
 
 Faltantes en F1: horario y productos. La ubicación del local queda para F5.
 """
@@ -25,6 +26,8 @@ MENSAJE_YA_ACTIVO = 'El negocio ya está activo en el mega sistema.'
 MENSAJE_YA_INACTIVO = 'El negocio ya está desactivado en el mega sistema.'
 MENSAJE_DIRECTORIO_YA_ABIERTO = 'El directorio ya está abierto al público.'
 MENSAJE_DIRECTORIO_YA_CERRADO = 'El directorio ya está cerrado al público.'
+MENSAJE_REGISTRO_YA_ABIERTO = 'El registro de compradores ya está abierto.'
+MENSAJE_REGISTRO_YA_CERRADO = 'El registro de compradores ya está cerrado.'
 MENSAJE_SIMULTANEO = ('Otro cambio simultáneo en este negocio impidió completar la operación. '
                       'Revisa el historial e inténtalo de nuevo.')
 
@@ -182,4 +185,36 @@ def cambiar_directorio(usuario, publico, motivo):
     except IntegrityError:
         return Resultado(False, MENSAJE_SIMULTANEO)
     return Resultado(True, 'Directorio abierto al público.' if publico else 'Directorio cerrado al público.',
+                     cambio=cambio)
+
+
+def cambiar_registro(usuario, abierto, motivo):
+    """Abre (`abierto=True`) o cierra el registro global de compradores (F6) y agrega el `CambioMega`.
+
+    Mismas garantías que `cambiar_directorio`: motivo obligatorio, fila bloqueada antes de mirar el estado, y un
+    intento sin efecto no escribe nada. F6 no ofrece pantalla para abrirlo: solo este servicio.
+    """
+    motivo = (motivo or '').strip()
+    if not motivo:
+        return Resultado(False, MENSAJE_SIN_MOTIVO)
+    abierto = bool(abierto)
+    try:
+        with transaction.atomic():
+            ajustes, creada = _ajustes_bloqueados()
+            if ajustes is None:
+                return Resultado(False, MENSAJE_SIMULTANEO)
+            if ajustes.registro_abierto == abierto:
+                if creada:
+                    transaction.set_rollback(True)
+                return Resultado(False, MENSAJE_REGISTRO_YA_ABIERTO if abierto else MENSAJE_REGISTRO_YA_CERRADO)
+            with escritura_del_servicio():
+                ajustes.registro_abierto = abierto
+                ajustes.save(update_fields=['registro_abierto', 'actualizado_en'])
+                cambio = CambioMega.objects.create(
+                    empresa=None, empresa_nombre=CambioMega.NOMBRE_DEL_REGISTRO, empresa_slug='',
+                    usuario=usuario, usuario_nombre=(usuario.get_username() if usuario else '')[:150],
+                    accion='abrir_registro' if abierto else 'cerrar_registro', motivo=motivo)
+    except IntegrityError:
+        return Resultado(False, MENSAJE_SIMULTANEO)
+    return Resultado(True, 'Registro de compradores abierto.' if abierto else 'Registro de compradores cerrado.',
                      cambio=cambio)

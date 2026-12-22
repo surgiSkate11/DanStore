@@ -1,0 +1,22 @@
+{% extends 'megasistema/comprador/_base.html' %}
+
+{% block titulo %}Mi cuenta{% endblock %}
+
+{% block cuerpo %}
+<div class="dir-tarjeta">
+    <h1 class="h4 fw-bold">Mi cuenta</h1>
+    <p class="mb-1"><span class="text-muted">Correo:</span> <strong class="texto-largo">{{ comprador.email }}</strong></p>
+    <p class="text-muted small">El correo no se puede cambiar desde aquí.</p>
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include 'megasistema/comprador/_campo.html' with campo=form.nombre conservar=True autocompletar='name' %}
+        {% include 'megasistema/comprador/_campo.html' with campo=form.telefono tipo='tel' conservar=True autocompletar='tel' %}
+        <button type="submit" class="btn btn-primary w-100 rounded-pill">Guardar mis datos</button>
+    </form>
+    <form method="post" action="{% url 'comprador_salir' %}" class="mt-2">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-secondary w-100 rounded-pill">Salir</button>
+    </form>
+    <p class="text-center small mt-3 mb-0"><a href="{% url 'explorar_terminos' %}">Términos</a> · <a href="{% url 'explorar_privacidad' %}">Privacidad</a></p>
+</div>
+{% endblock %}

@@ -17,6 +17,8 @@ Rama `feat/mega-m1` (worktree `.worktrees/mega-m1`) desde `integracion/fase-clie
 - S9 (literal, sesión coordinadora, correlación a7ead0fb53bb4e9185d34ed0d33fdd66): "(1) el POST del superadmin para abrir/cerrar el directorio (AjustesMega.publico) con motivo y registro en el historial;"
 - S10 (literal): "(2) F4 monitoreo y alertas: por negocio y total, solo conteos y tiempos (visitas con 1 escritura por sesión y día sin IP, pedidos, cancelados/rechazados, tiempo de confirmación, reseñas, reclamos abiertos de compra-robusta) y alertas (sin horario, sin productos, reclamos sin atender) que aparecen y desaparecen al corregir. Mismas reglas: solo megasistema/** + líneas mínimas; si necesitás un campo en ventas (confirmado_en), avisame antes."
 
+- S11 (literal, sesión coordinadora, correlación 8821ce373db347c784bec459d1589fc6): "F6+F7+F8 juntos, con el registro global CERRADO detrás de un interruptor hasta que F8 esté completo: F6 cuenta única del comprador (registro con código al correo reutilizando clientes/verificacion.py y empresas/correos.py, ingreso/salir, sesión separada de las de tienda, términos/privacidad de la plataforma, consentimiento sin casillas premarcadas); F7 vínculo con CuentaCliente al primer pedido con aviso y casilla por negocio (comparte solo nombre, correo y teléfono), cuentas existentes solo si ingresa con sus credenciales de ese negocio, «Mis pedidos» global de solo lectura; F8 descargar mis datos, eliminar cuenta global (anonimiza, conserva ventas), desvincular negocio, revocar promociones. Pruebas de aislamiento A/B y X/Y obligatorias; Cliente (global) nunca se usa. Revisión nativa al final (riesgo alto). No toques tienda_publica.html ni templates/tienda/** (P2): si el pedido necesita un gancho en el checkout para crear el vínculo, dejalo como función de servicio y avisame dónde conectarlo."
+
 ## Tasks
 
 - T1 · S1–S5 · modelos (CategoriaMega, AjustesMega con publico=False, FichaMega, CambioMega solo-agregar) + migración + servicio activacion.cambiar + vistas /saas/mega/ (lista con buscador y filtros, ficha con faltantes, POST activar/desactivar con motivo, historial) + menú + pruebas · worker · commit: 0449148.
@@ -27,6 +29,10 @@ Rama `feat/mega-m1` (worktree `.worktrees/mega-m1`) desde `integracion/fase-clie
 - T5 · S8 · F3 vista del cliente del superadmin · worker · commit: c29bd9d.
 - T6 · S9 · abrir/cerrar el directorio con motivo y registro · worker · commit: 62a6ad0.
 - T7 · S10 · F4 monitoreo y alertas · worker · commit: 26e7b2c + ver L11.
+- T8 · S11 · F6 cuenta única del comprador (interruptor de registro cerrado) · worker · commit: ver L13.
+- T9 · S11 · F7 vínculo con CuentaCliente y «Mis pedidos» global · worker · commit: pendiente.
+- T10 · S11 · F8 derechos: descargar, eliminar (anonimiza), desvincular, revocar promociones · worker · commit: pendiente.
+- T11 · S11 · verificación independiente (Risk: item 2 y 1) y revisión nativa del bloque F6–F8 · verify.
 
 ## Log
 
@@ -41,3 +47,5 @@ Rama `feat/mega-m1` (worktree `.worktrees/mega-m1`) desde `integracion/fase-clie
 - L9: T6: activacion.cambiar_directorio con motivo obligatorio y select_for_update; CambioMega ampliado con abrir_directorio/cerrar_directorio (empresa null; migración 0002, accion max_length 20); AjustesMega.publico solo cambia desde el servicio; POST /saas/mega/directorio/ solo superadmin. 200 pruebas de megasistema OK.
 - L10: T6 commit 62a6ad0. F4 (T7): VisitaDia (migración 0003) solo en /explorar/n/<slug>/, 1 escritura por sesión/día/negocio, sin IP ni sesión nueva, sin superadmin; las visitas de /tienda/<slug>/ requieren llamar a megasistema.visitas.registrar desde dashboard tienda_publica (fuera de alcance, para la coordinadora). Tiempo de confirmación derivado de RegistroAuditoria (pedido_creado → pedido_confirmar_pago/pedido_aceptar_efectivo), sin campo nuevo en ventas. Alertas: sin horario, sin productos, reclamos abiertos > 48 h. /saas/mega/monitoreo/ y /saas/mega/alertas/. 246 pruebas de megasistema OK en SQLite y en PostgreSQL 18.
 - L11: F4 commit 26e7b2c. Revisión nativa de T6+F4 (base 2605dae, risk+reliability) aprobada y cerrada (lineage review-6f7dda3331664b91). Corregido: ?dias= con miles de dígitos daba 500 (límite de int() en Python 3.11) → largo máximo 3; la pantalla de monitoreo avisa que quien llega sin sesión no suma. Informativo: el contador de visitas se puede inflar descartando la cookie de sesión (consecuencia del diseño sin IP). 248 pruebas de megasistema OK.
+- L12: T6/F4 integrados (bb15466); la línea de visitas en /tienda/<slug>/ la agrega la coordinadora tras P2. Merge de bb15466 antes de F6.
+- L13: F6: Comprador y ConsentimientoComprador (migración 0004; sin cédula ni IP), AjustesMega.registro_abierto=False solo por activacion.cambiar_registro (sin botón todavía), /explorar/cuenta/* 404 salvo superadmin mientras esté cerrado, código al correo propio en megasistema/codigos.py (clientes.verificacion depende de CuentaCliente) con enviar_transaccional, sesión comprador_id con cycle_key, términos y privacidad versionados. 323 pruebas de megasistema OK en SQLite y PostgreSQL.

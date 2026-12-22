@@ -1,0 +1,47 @@
+{% extends 'megasistema/comprador/_base.html' %}
+
+{% block titulo %}Política de privacidad{% endblock %}
+{% block ancho %}760px{% endblock %}
+
+{% block cuerpo %}
+<article class="dir-tarjeta texto-largo">
+    <h1 class="h3 fw-bold">Política de privacidad</h1>
+    <p class="text-muted small">Versión {{ version }}</p>
+    <p>Esta política explica qué datos guarda la cuenta de comprador de la plataforma, para qué y qué puedes hacer con ellos, según la Ley Orgánica de Protección de Datos Personales de Ecuador.</p>
+
+    <h2 class="h5 mt-4">1. Qué datos guardamos</h2>
+    <ul>
+        <li>Tu <strong>nombre</strong> y tu <strong>correo</strong> electrónico.</li>
+        <li>Tu <strong>teléfono</strong>, solo si decides escribirlo.</li>
+        <li>Tu <strong>contraseña</strong>, guardada de forma protegida (no podemos leerla).</li>
+        <li>Las fechas de creación, de confirmación del correo y de tu último ingreso.</li>
+        <li>La versión de estos textos que aceptaste y la fecha en que lo hiciste.</li>
+        <li>El código de confirmación del correo, solo mientras está vigente y protegido.</li>
+    </ul>
+    <p><strong>No guardamos tu cédula</strong> ni tu dirección IP en tu perfil, y la ubicación de tu dispositivo, si algún día la usas para ordenar negocios por cercanía, no se envía ni se guarda en el servidor. Para frenar abusos, el sistema cuenta los intentos de ingreso por dirección IP durante unos minutos; ese conteo no se asocia a tu perfil.</p>
+
+    <h2 class="h5 mt-4">2. Para qué los usamos</h2>
+    <ul>
+        <li>Crear y mantener tu cuenta, y confirmar que el correo es tuyo.</li>
+        <li>Permitirte ingresar y ver tus propios datos.</li>
+        <li>Nada más: no vendemos tus datos ni los usamos para publicidad. No los compartimos con un negocio sin avisarte antes y sin tu autorización por cada negocio.</li>
+    </ul>
+
+    <h2 class="h5 mt-4">3. Base legal</h2>
+    <p>Tu consentimiento, que das marcando la casilla al crear la cuenta. Nunca viene marcada de antemano.</p>
+
+    <h2 class="h5 mt-4">4. Cuánto tiempo</h2>
+    <p>Mientras tu cuenta exista. Si se elimina, tus datos personales se anonimizan; solo se conservan los registros que la ley obliga a guardar, como las ventas de los negocios y el historial de tus consentimientos.</p>
+
+    <h2 class="h5 mt-4">5. Tus derechos</h2>
+    <p>Puedes pedir acceso, rectificación, eliminación u oposición, y retirar tu consentimiento. Desde «Mi cuenta» puedes corregir tu nombre y tu teléfono. Para los demás derechos, escríbenos por el canal de soporte de la plataforma y te respondemos dentro de los plazos de la ley.</p>
+
+    <h2 class="h5 mt-4">6. Cookies</h2>
+    <p>Usamos una cookie técnica de sesión, necesaria para que sigas dentro de tu cuenta. No usamos cookies de publicidad.</p>
+
+    <h2 class="h5 mt-4">7. Cambios</h2>
+    <p>Si esta política cambia, publicaremos una nueva versión aquí y pediremos tu aceptación cuando corresponda.</p>
+
+    <p class="mt-4 mb-0"><a href="{% url 'explorar_terminos' %}">Ver los términos de uso</a></p>
+</article>
+{% endblock %}

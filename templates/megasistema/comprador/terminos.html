@@ -1,0 +1,32 @@
+{% extends 'megasistema/comprador/_base.html' %}
+
+{% block titulo %}Términos de uso{% endblock %}
+{% block ancho %}760px{% endblock %}
+
+{% block cuerpo %}
+<article class="dir-tarjeta texto-largo">
+    <h1 class="h3 fw-bold">Términos de uso</h1>
+    <p class="text-muted small">Versión {{ version }}</p>
+
+    <h2 class="h5 mt-4">1. Qué es esta cuenta</h2>
+    <p>La cuenta de comprador es gratuita y te permite usar Explorar, el directorio de negocios de la plataforma. Cada negocio es independiente: te vende, cobra y entrega por su cuenta, y responde por sus productos y precios. La plataforma no cobra comisiones por tus compras.</p>
+
+    <h2 class="h5 mt-4">2. Tu cuenta</h2>
+    <ul>
+        <li>Debes dar un correo propio y real. Te enviamos un código para confirmarlo; sin confirmarlo, la cuenta no se activa.</li>
+        <li>Guarda tu contraseña y no la compartas. Eres responsable de lo que se haga con tu cuenta.</li>
+        <li>Debes ser mayor de edad o contar con la autorización de quien ejerza tu representación legal.</li>
+    </ul>
+
+    <h2 class="h5 mt-4">3. Uso correcto</h2>
+    <p>No uses la cuenta para engañar a negocios o a otras personas, para enviar contenido ilegal ni para intentar entrar a datos que no son tuyos. Podemos suspender cuentas que incumplan estas reglas.</p>
+
+    <h2 class="h5 mt-4">4. Disponibilidad</h2>
+    <p>Hacemos lo posible para que el servicio funcione siempre, pero puede haber interrupciones o cambios. Los negocios pueden aparecer o dejar de aparecer en el directorio.</p>
+
+    <h2 class="h5 mt-4">5. Cambios en estos términos</h2>
+    <p>Si cambian, publicaremos una nueva versión en esta página. La versión que aceptaste queda registrada con la fecha en que lo hiciste.</p>
+
+    <p class="mt-4 mb-0"><a href="{% url 'explorar_privacidad' %}">Ver la política de privacidad</a></p>
+</article>
+{% endblock %}

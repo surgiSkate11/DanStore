@@ -1,0 +1,25 @@
+{% extends 'megasistema/comprador/_base.html' %}
+
+{% block titulo %}Confirma tu correo{% endblock %}
+
+{% block cuerpo %}
+<div class="dir-tarjeta">
+    <h1 class="h4 fw-bold">Confirma tu correo</h1>
+    <p class="text-muted">Escribe el código de 6 dígitos que enviamos a <strong class="texto-largo">{{ correo }}</strong>. Vence en 30 minutos.</p>
+    <form method="post" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="verificar">
+        <div class="mb-3">
+            <label for="id_codigo" class="form-label fw-semibold">Código recibido</label>
+            <input type="text" class="form-control" id="id_codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 rounded-pill">Activar mi cuenta</button>
+    </form>
+    <form method="post" class="mt-2">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="reenviar">
+        <button type="submit" class="btn btn-outline-secondary w-100 rounded-pill">Enviarme otro código</button>
+    </form>
+    <p class="text-center small mt-3 mb-0"><a href="{% url 'comprador_registro' %}">Usar otro correo</a></p>
+</div>
+{% endblock %}
