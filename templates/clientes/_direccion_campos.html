@@ -9,3 +9,5 @@
     {% endif %}
     {% for e in campo.errors %}<div class="error">{{ e }}</div>{% endfor %}
 {% endfor %}
+{# P2 T5 (S8): mapa con pin movible y GPS; escribe en los campos de latitud y longitud de arriba #}
+{% include 'clientes/_mapa_ubicacion.html' with id_lat=form.latitud.id_for_label id_lng=form.longitud.id_for_label %}

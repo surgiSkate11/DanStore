@@ -1559,6 +1559,8 @@
                 <label for="pedAlias">Nombre de la dirección (para guardarla)</label>
                 <input type="text" id="pedAlias" name="alias" maxlength="60" placeholder="Por ejemplo: Casa">
                 <label class="order-check"><input type="checkbox" name="guardar_direccion" value="1"> Guardar esta dirección en mi cuenta</label>
+                {# P2 T5 (S8): mapa y GPS opcionales; escriben latitud/longitud ocultas (el servidor las valida igual que en «Mis direcciones») #}
+                {% include 'clientes/_mapa_ubicacion.html' with id_lat='pedLatitud' id_lng='pedLongitud' campos_ocultos=1 %}
                 {% endif %}
                 </div>
             </div>
