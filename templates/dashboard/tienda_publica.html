@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-{% load color_marca %}
+{% load color_marca resenas_tienda %}
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -18,6 +18,17 @@
                               text-decoration: none; cursor: pointer; border-radius: 8px; }
         .header-cuenta-link:hover { background: var(--brand-light); }
         .header-cuenta-nombre { white-space: nowrap; }
+        /* P3: opiniones de los clientes */
+        .opiniones { max-width: 1200px; margin: 0 auto; padding: 2.5rem 1.25rem; }
+        .opiniones-resumen { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem; margin-bottom: 1.25rem; }
+        .opiniones-promedio { font-size: 2rem; font-weight: 700; }
+        .opiniones-estrellas { color: #f59e0b; letter-spacing: .1rem; }
+        .opiniones-total { color: var(--ink-muted); font-size: .95rem; }
+        .opiniones-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; list-style: none; margin: 0; padding: 0; }
+        .opinion { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1rem 1.1rem; }
+        .opinion-autor { font-weight: 700; margin-right: .4rem; }
+        .opinion-fecha { color: var(--ink-muted); font-size: .82rem; }
+        .opinion-texto { margin: .5rem 0 0; white-space: pre-line; word-break: break-word; }
         @media (max-width: 575.98px) { .header-cuenta-nombre { display: none; } }
 
         /* ============================================================
@@ -1230,6 +1241,7 @@
             <div class="header-cuenta">
                 {% if cuenta_cliente %}
                 <span class="header-cuenta-nombre"><i class="bi bi-person-circle" aria-hidden="true"></i> {{ cuenta_cliente.nombre|truncatechars:18 }}</span>
+                <a class="header-cuenta-link" href="{% url 'tienda_mis_pedidos' empresa.slug %}">Mis pedidos</a>
                 <form method="post" action="{% url 'tienda_salir' empresa.slug %}" style="display:inline;">
                     {% csrf_token %}<button type="submit" class="header-cuenta-link">Salir</button>
                 </form>
@@ -1386,6 +1398,29 @@
         <p>No encontramos productos que coincidan con tu búsqueda.</p>
     </div>
 </main>
+
+{# P3: opiniones de los clientes (solo reseñas visibles de esta tienda; el comentario se escapa solo) #}
+{% resenas_de_la_tienda empresa as opiniones %}
+{% if opiniones.cantidad %}
+<section class="opiniones" aria-labelledby="opinionesTitulo">
+    <h2 class="section-title" id="opinionesTitulo">Opiniones de nuestros clientes</h2>
+    <div class="opiniones-resumen">
+        <span class="opiniones-promedio">{{ opiniones.promedio|floatformat:1 }}</span>
+        <span class="opiniones-estrellas" role="img" aria-label="{{ opiniones.promedio|floatformat:1 }} de 5 estrellas">{% for n in opiniones.rango %}<i class="bi {% if n <= opiniones.promedio_entero %}bi-star-fill{% else %}bi-star{% endif %}" aria-hidden="true"></i>{% endfor %}</span>
+        <span class="opiniones-total">{{ opiniones.cantidad }} reseña{{ opiniones.cantidad|pluralize:"s" }}</span>
+    </div>
+    <ul class="opiniones-lista">
+        {% for r in opiniones.recientes %}
+        <li class="opinion">
+            <span class="opinion-autor">{{ r.nombre_de_pila }}</span>
+            <span class="opiniones-estrellas" role="img" aria-label="{{ r.estrellas }} de 5 estrellas">{% for n in opiniones.rango %}<i class="bi {% if n <= r.estrellas %}bi-star-fill{% else %}bi-star{% endif %}" aria-hidden="true"></i>{% endfor %}</span>
+            <span class="opinion-fecha">{{ r.creada|date:"d/m/Y" }}</span>
+            {% if r.comentario %}<p class="opinion-texto">{{ r.comentario }}</p>{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
 
 <!-- FOOTER -->
 <footer class="store-footer">

@@ -207,6 +207,7 @@ INSTALLED_APPS = [
     'sorteos',
     'empresas',
     'asistente',
+    'resenas',  # P3: reseñas de la tienda online
 ]
 
 

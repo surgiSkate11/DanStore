@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+{% load color_marca %}
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Mis pedidos | {{ empresa.nombre }}</title>
+    <style>
+        :root {
+            --brand: {{ empresa.color_primario|color_marca_seguro }};
+            --ink: {{ empresa.color_texto|color_seguro:'#1A1611' }};
+            --surface: {{ empresa.color_fondo|color_seguro:'#FAF9F7' }};
+            --border: color-mix(in srgb, var(--ink) 14%, transparent);
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; padding: 1.25rem; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+               background: var(--surface); color: var(--ink); }
+        main { width: 100%; max-width: 640px; margin: 0 auto; }
+        .marca { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; color: inherit; text-decoration: none; }
+        .marca img { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; }
+        .marca span { font-weight: 700; font-size: 1.05rem; }
+        h1 { font-size: 1.35rem; margin: 0 0 .25rem; }
+        .sub { margin: 0 0 1.25rem; color: color-mix(in srgb, var(--ink) 65%, transparent); font-size: .92rem; }
+        .aviso { border-radius: 10px; padding: .65rem .8rem; font-size: .92rem; margin: 0 0 1rem; }
+        .aviso.success { background: #ecfdf3; color: #067647; }
+        .aviso.error { background: #fef3f2; color: #b42318; }
+        .pedido { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 1rem 1.1rem; margin-bottom: .9rem; }
+        .pedido-cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem; align-items: baseline; }
+        .pedido-cabecera strong { font-size: 1rem; }
+        .estado { font-size: .8rem; font-weight: 700; padding: .15rem .55rem; border-radius: 999px; background: color-mix(in srgb, var(--brand) 14%, #fff); }
+        .meta { color: color-mix(in srgb, var(--ink) 65%, transparent); font-size: .88rem; margin: .25rem 0 0; }
+        .resena { margin-top: .85rem; padding-top: .85rem; border-top: 1px dashed var(--border); }
+        .resena h2 { font-size: .95rem; margin: 0 0 .4rem; }
+        .estrellas-fijas { color: #f59e0b; letter-spacing: .1rem; }
+        .comentario { white-space: pre-line; word-break: break-word; margin: .35rem 0 0; }
+        fieldset { border: 0; padding: 0; margin: 0 0 .6rem; }
+        legend { font-weight: 600; font-size: .88rem; margin-bottom: .3rem; padding: 0; }
+        .opciones { display: flex; flex-wrap: wrap; gap: .4rem; }
+        .opciones label { display: inline-flex; align-items: center; gap: .3rem; padding: .35rem .65rem; border: 1px solid var(--border);
+                          border-radius: 10px; cursor: pointer; font-size: .9rem; }
+        .opciones input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 3px; }
+        label.campo { display: block; font-weight: 600; font-size: .88rem; margin: .5rem 0 .3rem; }
+        textarea { width: 100%; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: 10px; font: inherit; resize: vertical; }
+        textarea:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+        button { margin-top: .7rem; padding: .65rem 1.1rem; border: 0; border-radius: 12px; font-size: .95rem; font-weight: 700;
+                 color: #fff; background: var(--brand); cursor: pointer; }
+        .vacio { text-align: center; padding: 2rem 1rem; color: color-mix(in srgb, var(--ink) 65%, transparent); }
+        .volver { display: inline-block; margin-top: .5rem; color: var(--brand); font-weight: 600; }
+    </style>
+</head>
+<body>
+<main>
+    <a class="marca" href="{% url 'tienda_publica' empresa.slug %}">
+        {% if empresa.logo %}<img src="{{ empresa.logo.url }}" alt="">{% endif %}
+        <span>{{ empresa.nombre }}</span>
+    </a>
+    <h1>Mis pedidos</h1>
+    <p class="sub">Hola, {{ cuenta.nombre }}. Cuando recibas un pedido puedes dejar tu opinión: se publica al instante en la tienda.</p>
+
+    {% for mensaje in messages %}
+    <p class="aviso {% if mensaje.tags == 'error' %}error{% else %}success{% endif %}" role="{% if mensaje.tags == 'error' %}alert{% else %}status{% endif %}">{{ mensaje }}</p>
+    {% endfor %}
+
+    {% for pedido in pedidos %}
+    <article class="pedido">
+        <div class="pedido-cabecera">
+            <strong>Pedido {{ pedido.numero_factura }}</strong>
+            <span class="estado">{{ pedido.get_estado_display }}</span>
+        </div>
+        <p class="meta">{{ pedido.fecha|date:"d/m/Y" }} · Total ${{ pedido.total }} · <a href="{% url 'pedido_publico' empresa.slug pedido.token %}">Ver pedido</a></p>
+
+        {% if pedido.resena %}
+        <section class="resena" aria-label="Tu reseña del pedido {{ pedido.numero_factura }}">
+            <h2>Tu reseña</h2>
+            <div class="estrellas-fijas" role="img" aria-label="{{ pedido.resena.estrellas }} de 5 estrellas">{% for n in "12345" %}{% if forloop.counter <= pedido.resena.estrellas %}★{% else %}☆{% endif %}{% endfor %}</div>
+            {% if pedido.resena.comentario %}<p class="comentario">{{ pedido.resena.comentario }}</p>{% endif %}
+            {% if not pedido.resena.visible %}<p class="meta">Esta reseña no se muestra en la tienda.</p>{% endif %}
+        </section>
+        {% elif pedido.estado == 'completada' %}
+        <section class="resena" aria-label="Reseñar el pedido {{ pedido.numero_factura }}">
+            <h2>¿Cómo te fue con este pedido?</h2>
+            <form method="post" action="{% url 'resena_crear' empresa.slug pedido.token %}">
+                {% csrf_token %}
+                <fieldset>
+                    <legend>Tu calificación</legend>
+                    <div class="opciones">
+                        {% for n in "12345" %}
+                        <label><input type="radio" name="estrellas" value="{{ n }}" required><span>{{ n }} {% if n == "1" %}estrella{% else %}estrellas{% endif %}</span></label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+                <label class="campo" for="comentario-{{ pedido.pk }}">Comentario (opcional)</label>
+                <textarea id="comentario-{{ pedido.pk }}" name="comentario" rows="3" maxlength="1000" placeholder="Cuéntanos qué te pareció"></textarea>
+                <button type="submit">Publicar reseña</button>
+            </form>
+        </section>
+        {% endif %}
+    </article>
+    {% empty %}
+    <p class="vacio">Todavía no tienes pedidos en esta tienda.</p>
+    {% endfor %}
+
+    <a class="volver" href="{% url 'tienda_publica' empresa.slug %}">← Volver a la tienda</a>
+</main>
+</body>
+</html>
