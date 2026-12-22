@@ -12,7 +12,7 @@ from django.utils import timezone
 from resenas import servicio as resenas
 from usuarios.utils import es_superadmin
 
-from . import directorio
+from . import directorio, visitas
 from .models import AjustesMega, CategoriaMega
 
 
@@ -74,6 +74,7 @@ def categoria(request, slug):
 def negocio(request, slug):
     empresa = get_object_or_404(
         directorio.visibles().select_related('ficha_mega__categoria', 'ajustes_tienda'), slug=slug)
+    visitas.registrar(request, empresa)  # F4: una escritura por sesión, día y negocio; sin IP
     tarjeta = _tarjeta(empresa, None)
     return render(request, 'megasistema/directorio/negocio.html', _contexto(
         request, tarjeta=tarjeta, empresa=empresa, estado_horario=tarjeta['estado_horario'],

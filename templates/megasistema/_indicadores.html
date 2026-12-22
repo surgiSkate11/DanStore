@@ -1,0 +1,11 @@
+{# Solo conteos y tiempos del negocio (D4): ningún dato de clientes. Variable: indicadores. #}
+<dl class="row g-3 mb-0">
+    <div class="col-6 col-md-4"><dt class="small text-muted">Visitas del directorio</dt><dd class="fs-4 fw-bold mb-0" data-indicador="visitas">{{ indicadores.visitas }}</dd></div>
+    <div class="col-6 col-md-4"><dt class="small text-muted">Pedidos en línea</dt><dd class="fs-4 fw-bold mb-0" data-indicador="pedidos">{{ indicadores.pedidos }}</dd></div>
+    <div class="col-6 col-md-4"><dt class="small text-muted">Pedidos cancelados</dt><dd class="fs-4 fw-bold mb-0" data-indicador="cancelados">{{ indicadores.cancelados }}</dd></div>
+    <div class="col-6 col-md-4"><dt class="small text-muted">Comprobantes rechazados</dt><dd class="fs-4 fw-bold mb-0" data-indicador="rechazados">{{ indicadores.rechazados }}</dd></div>
+    <div class="col-6 col-md-4"><dt class="small text-muted">Tiempo de confirmación</dt><dd class="fs-4 fw-bold mb-0" data-indicador="tiempo_confirmacion">{{ indicadores.tiempo_confirmacion_texto }}</dd></div>
+    <div class="col-6 col-md-4"><dt class="small text-muted">Reclamos abiertos</dt><dd class="fs-4 fw-bold mb-0" data-indicador="reclamos_abiertos">{{ indicadores.reclamos_abiertos }}</dd></div>
+    <div class="col-6 col-md-4"><dt class="small text-muted">Reseñas visibles</dt><dd class="fs-4 fw-bold mb-0" data-indicador="resenas">{{ indicadores.resenas }}</dd></div>
+    <div class="col-6 col-md-4"><dt class="small text-muted">Promedio de reseñas</dt><dd class="fs-4 fw-bold mb-0" data-indicador="promedio_resenas">{% if indicadores.promedio_resenas is not None %}{{ indicadores.promedio_resenas|floatformat:1 }}{% else %}sin datos{% endif %}</dd></div>
+</dl>

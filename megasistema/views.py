@@ -18,7 +18,7 @@ from empresas.models import Empresa
 from empresas.modulos import tienda_abierta
 from usuarios.utils import es_superadmin
 
-from . import activacion
+from . import activacion, alertas, monitoreo
 from .models import AjustesMega, CambioMega, CategoriaMega, FichaMega
 
 POR_PAGINA = 25
@@ -93,7 +93,11 @@ def ficha(request, empresa_id):
     empresa = get_object_or_404(Empresa.objects.select_related('suscripcion__plan'), pk=empresa_id)
     ficha_mega = FichaMega.objects.filter(empresa=empresa).select_related('categoria').first()
     suscripcion = getattr(empresa, 'suscripcion', None)
+    dias = monitoreo.dias_de(request.GET.get('dias'))
     return render(request, 'megasistema/ficha.html', {
+        'indicadores': monitoreo.indicadores(dias, empresa_ids=[empresa.pk]).de(empresa.pk),
+        'dias': dias, 'dias_opciones': monitoreo.OPCIONES_DE_VENTANA,
+        'alertas': alertas.abiertas(Empresa.objects.filter(pk=empresa.pk)),
         'empresa': empresa,
         'ficha': ficha_mega,
         'activo': bool(ficha_mega and ficha_mega.activo),
@@ -122,6 +126,19 @@ def activar(request, empresa_id):
 @require_POST
 def desactivar(request, empresa_id):
     return _cambiar(request, empresa_id, False)
+
+
+@solo_superadmin
+@require_POST
+def directorio(request):
+    """Abre o cierra el directorio al público (`AjustesMega.publico`) con motivo; queda en el historial global."""
+    accion = request.POST.get('accion')
+    if accion not in ('abrir', 'cerrar'):
+        messages.error(request, 'Elige si quieres abrir o cerrar el directorio.')
+        return redirect('mega_lista')
+    resultado = activacion.cambiar_directorio(request.user, accion == 'abrir', request.POST.get('motivo'))
+    (messages.success if resultado.ok else messages.error)(request, resultado.mensaje)
+    return redirect('mega_lista')
 
 
 @solo_superadmin

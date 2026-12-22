@@ -3,6 +3,7 @@
 - `faltantes(empresa)`: lo que le falta al negocio para poder activarse. La usan `cambiar` y la ficha.
 - `con_faltantes(empresas)`: la misma regla como anotación SQL para la lista (sin una consulta por negocio).
 - `cambiar(empresa, usuario, activo, motivo)`: único camino que modifica `FichaMega.activo`.
+- `cambiar_directorio(usuario, publico, motivo)`: único camino que modifica `AjustesMega.publico`.
 
 Faltantes en F1: horario y productos. La ubicación del local queda para F5.
 """
@@ -15,13 +16,15 @@ from empresas.modulos import tienda_abierta
 from empresas.models import AjustesTienda, Empresa
 from productos.models import Producto
 
-from .models import CambioMega, FichaMega, escritura_del_servicio
+from .models import AjustesMega, CambioMega, FichaMega, escritura_del_servicio
 
 MENSAJE_FALTANTES = 'Falta completar datos del negocio para activarlo'
 MENSAJE_SIN_MOTIVO = 'Escribe el motivo del cambio.'
 MENSAJE_SIN_ACCESO = 'El negocio no tiene acceso activo o su plan no incluye la tienda en línea.'
 MENSAJE_YA_ACTIVO = 'El negocio ya está activo en el mega sistema.'
 MENSAJE_YA_INACTIVO = 'El negocio ya está desactivado en el mega sistema.'
+MENSAJE_DIRECTORIO_YA_ABIERTO = 'El directorio ya está abierto al público.'
+MENSAJE_DIRECTORIO_YA_CERRADO = 'El directorio ya está cerrado al público.'
 MENSAJE_SIMULTANEO = ('Otro cambio simultáneo en este negocio impidió completar la operación. '
                       'Revisa el historial e inténtalo de nuevo.')
 
@@ -133,3 +136,50 @@ def cambiar(empresa, usuario, activo, motivo):
         return Resultado(False, MENSAJE_SIMULTANEO)
     return Resultado(True, 'Negocio activado en el mega sistema.' if activo
                      else 'Negocio desactivado del mega sistema.', cambio=cambio)
+
+
+def _ajustes_bloqueados():
+    """Fila única de `AjustesMega` bloqueada (la crea cerrada si no existe; crearla cerrada no es un cambio).
+
+    Si dos peticiones la crean a la vez, la que pierde recibe `IntegrityError`: se ignora y se relee la fila ganadora.
+    Devuelve (ajustes, creada); `ajustes` es None si aun así no hay fila (la otra petición se revirtió).
+    """
+    creada = False
+    try:
+        with transaction.atomic():
+            creada = AjustesMega.objects.get_or_create(pk=1)[1]
+    except IntegrityError:
+        pass
+    return AjustesMega.objects.select_for_update().filter(pk=1).first(), creada
+
+
+def cambiar_directorio(usuario, publico, motivo):
+    """Abre (`publico=True`) o cierra el directorio al público y agrega el `CambioMega`, todo en una transacción.
+
+    El motivo es obligatorio. Si el directorio ya está en ese estado no escribe nada ni registra nada.
+    """
+    motivo = (motivo or '').strip()
+    if not motivo:
+        return Resultado(False, MENSAJE_SIN_MOTIVO)
+    publico = bool(publico)
+    try:
+        with transaction.atomic():
+            # Se bloquea la fila ANTES de mirar el estado: dos POST simultáneos se serializan y solo uno registra.
+            ajustes, creada = _ajustes_bloqueados()
+            if ajustes is None:
+                return Resultado(False, MENSAJE_SIMULTANEO)
+            if ajustes.publico == publico:
+                if creada:
+                    transaction.set_rollback(True)  # un intento sin efecto no deja ni la fila de ajustes
+                return Resultado(False, MENSAJE_DIRECTORIO_YA_ABIERTO if publico else MENSAJE_DIRECTORIO_YA_CERRADO)
+            with escritura_del_servicio():
+                ajustes.publico = publico
+                ajustes.save(update_fields=['publico', 'actualizado_en'])
+                cambio = CambioMega.objects.create(
+                    empresa=None, empresa_nombre=CambioMega.NOMBRE_DEL_DIRECTORIO, empresa_slug='',
+                    usuario=usuario, usuario_nombre=(usuario.get_username() if usuario else '')[:150],
+                    accion='abrir_directorio' if publico else 'cerrar_directorio', motivo=motivo)
+    except IntegrityError:
+        return Resultado(False, MENSAJE_SIMULTANEO)
+    return Resultado(True, 'Directorio abierto al público.' if publico else 'Directorio cerrado al público.',
+                     cambio=cambio)

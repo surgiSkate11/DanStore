@@ -23,7 +23,7 @@ from usuarios.models import UserProfile
 from ventas.models import Venta
 
 from . import activacion, directorio
-from .models import AjustesMega, CategoriaMega, FichaMega
+from .models import AjustesMega, CategoriaMega, FichaMega, escritura_del_servicio
 from .tests import CLAVE, MD5, crear_negocio
 
 AVISO_VISTA_PREVIA = 'Vista previa: el directorio está cerrado al público'
@@ -31,7 +31,8 @@ _serie = count(1)
 
 
 def abrir_directorio(abierto=True):
-    AjustesMega.objects.update_or_create(pk=1, defaults={'publico': abierto})
+    with escritura_del_servicio():  # el interruptor solo cambia con el servicio; la prueba lo fija directo
+        AjustesMega.objects.update_or_create(pk=1, defaults={'publico': abierto})
 
 
 def poner_horario(empresa, abierto):

@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block title %}Monitoreo · Mega sistema | {{ app_name|default:"Tiendita SaaS" }}{% endblock %}
+
+{% block extra_css %}{% include 'megasistema/_estilos.html' %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 px-xl-5">
+    <div class="mega-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+            <h1 class="fw-bolder mb-1 text-dark fs-3">Monitoreo</h1>
+            <p class="text-muted mb-0">Solo conteos y tiempos, sin datos de clientes. Ventana: últimos {{ dias }} día{{ dias|pluralize:"s" }} (desde {{ desde|date:"d/m/Y" }}). Reseñas y reclamos abiertos son el estado de hoy.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <a class="btn btn-outline-secondary rounded-pill" href="{% url 'mega_alertas' %}"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Alertas</a>
+            <a class="btn btn-outline-secondary rounded-pill" href="{% url 'mega_lista' %}"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a la lista</a>
+        </div>
+    </div>
+
+    <div class="mega-header">{% include 'megasistema/_ventana.html' %}</div>
+
+    <section class="mega-card p-4 mb-4" aria-labelledby="mega-total-titulo">
+        <h2 class="fs-5 fw-bold" id="mega-total-titulo">Total de todos los negocios</h2>
+        <dl class="row g-3 mb-0">
+            <div class="col-6 col-md-3"><dt class="small text-muted">Visitas del directorio</dt><dd class="fs-4 fw-bold mb-0" data-total="visitas">{{ total.visitas }}</dd></div>
+            <div class="col-6 col-md-3"><dt class="small text-muted">Pedidos en línea</dt><dd class="fs-4 fw-bold mb-0" data-total="pedidos">{{ total.pedidos }}</dd></div>
+            <div class="col-6 col-md-3"><dt class="small text-muted">Pedidos cancelados</dt><dd class="fs-4 fw-bold mb-0" data-total="cancelados">{{ total.cancelados }}</dd></div>
+            <div class="col-6 col-md-3"><dt class="small text-muted">Comprobantes rechazados</dt><dd class="fs-4 fw-bold mb-0" data-total="rechazados">{{ total.rechazados }}</dd></div>
+            <div class="col-6 col-md-3"><dt class="small text-muted">Tiempo de confirmación</dt><dd class="fs-4 fw-bold mb-0" data-total="tiempo_confirmacion">{{ total.tiempo_confirmacion_texto }}</dd></div>
+            <div class="col-6 col-md-3"><dt class="small text-muted">Reclamos abiertos</dt><dd class="fs-4 fw-bold mb-0" data-total="reclamos_abiertos">{{ total.reclamos_abiertos }}</dd></div>
+            <div class="col-6 col-md-3"><dt class="small text-muted">Reseñas visibles</dt><dd class="fs-4 fw-bold mb-0" data-total="resenas">{{ total.resenas }}</dd></div>
+            <div class="col-6 col-md-3"><dt class="small text-muted">Promedio de reseñas</dt><dd class="fs-4 fw-bold mb-0" data-total="promedio_resenas">{% if total.promedio_resenas is not None %}{{ total.promedio_resenas|floatformat:1 }}{% else %}sin datos{% endif %}</dd></div>
+        </dl>
+        <p class="text-muted small mt-3 mb-0">Las visitas cuentan solo las páginas del directorio (/explorar/n/…); las visitas directas a la tienda aún no se cuentan, y quien llega sin sesión no suma (no se crea una sesión solo para contar).</p>
+    </section>
+
+    <div class="mega-card mb-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Negocio</th><th>Visitas</th><th>Pedidos</th><th>Cancelados</th><th>Rechazados</th>
+                        <th>Tiempo de confirmación</th><th>Reclamos abiertos</th><th>Reseñas</th><th>Promedio</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for fila in filas %}
+                    <tr data-negocio="{{ fila.empresa.slug }}">
+                        <td class="texto-largo"><a href="{% url 'mega_ficha' fila.empresa.pk %}" class="fw-semibold">{{ fila.empresa.nombre }}</a></td>
+                        <td data-indicador="visitas">{{ fila.indicadores.visitas }}</td>
+                        <td data-indicador="pedidos">{{ fila.indicadores.pedidos }}</td>
+                        <td data-indicador="cancelados">{{ fila.indicadores.cancelados }}</td>
+                        <td data-indicador="rechazados">{{ fila.indicadores.rechazados }}</td>
+                        <td data-indicador="tiempo_confirmacion">{{ fila.indicadores.tiempo_confirmacion_texto }}</td>
+                        <td data-indicador="reclamos_abiertos">{{ fila.indicadores.reclamos_abiertos }}</td>
+                        <td data-indicador="resenas">{{ fila.indicadores.resenas }}</td>
+                        <td data-indicador="promedio_resenas">{% if fila.indicadores.promedio_resenas is not None %}{{ fila.indicadores.promedio_resenas|floatformat:1 }}{% else %}sin datos{% endif %}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="9" class="text-center text-muted py-4">No hay negocios.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if pagina.has_other_pages %}
+    <div class="d-flex justify-content-center align-items-center gap-3">
+        {% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.previous_page_number }}&dias={{ dias }}">Anterior</a>{% endif %}
+        <span class="small text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+        {% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ pagina.next_page_number }}&dias={{ dias }}">Siguiente</a>{% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
