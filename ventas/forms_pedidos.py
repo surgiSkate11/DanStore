@@ -13,6 +13,7 @@ from django import forms
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
 
+from clientes.validadores import MENSAJE_CEDULA_RUC_INVALIDO, es_identificacion_valida, limpiar_identificacion
 from ventas.models import Venta
 
 CEDULA_VALIDA = re.compile(r'^[0-9A-Za-z-]{5,20}$')
@@ -60,6 +61,10 @@ class PedidoPublicoForm(forms.Form):
         cedula = self.cleaned_data.get('cedula', '').strip()
         if cedula and not CEDULA_VALIDA.match(cedula):
             raise forms.ValidationError('La cédula solo puede tener letras y números (de 5 a 20 caracteres).')
+        # Compra robusta T2 (S5): solo se valida si la escribió (bajo $50 es opcional); sin espacios ni guiones.
+        cedula = limpiar_identificacion(cedula)
+        if cedula and not es_identificacion_valida(cedula):
+            raise forms.ValidationError(MENSAJE_CEDULA_RUC_INVALIDO)
         return cedula
 
     def clean_direccion_entrega(self):

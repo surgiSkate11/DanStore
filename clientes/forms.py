@@ -2,6 +2,7 @@ import re
 
 from django import forms
 from .models import Cliente
+from .validadores import MENSAJE_CEDULA_RUC_INVALIDO, es_identificacion_valida
 
 class ClienteForm(forms.ModelForm):
     tipo_identificacion = forms.ChoiceField(
@@ -100,6 +101,12 @@ class ClienteForm(forms.ModelForm):
         elif not tipo_id and len(ruc_limpio) not in [10, 13]:
             raise forms.ValidationError("El documento debe tener 10 o 13 dígitos.")
         
+        # Compra robusta T2 (S5): dígito verificador de la cédula o del RUC (el consumidor final siempre vale).
+        # Un cliente ya guardado con un número anterior a esta regla puede editarse sin cambiarlo.
+        es_el_numero_guardado = bool(self.instance and self.instance.pk and ruc_limpio == self.instance.ruc_cedula)
+        if not es_identificacion_valida(ruc_limpio) and not es_el_numero_guardado:
+            raise forms.ValidationError(MENSAJE_CEDULA_RUC_INVALIDO)
+
         # --- VALIDACIÓN DE UNICIDAD ---
         # Comprueba si ya existe otro cliente con esta Cédula/RUC.
         query = Cliente.objects.filter(ruc_cedula=ruc_limpio)

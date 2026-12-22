@@ -129,7 +129,7 @@ class ConsumidorFinalTests(Base):
         self.assertFalse(Venta.objects.exists())
 
     def test_con_cedula_si_se_crea(self):
-        self.assertEqual(self.pedir(cedula='0102030405').status_code, 201)
+        self.assertEqual(self.pedir(cedula='0102030400').status_code, 201)
 
     def test_hasta_50_como_consumidor_final_si_se_crea(self):
         self.pan.precio = Decimal('10.00')
@@ -142,10 +142,10 @@ class CorreoDeOtraEmpresaTests(Base):
 
     def test_pedido_con_la_cedula_de_un_cliente_de_otra_empresa_no_usa_su_correo(self):
         from clientes.models import Cliente
-        ajeno = Cliente.objects.create(nombre='Cliente de B', ruc_cedula='0102030405', email='secreto@otra.com')
+        ajeno = Cliente.objects.create(nombre='Cliente de B', ruc_cedula='0102030400', email='secreto@otra.com')
         ajeno.empresas.add(self.otra)
         AjustesTienda.objects.update_or_create(empresa=self.empresa, defaults={'exige_cuenta': False})
-        self.assertEqual(self.pedir(metodo_pago='efectivo', cedula='0102030405').status_code, 201)
+        self.assertEqual(self.pedir(metodo_pago='efectivo', cedula='0102030400').status_code, 201)
         venta = Venta.objects.get()
         with self.captureOnCommitCallbacks(execute=True):
             aplicar_accion_pedido(self.empresa, venta.pk, 'aceptar_efectivo', self.dueno,
