@@ -5,7 +5,7 @@
 {% block content %}
 <div class="container-fluid py-3" style="max-width: 860px;">
     <h1 class="h4 fw-bold mb-1">Diseño de la tienda</h1>
-    <p class="text-muted small mb-4">Elige cómo se ve tu tienda online. Los colores, el logo y los textos se editan en el editor visual.</p>
+    <p class="text-muted small mb-4">Elige cómo se ve tu tienda. Colores, logo y textos se editan en el editor visual.</p>
 
     <form method="post" novalidate>
         {% csrf_token %}
@@ -37,7 +37,7 @@
                    id="{{ form.dominio_personalizado.id_for_label }}" name="dominio_personalizado"
                    value="{{ form.dominio_personalizado.value|default_if_none:'' }}" placeholder="tienda.ejemplo.com" inputmode="url">
             {% for e in form.dominio_personalizado.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
-            <div class="form-text">Se guarda para el futuro. Hoy tu tienda sigue en <a href="{% url 'tienda_publica' empresa.slug %}" target="_blank" rel="noopener">su dirección actual</a>.</div>
+            <div class="form-text">Aún no está activo: tu tienda sigue en <a href="{% url 'tienda_publica' empresa.slug %}" target="_blank" rel="noopener">su dirección actual</a>.</div>
         </div>
 
         <button type="submit" class="btn btn-primary fw-bold">Guardar diseño</button>
