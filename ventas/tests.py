@@ -24,6 +24,8 @@ from usuarios.models import UserProfile
 from ventas.models import ConfiguracionFactura, DetalleVenta, Venta
 from ventas.views import crear_venta
 
+MENSAJE_CEDULA_YA_REGISTRADA = 'Esa cédula o RUC ya está registrada. Revisa el número o búscalo en tus clientes.'
+
 
 class VentaFlowTests(TestCase):
     def setUp(self):
@@ -410,7 +412,19 @@ class AislamientoVentasTests(TestCase):
         })
         self.assertEqual(respuesta.status_code, 409)
         self.assertFalse(respuesta.json()['success'])
+        self.assertEqual(respuesta.json()['error'], MENSAJE_CEDULA_YA_REGISTRADA)
         self.assertNotIn('Carlos', respuesta.content.decode())
+        self.assertNotIn('otra empresa', respuesta.content.decode().lower())
+        self.assertClienteBIntacto()
+
+    def test_factura_sin_datos_con_ruc_de_otra_empresa_avisa_generico(self):
+        respuesta = self.client.post(reverse('crear_venta'), self.datos_venta(
+            factura_sin_datos='1', ruc_cliente=self.cliente_b.ruc_cedula,
+            productos=[str(self.producto_a.pk)],
+        ), follow=True)
+        textos = ' '.join(str(m) for m in respuesta.context['messages'])
+        self.assertIn(MENSAJE_CEDULA_YA_REGISTRADA, textos)
+        self.assertNotIn('otra empresa', textos.lower())
         self.assertClienteBIntacto()
 
 

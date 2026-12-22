@@ -10,7 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.db import IntegrityError, transaction
 from django.db.models import Sum, Count, Q
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -28,6 +28,7 @@ from .models import (
     validar_tope_consumidor_final,
 )
 from .pedidos import _bloquear_productos, _consumidor_final, _devolver_stock, _unidades_del_pedido
+from clientes.forms import MENSAJE_CEDULA_YA_REGISTRADA
 from clientes.models import Cliente
 from clientes.validadores import MENSAJE_CEDULA_RUC_INVALIDO, es_identificacion_valida, limpiar_identificacion
 from empresas.mixins import requiere_modulo
@@ -175,7 +176,7 @@ def _registrar_venta(request, empresa, config, token):
             elif es_consumidor_final(cliente_ruc):
                 cliente = existente
             else:
-                raise VentaRechazada('Ya existe un cliente con ese RUC/Cédula en otra empresa y sus datos no están disponibles.')
+                raise VentaRechazada(MENSAJE_CEDULA_YA_REGISTRADA)
         # El consumidor final es una sola fila para todas las empresas: nunca se renombra,
         # cada venta guarda su propio nombre. Los demás clientes solo se renombran si son
         # exclusivos de esta empresa.
@@ -353,7 +354,7 @@ def crear_venta(request):
             if Cliente.objects.filter(ruc_cedula=ruc_cedula).exists():
                 return JsonResponse({
                     'success': False,
-                    'error': 'Ya existe un cliente con esa Cédula en otra empresa y sus datos no están disponibles.'
+                    'error': MENSAJE_CEDULA_YA_REGISTRADA
                 }, status=409)
 
             if email and not re.match(r"[^@]+@[^@]+\.[^@]+", email):
@@ -700,15 +701,12 @@ def factura_pdf(request, venta_id):
 
 @login_required
 @requiere_modulo('ventas', accion='ver')
-def generar_comprobante_deuda_pdf(request, cliente_nombre):
+def generar_comprobante_deuda_pdf(request, cliente_id):
     """Genera PDF de comprobante de deuda para un cliente (A4).
 
-    El segmento de la URL (todavía declarado como <str:cliente_nombre> en ventas/urls.py) ahora es el id del
-    cliente: se busca solo entre los clientes de la empresa y cualquier otro valor da 404.
+    El cliente se busca por id solo entre los de la empresa: el de otra empresa da 404.
     """
-    if not (cliente_nombre.isascii() and cliente_nombre.isdigit()):
-        raise Http404('Cliente no encontrado.')
-    cliente = get_object_or_404(Cliente, pk=int(cliente_nombre), empresas=request.empresa)
+    cliente = get_object_or_404(Cliente, pk=cliente_id, empresas=request.empresa)
     cliente_nombre = cliente.nombre
     productos = Producto.objects.filter(
         empresa=request.empresa,

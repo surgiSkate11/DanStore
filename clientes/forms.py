@@ -4,6 +4,10 @@ from django import forms
 from .models import Cliente
 from .validadores import MENSAJE_CEDULA_RUC_INVALIDO, es_identificacion_valida
 
+# Aviso para una cédula/RUC que ya es de un cliente que esta empresa no tiene: no dice de quién ni de qué empresa.
+MENSAJE_CEDULA_YA_REGISTRADA = 'Esa cédula o RUC ya está registrada. Revisa el número o búscalo en tus clientes.'
+
+
 class ClienteForm(forms.ModelForm):
     tipo_identificacion = forms.ChoiceField(
         choices=[('cedula', 'Cédula'), ('ruc', 'RUC')],
@@ -113,13 +117,17 @@ class ClienteForm(forms.ModelForm):
         # --- VALIDACIÓN DE UNICIDAD ---
         # Comprueba si ya existe otro cliente con esta Cédula/RUC (solo los de la empresa, si se indicó).
         query = Cliente.objects.filter(ruc_cedula=ruc_limpio)
-        if self.empresa is not None:
-            query = query.filter(empresas=self.empresa)
-        
         # Si estamos editando (self.instance.pk existe), excluimos el propio cliente de la búsqueda.
         if self.instance and self.instance.pk:
             query = query.exclude(pk=self.instance.pk)
-        if query.exists():
+        if self.empresa is not None:
+            if query.filter(empresas=self.empresa).exists():
+                raise forms.ValidationError("Ya existe otro cliente registrado con esta Cédula/RUC.")
+            # ruc_cedula es único en todo el sistema: si es de un cliente ajeno se rechaza ya, antes de guardar
+            # (evita el IntegrityError), con un aviso genérico que no revela a quién pertenece.
+            if query.exists():
+                raise forms.ValidationError(MENSAJE_CEDULA_YA_REGISTRADA)
+        elif query.exists():
             raise forms.ValidationError("Ya existe otro cliente registrado con esta Cédula/RUC.")
             
         return ruc_limpio

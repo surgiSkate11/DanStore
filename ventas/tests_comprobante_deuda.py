@@ -72,6 +72,16 @@ class ComprobanteDeudaPorIdTests(ComprobanteDeudaBase):
         self.assertEqual(resp.status_code, 404)
         self.assertEqual(html, '')
 
+    def test_la_url_recibe_el_id_numerico_del_cliente(self):
+        from django.urls import resolve
+        self.assertEqual(reverse('generar_comprobante_deuda_pdf', args=[7]), '/ventas/deudas/7/comprobante/')
+        self.assertEqual(resolve('/ventas/deudas/7/comprobante/').kwargs, {'cliente_id': 7})
+
+    def test_un_nombre_en_la_url_ya_no_coincide_y_da_404(self):
+        self.cliente('Lucia Panadera', '1710034065')
+        self.reservar('Lucia Panadera')
+        self.assertEqual(self.client.get('/ventas/deudas/Lucia Panadera/comprobante/').status_code, 404)
+
     def test_id_que_no_existe_da_404(self):
         resp, _ = self.pdf(999999)
         self.assertEqual(resp.status_code, 404)

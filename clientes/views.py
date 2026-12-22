@@ -13,7 +13,7 @@ from ventas.models import ESTADOS_COBRADOS, Venta, DetalleVenta
 from ventas.models import RUCS_CONSUMIDOR_FINAL
 from productos.models import Producto
 from .models import Cliente
-from .forms import ClienteForm
+from .forms import MENSAJE_CEDULA_YA_REGISTRADA, ClienteForm
 from empresas.mixins import requiere_modulo
 from tiendita_project.utils import form_errors_to_messages
 
@@ -36,7 +36,7 @@ def api_crear_cliente(request):
             data = json.loads(request.body)
             
             # Usar el formulario para centralizar las validaciones (letras, números, longitudes)
-            form = ClienteForm(data)
+            form = ClienteForm(data, empresa=request.empresa)
             
             if form.is_valid():
                 ruc_cedula = form.cleaned_data['ruc_cedula']
@@ -50,7 +50,7 @@ def api_crear_cliente(request):
                 if not cliente and Cliente.objects.filter(ruc_cedula=ruc_cedula).exists():
                     return JsonResponse({
                         'success': False,
-                        'error': 'Ya existe un cliente con esa Cédula en otra empresa y sus datos no están disponibles.'
+                        'error': MENSAJE_CEDULA_YA_REGISTRADA
                     }, status=409)
 
                 if not cliente:
@@ -158,7 +158,7 @@ def crear_cliente(request):
     GET devuelve solo el formulario y POST responde JSON ({ok, id, mensaje} o {ok: False, errores} con 400)."""
     modal = (request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.GET.get('modal') == '1')
     if request.method == 'POST':
-        form = ClienteForm(request.POST)
+        form = ClienteForm(request.POST, empresa=request.empresa)
         if form.is_valid():
             # La validación de unicidad ahora está en el form. Simplemente guardamos.
             cliente = form.save()
@@ -190,7 +190,7 @@ def crear_cliente(request):
         else:
             form_errors_to_messages(request, form)
     else:
-        form = ClienteForm()
+        form = ClienteForm(empresa=request.empresa)
 
     from referidos.servicio import programa_activo
     contexto = {'form': form, 'pedir_codigo_referido': programa_activo(getattr(request, 'empresa', None)) is not None}
@@ -268,7 +268,7 @@ def editar_cliente(request, cliente_id):
     cliente = get_object_or_404(clientes_de_empresa(empresa), id=cliente_id)
 
     if request.method == 'POST':
-        form = ClienteForm(request.POST, instance=cliente)
+        form = ClienteForm(request.POST, instance=cliente, empresa=request.empresa)
         if form.is_valid():
             # La validación de unicidad ahora está en el form.
             form.save()
@@ -277,7 +277,7 @@ def editar_cliente(request, cliente_id):
         else:
             form_errors_to_messages(request, form)
     else:
-        form = ClienteForm(instance=cliente)
+        form = ClienteForm(instance=cliente, empresa=request.empresa)
 
     context = {
         'form': form,

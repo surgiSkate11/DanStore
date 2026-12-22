@@ -29,11 +29,13 @@ class CedulaRepetidaPorEmpresaTests(TestCase):
         formulario = ClienteForm(self.datos(), empresa=self.empresa_a)
         self.assertEqual(formulario.errors['ruc_cedula'], [MENSAJE_REPETIDA])
 
-    def test_existente_solo_en_otra_empresa_no_da_error_ni_revela_nada(self):
+    def test_existente_solo_en_otra_empresa_da_el_aviso_generico_sin_revelar_nada(self):
+        # La cédula es única en todo el sistema: se rechaza antes de guardar, sin decir de quién es.
         self.cliente(self.empresa_b)
         formulario = ClienteForm(self.datos(), empresa=self.empresa_a)
-        self.assertTrue(formulario.is_valid(), formulario.errors)
-        self.assertEqual(formulario.errors, {})
+        self.assertEqual(
+            formulario.errors['ruc_cedula'],
+            ['Esa cédula o RUC ya está registrada. Revisa el número o búscalo en tus clientes.'])
         textos = ' '.join(str(e) for lista in formulario.errors.values() for e in lista).lower()
         self.assertNotIn('empresa', textos)
 
