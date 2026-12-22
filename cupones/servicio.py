@@ -227,3 +227,27 @@ def anular(empresa, cupon_id, motivo, usuario, cuenta=None):
         auditar(empresa, usuario, 'cupon_anulado', cupon, f'Cupón anulado: {cupon.descripcion}',
                 {'motivo': cupon.anulado_motivo})
     return cupon
+
+
+def marcar_vencidos(empresa, ahora=None):
+    """Marca `vencido` los cupones disponibles de ESTA empresa cuya fecha ya pasó. Devuelve cuántos (R3, idempotente).
+
+    Cada cupón se bloquea y se vuelve a revisar: uno canjeado a la vez en caja no se pisa. Audita cada cambio sin
+    token ni código.
+    """
+    ahora = ahora or timezone.now()
+    ids = list(Cupon.objects.filter(empresa=empresa, estado='disponible', vence_en__lte=ahora)
+               .values_list('pk', flat=True))
+    marcados = 0
+    for pk in ids:
+        with transaction.atomic():
+            cupon = Cupon.objects.select_for_update().filter(pk=pk, empresa=empresa, estado='disponible',
+                                                             vence_en__lte=ahora).first()
+            if cupon is None:
+                continue
+            cupon.estado = 'vencido'
+            cupon.save(update_fields=['estado'])
+            auditar(empresa, None, 'cupon_vencido', cupon, f'Cupón vencido: {cupon.descripcion}',
+                    {'origen': cupon.origen, 'tipo': cupon.tipo})
+            marcados += 1
+    return marcados

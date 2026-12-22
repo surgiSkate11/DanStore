@@ -18,6 +18,7 @@ from productos.models import Producto
 from .configuracion import (ConfiguracionError, cambiar_estado, guardar_configuracion, niveles_desde_post,
                             parametros_desde_post)
 from .models import EVENTOS, MAX_NIVELES, TIPOS_PREMIO, NivelProductoPremio, ProgramaReferidos
+from . import premios
 from .servicio import RevisionError, referidos_en_revision, referidos_revisados, resolver_revision
 
 RESULTADOS_BUSQUEDA = 20
@@ -82,6 +83,7 @@ def _pagina(request, programa, niveles):
 @requiere_modulo('referidos', accion='ver')
 @require_GET
 def programa(request):
+    premios.procesar_si_toca(request.empresa)  # respaldo perezoso mientras no haya cron (R3): una vez por hora
     programa = ProgramaReferidos.de(request.empresa)
     return _pagina(request, programa, _niveles_guardados(programa))
 
