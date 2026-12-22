@@ -232,7 +232,7 @@
                     event.stopPropagation();
                     // Mostrar notificación usando el Toast de base.html
                     if (typeof showDjangoToast === 'function') {
-                        showDjangoToast('Por favor, completa los campos requeridos (marcados en rojo).', 'error');
+                        showDjangoToast('Completa los campos requeridos (en rojo).', 'error');
                     }
                 } else {
                     formPrincipal.dataset.submitting = 'true';

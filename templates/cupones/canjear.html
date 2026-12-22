@@ -6,7 +6,7 @@
 {% block content %}
 <div class="container-fluid px-4" style="max-width: 760px;">
     <h1 class="h3 mb-1"><i class="bi bi-qr-code-scan" aria-hidden="true"></i> Canjear cupón</h1>
-    <p class="text-muted">Escanea el QR del cliente con la cámara o escribe su código corto de respaldo.</p>
+    <p class="text-muted">Escanea el QR del cliente o escribe su código corto.</p>
 
     <div class="card mb-4">
         <div class="card-body">
@@ -18,7 +18,7 @@
                            placeholder="Ej: K7QM-2XPA" autocapitalize="characters" spellcheck="false" required autofocus>
                     <button type="submit" class="btn btn-primary">Canjear</button>
                 </div>
-                <div class="form-text">Mayúsculas, espacios y guiones no importan. El stock se descuenta al canjear.</div>
+                <div class="form-text">Se ignoran mayúsculas, espacios y guiones. Al canjear se descuenta el stock.</div>
             </form>
             <hr>
             <button type="button" class="btn btn-outline-secondary" id="btn-camara">
@@ -67,7 +67,7 @@
             listo.stop().then(function () { form.submit(); }, function () { form.submit(); });
         }, function () {}).catch(function () {
             lector = null;
-            showToast('No pudimos abrir la cámara. Revisa el permiso del navegador o usa el código corto.', 'warning');
+            showToast('No se pudo abrir la cámara. Revisa el permiso o usa el código corto.', 'warning');
         });
     });
 })();

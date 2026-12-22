@@ -16,7 +16,7 @@
         <h1 class="h4 fw-bold mb-0"><i class="bi bi-star text-primary me-2"></i>Reseñas de clientes</h1>
         <a href="{% url 'tienda_publica' empresa.slug %}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="bi bi-box-arrow-up-right me-1"></i> Ver tienda pública<span class="visually-hidden"> (se abre en otra pestaña)</span></a>
     </div>
-    <p class="text-muted small">Solo opinan los clientes que recibieron su pedido, una vez por pedido. Se publican al instante; si una no corresponde, ocúltala: deja de verse en la tienda y de contar en el promedio, pero no se borra.</p>
+    <p class="text-muted small">Opinan los clientes con pedido recibido, una vez por pedido. Si una no corresponde, ocúltala: no se ve ni cuenta en el promedio, pero no se borra.</p>
 
     <div class="resenas-card mb-3">
         {% if resumen.cantidad %}
@@ -66,7 +66,7 @@
         </nav>
         {% endif %}
         {% else %}
-        <p class="text-muted mb-0">Aún no hay reseñas. Aparecerán aquí cuando tus clientes califiquen sus pedidos completados.</p>
+        <p class="text-muted mb-0">Aún no hay reseñas. Aparecerán cuando tus clientes califiquen sus pedidos.</p>
         {% endif %}
     </div>
 </div>

@@ -56,6 +56,7 @@ urlpatterns = [
     path('asistente/', include('asistente.urls')),  # Fase 2: el webhook da 404 sin ASISTENTE_ACTIVO
     path('cupones/', include('cupones.urls')),  # Referidos R0b: canje y cupones manuales
     path('referidos/', include('referidos.urls')),  # Referidos R1a: programa y niveles
+    path('saas/mega/', include('megasistema.urls')),  # Mega sistema F1: solo superadmin
 ]
 
 # Servir archivos media en desarrollo
