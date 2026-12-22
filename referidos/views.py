@@ -18,7 +18,7 @@ from productos.models import Producto
 from .configuracion import (ConfiguracionError, cambiar_estado, guardar_configuracion, niveles_desde_post,
                             parametros_desde_post)
 from .models import EVENTOS, MAX_NIVELES, TIPOS_PREMIO, NivelProductoPremio, ProgramaReferidos
-from . import premios
+from . import panel as estadisticas_panel, premios
 from .servicio import RevisionError, referidos_en_revision, referidos_revisados, resolver_revision
 
 RESULTADOS_BUSQUEDA = 20
@@ -159,3 +159,14 @@ def resolver(request, referido_id):
         messages.success(request, 'Referido aprobado: ya cuenta para los premios.' if referido.estado == 'valido'
                          else 'Referido rechazado. Queda en el historial.')
     return redirect('revision_referidos')
+
+
+@login_required
+@requiere_modulo('referidos', accion='ver')
+@require_GET
+def panel(request):
+    """Resultados y costos del programa de la empresa (R3, S4): referidos, premios, costo estimado y ranking."""
+    premios.procesar_si_toca(request.empresa)  # respaldo perezoso mientras no haya cron
+    return render(request, 'referidos/panel.html', {
+        'empresa': request.empresa, 'programa': ProgramaReferidos.de(request.empresa),
+        'datos': estadisticas_panel.estadisticas(request.empresa)})

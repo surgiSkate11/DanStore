@@ -309,14 +309,17 @@ def _contadores(programa, referidor):
             'primera_compra': validos.filter(primera_compra_venta__isnull=False).count()}
 
 
-def _copia_de_reglas(programa, nivel, filas, ciclo, contados):
+def _copia_de_reglas(programa, nivel, filas, ciclo, contados, precios=None):
+    precios = precios or {}
     return {
         'programa': {'id': programa.pk, 'referidos_por_dia': programa.referidos_por_dia,
                      'premios_por_mes': programa.premios_por_mes, 'dias_liberacion': programa.dias_liberacion},
         'nivel': {'id': nivel.pk, 'orden': nivel.orden, 'nombre': nivel.nombre, 'evento': nivel.evento,
                   'cantidad': nivel.cantidad, 'tipo_premio': nivel.tipo_premio, 'valor': f'{nivel.valor:.2f}',
                   'vigencia_dias': nivel.vigencia_dias, 'repetible': nivel.repetible, 'limite_mes': nivel.limite_mes,
-                  'productos': [{'producto_id': f.producto_id, 'nombre': f.nombre, 'cantidad': f.cantidad}
+                  # `precio`: el de venta al ganar (R3: sirve para estimar el costo del premio canjeado).
+                  'productos': [{'producto_id': f.producto_id, 'nombre': f.nombre, 'cantidad': f.cantidad,
+                                 'precio': f'{precios[f.producto_id]:.2f}' if f.producto_id in precios else None}
                                 for f in filas]},
         'ciclo': ciclo, 'referidos_contados': contados, 'emitido_en': timezone.now().isoformat(),
     }
@@ -389,7 +392,8 @@ def _emitir(empresa, programa, referidor, nivel, filas, ciclo, contados, origen_
             cupon, creado = emitir(
                 empresa, referidor, origen='referido', descripcion=f'{nivel.nombre}: {premio}'[:200],
                 tipo=nivel.tipo_premio, valor=nivel.valor, productos=productos, dias=nivel.vigencia_dias,
-                reglas=_copia_de_reglas(programa, nivel, filas, ciclo, contados), origen_id=origen_id)
+                reglas=_copia_de_reglas(programa, nivel, filas, ciclo, contados, {p.pk: p.precio for p, _ in productos}),
+                origen_id=origen_id)
             if creado:
                 auditar(empresa, None, 'referido_premio', cupon, f'Premio de referidos emitido: nivel {nivel.orden}',
                         {'nivel': nivel.orden, 'ciclo': ciclo, 'tipo': nivel.tipo_premio, 'cuenta': referidor.pk})

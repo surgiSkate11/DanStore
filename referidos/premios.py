@@ -110,7 +110,7 @@ def enviar_recordatorios(empresa, ahora):
             registro.exception('No se pudo mandar el recordatorio del cupón %s', cupon.pk)
             salio = False
         if not salio:  # no gasta el recordatorio: se reintenta en la próxima corrida
-            Cupon.objects.filter(pk=cupon.pk, recordatorios_enviados=numero + 1).update(
+            Cupon.objects.filter(pk=cupon.pk, empresa=empresa, recordatorios_enviados=numero + 1).update(
                 recordatorios_enviados=numero, ultimo_recordatorio_en=previo)
             continue
         auditar(empresa, None, 'premio_recordatorio', cupon, 'Recordatorio de premio enviado', {'numero': numero + 1})
