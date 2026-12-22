@@ -33,6 +33,8 @@
         .estado { display: inline-block; padding: .2rem .6rem; border-radius: 999px; font-size: .82rem; font-weight: 700; }
         .estado.si { background: #ecfdf3; color: #067647; }
         .estado.no { background: #fffaeb; color: #b54708; }
+        .casilla { display: flex; gap: .6rem; align-items: flex-start; font-weight: 400; line-height: 1.4; }
+        .casilla input { width: 1.2rem; height: 1.2rem; flex: none; }
         .boton { display: block; margin-top: .75rem; padding: .8rem; border-radius: 12px; text-align: center;
                  font-weight: 700; color: #fff; background: #1f9d55; text-decoration: none; }
         #qr_referido { display: flex; justify-content: center; margin-top: 1rem; }
@@ -88,6 +90,29 @@
     </form>
     {% endif %}
 
+    <h2>Mis datos</h2>
+    <form method="post" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="actualizar_datos">
+        <label for="id_nombre">Nombre completo</label>
+        <input type="text" id="id_nombre" name="nombre" value="{{ cuenta.nombre }}" maxlength="120" autocomplete="name" required>
+        <label for="id_telefono">Teléfono</label>
+        <input type="tel" id="id_telefono" name="telefono" value="{{ cuenta.telefono }}" maxlength="30" autocomplete="tel" required>
+        <button type="submit">Guardar mis datos</button>
+    </form>
+
+    <h2>Promociones y sorteos</h2>
+    <p class="sub">Solo si lo aceptas. Puedes cambiarlo cuando quieras.</p>
+    <form method="post" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="promociones">
+        <label class="casilla" for="id_acepta_promociones">
+            <input type="checkbox" id="id_acepta_promociones" name="acepta_promociones"{% if promociones %} checked{% endif %}>
+            <span>Quiero recibir promociones y participar en sorteos de {{ empresa.nombre }}.</span>
+        </label>
+        <button type="submit">Guardar</button>
+    </form>
+
     {% if invitacion %}
     <h2>Invita a tus amigos</h2>
     <p class="sub">Comparte tu enlace personal: cuando tus amigos se registren y verifiquen su cuenta, ganas premios.</p>
@@ -97,6 +122,22 @@
     <script src="{% static 'vendor/qrcodejs-1.0.0/qrcode.min.js' %}"></script>
     <script>new QRCode(document.getElementById('qr_referido'), {text: document.getElementById('enlace_referido').value, width: 160, height: 160});</script>
     {% endif %}
+
+    <h2>Mis datos personales</h2>
+    <p class="sub">Descarga una copia de tu cuenta, tus consentimientos y tus pedidos de esta tienda.
+        Más información en la <a href="{% url 'tienda_privacidad' empresa.slug %}">política de privacidad</a>.</p>
+    <a class="boton" href="{% url 'tienda_mis_datos' empresa.slug %}" download>Descargar mis datos</a>
+
+    <h2>Eliminar mi cuenta</h2>
+    <p class="sub">Borramos tu nombre, correo, teléfono, cédula y contraseña. Tus pedidos se conservan sin tus datos
+        porque son registros contables. No se puede deshacer.</p>
+    <form method="post" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="eliminar">
+        <label for="id_confirmar">Escribe ELIMINAR para confirmar</label>
+        <input type="text" id="id_confirmar" name="confirmar" autocomplete="off" required>
+        <button type="submit" style="background:#b42318">Eliminar mi cuenta</button>
+    </form>
 
     <p class="alterna"><a href="{% url 'tienda_publica' empresa.slug %}">Volver a la tienda</a></p>
 </main>

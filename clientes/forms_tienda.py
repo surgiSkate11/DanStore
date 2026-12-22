@@ -103,3 +103,12 @@ class DatosDeCuentaForm(forms.Form):
 
 class RegistroTiendaForm(DatosDeCuentaForm):
     """Registro libre en la tienda (T3): nombre, teléfono, correo, cédula opcional y contraseña."""
+
+
+class CorregirDatosForm(DatosDeCuentaForm):
+    """«Mi cuenta»: corregir nombre y teléfono con las mismas reglas del registro. El correo tiene su propio código."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for campo in ('email', 'cedula', 'password', 'password2', 'acepta_terminos', 'acepta_promociones'):
+            del self.fields[campo]
