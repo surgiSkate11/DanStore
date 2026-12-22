@@ -47,7 +47,7 @@ class InicioConVidaTests(TestCase):
         _, dueno = crear_empresa_con_dueno('tienda-vacia')
         respuesta = self.inicio(dueno)
         self.assertContains(respuesta, 'Todo el inventario tiene stock suficiente')
-        self.assertContains(respuesta, 'Aquí aparecerán los productos que se estén acabando.')
+        self.assertContains(respuesta, 'Aquí verás los que se estén acabando.')
 
     def test_plan_sin_ventas_sigue_sin_cifras_de_ventas(self):
         empresa, dueno = crear_empresa_con_dueno('solo-tienda-vida', plan=plan_con_modulos('tienda'))

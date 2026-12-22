@@ -65,7 +65,7 @@
                 {% for p in nivel.productos %}
                 <li class="list-group-item d-flex align-items-center gap-2" data-fila-producto data-nombre="{{ p.nombre }}">
                     {% if p.eliminado %}
-                    <span class="flex-grow-1 text-danger small">Este producto ya no existe en tu tienda: quítalo y elige otro.</span>
+                    <span class="flex-grow-1 text-danger small">Este producto ya no existe: quítalo y elige otro.</span>
                     {% else %}
                     <input type="hidden" name="nivel-{{ indice }}-producto" value="{{ p.id }}" data-campo="producto">
                     <span class="flex-grow-1">{{ p.nombre }}{% if p.sin_stock %} <span class="badge text-bg-warning">Sin stock</span>{% endif %}</span>
@@ -79,7 +79,7 @@
                 {% endfor %}
             </ul>
             <input type="search" class="form-control" data-buscar maxlength="80" autocomplete="off"
-                   placeholder="Busca un producto de tu catálogo para agregarlo" aria-label="Buscar producto">
+                   placeholder="Busca un producto para agregarlo" aria-label="Buscar producto">
             <div class="list-group mt-1" data-resultados role="listbox" aria-label="Resultados de la búsqueda"></div>
         </div>
 

@@ -27,7 +27,8 @@ def _clave(empresa):
 
 
 @never_cache
-@ratelimit(group='referidos.enlace', key='ip', rate=LIMITE_ENLACES_POR_IP, method='GET', block=True)
+@require_http_methods(['GET', 'HEAD'])
+@ratelimit(group='referidos.enlace', key='ip', rate=LIMITE_ENLACES_POR_IP, method=['GET', 'HEAD'], block=True)
 def referido_enlace(request, slug, codigo):
     """`/tienda/<slug>/r/<código>/`: guarda el código en la sesión (si es de ESTA empresa) y lleva a la invitación."""
     empresa = _tienda(slug)

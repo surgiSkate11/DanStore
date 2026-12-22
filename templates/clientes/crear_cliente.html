@@ -122,7 +122,7 @@
         
         if (seleccion === 'cedula') {
             inputDocumento.setAttribute('maxlength', '10');
-            inputDocumento.setAttribute('title', 'Solo se permiten números. 10 para cédula.');
+            inputDocumento.setAttribute('title', 'Solo números: 10 dígitos para cédula.');
             inputDocumento.setAttribute('placeholder', 'Ej: 0999999999');
             labelDocumento.innerHTML = 'Número de Cédula <span class="text-danger">*</span>';
             if (inputDocumento.value.length > 10) {
@@ -130,7 +130,7 @@
             }
         } else {
             inputDocumento.setAttribute('maxlength', '13');
-            inputDocumento.setAttribute('title', 'Solo se permiten números. 13 para RUC.');
+            inputDocumento.setAttribute('title', 'Solo números: 13 dígitos para RUC.');
             inputDocumento.setAttribute('placeholder', 'Ej: 0999999999001');
             labelDocumento.innerHTML = 'Número de RUC <span class="text-danger">*</span>';
         }
@@ -164,7 +164,7 @@
                             }, { once: true });
                         }
                     });
-                    showDjangoToast('Por favor, completa todos los campos obligatorios correctamente.', 'warning');
+                    showDjangoToast('Completa los campos obligatorios.', 'warning');
                     if (primerError) primerError.focus();
                 }
             });

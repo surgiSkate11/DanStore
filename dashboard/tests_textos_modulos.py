@@ -230,7 +230,7 @@ class TextosDeEmpresaYPerfilTests(MarcaConfiguradaMixin, TestCase):
         for viejo in ('Soft Premium', 'Dark Premium', 'Warm Premium', 'del Dashboard'):
             self.assertNotContains(respuesta, viejo)
         for nuevo in ('>Tecnológico<', '>Rosa<', '>Esmeralda<', '>Minimalista<', '>Coral<',
-                      'barra superior, fondo', 'Título de la Tienda (portada)'):
+                      'Cada tarjeta muestra el resultado', 'Título de la Tienda (portada)'):
             self.assertContains(respuesta, nuevo)
         for viejo in ('Luxury Tech', 'Rose Elegance', 'Emerald Fresh', 'Minimal Mono', 'Sunset Coral',
                       'se verá: barra de header', '(Hero)'):
