@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+
+{% block title %}Referidos por revisar - {{ empresa.nombre|default:app_name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4" style="max-width: 980px;">
+    <h1 class="h3 mb-1"><i class="bi bi-shield-check" aria-hidden="true"></i> Referidos por revisar</h1>
+    <p class="text-muted">Estos referidos no cuentan para los premios hasta que los apruebes. Rechazar es definitivo.</p>
+    {% include 'referidos/_navegacion.html' with activa='revision' %}
+
+    <div class="card mb-4">
+        <div class="card-body">
+            {% if pendientes %}
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Referido</th><th>Lo invitó</th><th>Motivo</th><th>Fecha</th><th></th></tr></thead>
+                    <tbody>
+                    {% for r in pendientes %}
+                        <tr>
+                            <td>{{ r.referido.nombre }}</td>
+                            <td>{{ r.referidor.nombre }}</td>
+                            <td>{{ r.motivo|default:'—' }}</td>
+                            <td>{{ r.creado_en|date:"d/m/Y H:i" }}</td>
+                            <td class="text-end text-nowrap">
+                                <form method="post" action="{% url 'resolver_referido' r.pk %}" class="d-inline">{% csrf_token %}
+                                    <button class="btn btn-sm btn-success" type="submit" name="accion" value="aprobar">Aprobar</button>
+                                    <button class="btn btn-sm btn-outline-danger" type="submit" name="accion" value="rechazar"
+                                            data-confirmar="¿Rechazar este referido? No se podrá deshacer.">Rechazar</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">No hay referidos por revisar.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if revisados %}
+    <h2 class="h5">Revisados recientemente</h2>
+    <div class="card">
+        <div class="card-body table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Referido</th><th>Lo invitó</th><th>Resultado</th><th>Revisado</th></tr></thead>
+                <tbody>
+                {% for r in revisados %}
+                    <tr>
+                        <td>{{ r.referido.nombre }}</td>
+                        <td>{{ r.referidor.nombre }}</td>
+                        <td><span class="badge {% if r.estado == 'valido' %}text-bg-success{% else %}text-bg-secondary{% endif %}">{% if r.estado == 'valido' %}Aprobado{% else %}Rechazado{% endif %}</span></td>
+                        <td>{{ r.revisado_en|date:"d/m/Y H:i" }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -17,6 +17,7 @@ from django.urls import reverse
 
 from clientes.models import Cliente
 from empresas.testing import crear_empresa_con_dueno
+from sorteos.testing import dar_consentimiento_de_sorteos
 from sorteos.models import Premio, Sorteo, SorteoPremio
 from sorteos.tests_bugs_plantillas import ejecutar_node, extraer_funcion
 
@@ -74,6 +75,7 @@ class ShowBase(TestCase):
         for n in range(6):
             c = Cliente.objects.create(nombre=f'Cliente {n}', ruc_cedula=f'17100000{n:02d}')
             c.empresas.add(self.empresa)
+            dar_consentimiento_de_sorteos(c, self.empresa)
         self.sorteo = Sorteo.objects.create(
             empresa=self.empresa, nombre='Sorteo show', tipo=self.tipo, criterio='todos',
         )

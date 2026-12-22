@@ -16,6 +16,7 @@ from django.urls import reverse
 
 from clientes.models import Cliente
 from empresas.testing import crear_empresa_con_dueno
+from sorteos.testing import dar_consentimiento_de_sorteos
 from sorteos.models import Premio, Sorteo, SorteoPremio
 
 NODE = shutil.which('node')
@@ -55,6 +56,7 @@ class PlantillasSorteoBase(TestCase):
         for n in range(6):
             c = Cliente.objects.create(nombre=f'Cliente {n}', ruc_cedula=f'17000000{n:02d}')
             c.empresas.add(self.empresa)
+            dar_consentimiento_de_sorteos(c, self.empresa)
         self.sorteo = Sorteo.objects.create(
             empresa=self.empresa, nombre='Sorteo de prueba', tipo=self.tipo, criterio='todos',
         )

@@ -258,6 +258,11 @@ def detalle_cliente(request, cliente_id):
                                   .prefetch_related('productos')[:50])
         context['productos_para_cupon'] = Producto.objects.filter(
             empresa=empresa, estado='disponible', stock__gt=0).order_by('nombre').only('id', 'nombre', 'stock')[:300]
+        # Referidos R3: quién lo refirió, a quién refirió, progreso y premios (solo con la cuenta de ESTA empresa).
+        from referidos.ficha import datos_de_ficha
+        datos_referidos = datos_de_ficha(empresa, cuenta_tienda)
+        if datos_referidos is not None:
+            context['referidos_ficha'] = datos_referidos
     return render(request, 'clientes/detalle_cliente.html', context)
 
 @login_required

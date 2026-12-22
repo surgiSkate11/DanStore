@@ -218,7 +218,8 @@ class EmisionTests(Base):
         self.assertEqual((nivel['orden'], nivel['nombre'], nivel['evento'], nivel['cantidad'], nivel['tipo_premio'],
                           nivel['vigencia_dias'], nivel['repetible'], nivel['limite_mes']),
                          (1, 'Plata', 'verificacion', 2, 'productos', 15, False, 0))
-        self.assertEqual(nivel['productos'], [{'producto_id': self.camiseta.pk, 'nombre': 'Camiseta', 'cantidad': 1}])
+        self.assertEqual(nivel['productos'], [{'producto_id': self.camiseta.pk, 'nombre': 'Camiseta', 'cantidad': 1,
+                                               'precio': '10.00'}])  # R3: el precio de venta al ganar sirve para el costo
         self.assertEqual((cupon.reglas['programa']['dias_liberacion'], cupon.reglas['programa']['premios_por_mes']),
                          (2, 50))
         self.assertEqual(self.auditoria('referido_premio').get().objeto_id, cupon.pk)
