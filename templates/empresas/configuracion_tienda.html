@@ -134,14 +134,14 @@
                 <div class="form-section">
                     <div class="form-section-title"><i class="bi bi-palette"></i> Colores y Temas</div>
                     
-                    <p class="text-muted small mb-4">Personaliza las secciones de tu tienda con colores profesionales para darle identidad a tu negocio.</p>
+                    <p class="text-muted small mb-4">Elige los colores de tu tienda.</p>
 
                     <div class="row g-4 mb-4">
                         <!-- Color Primario -->
                         <div class="col-md-6">
                             <div class="p-3 border rounded-3 bg-light h-100">
                                 <label class="form-label fw-bold mb-1"><i class="bi bi-cursor-fill text-primary"></i> Marca y Botones</label>
-                                <p class="small text-muted mb-2" style="font-size: 0.75rem; line-height: 1.2;">Modifica botones, llamadas a la acción, íconos y contadores.</p>
+                                <p class="small text-muted mb-2" style="font-size: 0.75rem; line-height: 1.2;">Botones, íconos y contadores.</p>
                                 <div class="d-flex align-items-center gap-3 mt-auto">
                                     <input type="color" name="color_primario" id="colorPrimario" class="form-control form-control-color border-0 p-0 shadow-sm" value="{{ empresa.color_primario|color_marca_seguro }}" style="width: 36px; height: 36px; border-radius: 8px; cursor: pointer;">
                                     <span class="fw-bold text-muted font-monospace" style="font-size:0.85rem;" id="hexPrimario">{{ empresa.color_primario|color_marca_seguro }}</span>
@@ -153,7 +153,7 @@
                         <div class="col-md-6">
                             <div class="p-3 border rounded-3 bg-light h-100">
                                 <label class="form-label fw-bold mb-1"><i class="bi bi-layout-text-window-reverse text-primary"></i> Barra Superior</label>
-                                <p class="small text-muted mb-2" style="font-size: 0.75rem; line-height: 1.2;">Fondo del encabezado superior (logo, buscador y carrito).</p>
+                                <p class="small text-muted mb-2" style="font-size: 0.75rem; line-height: 1.2;">Encabezado: logo, buscador y carrito.</p>
                                 <div class="d-flex align-items-center gap-3 mt-auto">
                                     <input type="color" name="color_cabecera" id="colorCabecera" class="form-control form-control-color border-0 p-0 shadow-sm" value="{{ empresa.color_cabecera|color_seguro:'#FAF9F7' }}" style="width: 36px; height: 36px; border-radius: 8px; cursor: pointer;">
                                     <span class="fw-bold text-muted font-monospace" style="font-size:0.85rem;" id="hexCabecera">{{ empresa.color_cabecera|color_seguro:'#FAF9F7' }}</span>
@@ -165,7 +165,7 @@
                         <div class="col-md-6">
                             <div class="p-3 border rounded-3 bg-light h-100">
                                 <label class="form-label fw-bold mb-1"><i class="bi bi-square-fill text-primary"></i> Fondo de Tienda</label>
-                                <p class="small text-muted mb-2" style="font-size: 0.75rem; line-height: 1.2;">Color de fondo general que cubre todo el catálogo.</p>
+                                <p class="small text-muted mb-2" style="font-size: 0.75rem; line-height: 1.2;">Fondo general del catálogo.</p>
                                 <div class="d-flex align-items-center gap-3 mt-auto">
                                     <input type="color" name="color_fondo" id="colorFondo" class="form-control form-control-color border-0 p-0 shadow-sm" value="{{ empresa.color_fondo|color_seguro:'#FAF9F7' }}" style="width: 36px; height: 36px; border-radius: 8px; cursor: pointer;">
                                     <span class="fw-bold text-muted font-monospace" style="font-size:0.85rem;" id="hexFondo">{{ empresa.color_fondo|color_seguro:'#FAF9F7' }}</span>
@@ -177,7 +177,7 @@
                         <div class="col-md-6">
                             <div class="p-3 border rounded-3 bg-light h-100">
                                 <label class="form-label fw-bold mb-1"><i class="bi bi-fonts text-primary"></i> Textos Principales</label>
-                                <p class="small text-muted mb-2" style="font-size: 0.75rem; line-height: 1.2;">Títulos, subtítulos, nombres de productos y precios.</p>
+                                <p class="small text-muted mb-2" style="font-size: 0.75rem; line-height: 1.2;">Títulos, nombres de productos y precios.</p>
                                 <div class="d-flex align-items-center gap-3 mt-auto">
                                     <input type="color" name="color_texto" id="colorTexto" class="form-control form-control-color border-0 p-0 shadow-sm" value="{{ empresa.color_texto|color_seguro:'#1A1611' }}" style="width: 36px; height: 36px; border-radius: 8px; cursor: pointer;">
                                     <span class="fw-bold text-muted font-monospace" style="font-size:0.85rem;" id="hexTexto">{{ empresa.color_texto|color_seguro:'#1A1611' }}</span>
@@ -189,7 +189,7 @@
                     <!-- Paletas Rápidas -->
                     <div class="mb-4 mt-2">
                         <label class="form-label d-block text-muted small text-uppercase fw-bold mb-1">Sugerencias de Combinación</label>
-                        <p class="text-muted mb-2" style="font-size: 0.72rem;">Cada tarjeta muestra cómo se verá: barra superior, fondo y acento de marca.</p>
+                        <p class="text-muted mb-2" style="font-size: 0.72rem;">Cada tarjeta muestra el resultado.</p>
                         <div class="row g-2" id="paletaGrid">
                             <div class="col-6 col-md-4">
                                 <button type="button" class="palette-card" id="paleta-luxury" onclick="aplicarPaleta('luxury', '#1e3a8a', '#f8fafc', '#0b1220', '#0f172a')">
@@ -317,7 +317,7 @@
                         <label class="form-label">Logo de la Tienda</label>
                         <input type="file" name="logo" id="logoInput" class="form-control bg-white" accept="image/*">
                         <div id="logoPreviewWrapper" class="mt-2" style="display:none;">
-                            <img id="logoPreviewImg" src="" alt="Preview del logo" style="height:44px; border-radius:8px; border:1px solid #e2e8f0; padding:4px; background:#fff;">
+                            <img id="logoPreviewImg" src="" alt="Vista previa del logo" style="height:44px; border-radius:8px; border:1px solid #e2e8f0; padding:4px; background:#fff;">
                         </div>
                         {% if empresa.logo %}
                         <small class="text-success fw-bold d-block mt-1"><i class="bi bi-check-circle"></i> Logo actual guardado.</small>
@@ -441,7 +441,7 @@
                             }, { once: true });
                         }
                     });
-                    showDjangoToast('Por favor, completa todos los campos obligatorios correctamente.', 'warning');
+                    showDjangoToast('Completa los campos obligatorios.', 'warning');
                     if (primerError) primerError.focus();
                 }
             });
