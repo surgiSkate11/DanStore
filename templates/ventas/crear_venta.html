@@ -180,7 +180,7 @@
             </h1>
             <p class="pv-subtitle">
                 {% if modo_edicion %}
-                Ajusta los descuentos, costos adicionales o notas de esta venta
+                Descuentos, costos adicionales y notas
                 {% else %}
                 Busca un producto, tócalo para agregarlo y cobra
                 {% endif %}
@@ -784,7 +784,7 @@ function aplicarFiltrosYPaginacion() {
             mensajeVacio.className = 'mensaje-vacio';
             mensajeVacio.innerHTML = `
                 <i class="bi bi-inbox empty-icon"></i>
-                <p class="empty-text">No se encontraron productos con los filtros aplicados</p>
+                <p class="empty-text">Sin productos con estos filtros</p>
                 <button type="button" class="btn btn-limpiar" onclick="limpiarFiltros()">
                     <i class="bi bi-arrow-counterclockwise"></i> Limpiar Filtros
                 </button>

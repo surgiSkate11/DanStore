@@ -83,9 +83,9 @@
         <div class="error-subida" role="alert">{% for error in errores_subida %}<div>{{ error }}</div>{% endfor %}</div>
         {% endif %}
         {% if not recibe_pagos %}
-            <p class="aviso" style="margin:0">Este negocio no está recibiendo pedidos por ahora. Contáctalo antes de pagar.</p>
+            <p class="aviso" style="margin:0">Este negocio no recibe pedidos por ahora. Contáctalo antes de pagar.</p>
         {% elif paga_al_retirar %}
-            <p style="margin:0"><strong>Pagas al retirar.</strong> Paga en efectivo cuando recojas tu pedido.</p>
+            <p style="margin:0"><strong>Pagas al retirar</strong>, en efectivo.</p>
         {% else %}
             <p class="muted" style="margin-top:0">Transfiere ${{ venta.total|floatformat:"2u" }} a una de estas cuentas:</p>
             {% if cuentas %}
@@ -95,7 +95,7 @@
                 {% endfor %}
             </ul>
             {% else %}
-            <p class="aviso" style="margin:0">El negocio aún no ha publicado sus cuentas. Contáctalo para coordinar el pago.</p>
+            <p class="aviso" style="margin:0">Sin cuentas publicadas. Contacta al negocio para coordinar el pago.</p>
             {% endif %}
             {% if puede_subir %}
             <form class="comprobante" method="post" enctype="multipart/form-data" action="{% url 'comprobante_subir' empresa.slug venta.token %}">
