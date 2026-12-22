@@ -73,8 +73,8 @@
 
     <section class="card" aria-labelledby="titulo-entrega">
         <h2 id="titulo-entrega">Entrega</h2>
-        <p style="margin:0">{{ venta.get_tipo_entrega_display }}{% if venta.fecha_hora_entrega %} · {{ venta.fecha_hora_entrega|date:"d/m/Y H:i" }}{% endif %}</p>
-        {% if venta.tipo_entrega == 'domicilio' %}<p class="muted" style="margin:6px 0 0">{{ venta.direccion_entrega }}</p>{% endif %}
+        <p style="margin:0">{{ venta.get_tipo_entrega_display }}{% if venta.entrega_lo_antes_posible %} · Lo antes posible{% elif venta.fecha_hora_entrega %} · {{ venta.fecha_hora_entrega|date:"d/m/Y H:i" }}{% endif %}</p>
+        {% if venta.tipo_entrega == 'domicilio' %}<p class="muted" style="margin:6px 0 0">{{ venta.direccion_entrega|linebreaksbr }}</p>{% endif %}
     </section>
 
     <section class="card" aria-labelledby="titulo-pago">

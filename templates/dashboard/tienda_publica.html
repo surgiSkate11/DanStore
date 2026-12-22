@@ -948,6 +948,12 @@
         .order-done h3 { margin: 0; font-size: 1.1rem; }
         .order-done p { margin: 0; font-size: 0.9rem; color: var(--ink-muted); }
         .order-guest-note { margin: 0; font-size: .85rem; color: var(--ink-muted, inherit); }
+        /* P2 T2: opciones del cliente con cuenta (horario de entrega y guardar dirección) */
+        .order-fields .order-check { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--ink); margin: 0 0 4px; }
+        .order-fields .order-check input { width: auto; }
+        .order-fields fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+        .order-fields legend { font-size: 0.8rem; font-weight: 600; color: var(--ink-muted); margin-bottom: 4px; padding: 0; }
+        .order-fields [hidden] { display: none !important; }
         .order-guest-note a { color: var(--brand); font-weight: 600; }
         .order-done a.btn-checkout { text-decoration: none; text-align: center; justify-content: center; }
         .order-actions { padding: 14px 20px; border-top: 1px solid var(--border); background: var(--surface); }
@@ -1493,6 +1499,16 @@
             <p class="order-guest-note"><strong>Comprar como invitado</strong>: solo nombre y teléfono, sin crear cuenta.
                 <a href="{% url 'tienda_ingresar' empresa.slug %}">Ya tengo cuenta</a></p>
             {% endif %}
+            {% if cuenta_cliente %}
+            {# P2 T2 (S1): con sesión se usan los datos de la cuenta; solo se pide el teléfono si la cuenta no lo tiene #}
+            <p class="order-guest-note">Pedirás como <strong>{{ cuenta_cliente.nombre }}</strong>{% if cuenta_cliente.telefono %} · {{ cuenta_cliente.telefono }}{% endif %}.</p>
+            {% if not cuenta_cliente.telefono %}
+            <div>
+                <label for="pedTelefono">Teléfono</label>
+                <input type="tel" id="pedTelefono" name="telefono" maxlength="30" autocomplete="tel" required>
+            </div>
+            {% endif %}
+            {% else %}
             <div>
                 <label for="pedNombre">Nombre</label>
                 <input type="text" id="pedNombre" name="nombre" maxlength="200" autocomplete="name" required>
@@ -1501,6 +1517,7 @@
                 <label for="pedTelefono">Teléfono</label>
                 <input type="tel" id="pedTelefono" name="telefono" maxlength="30" autocomplete="tel" required>
             </div>
+            {% endif %}
             <div>
                 <label for="pedCedula">Cédula (opcional)</label>
                 <input type="text" id="pedCedula" name="cedula" maxlength="20" inputmode="numeric" autocomplete="off">
@@ -1513,6 +1530,21 @@
                 </select>
             </div>
             <div id="pedDireccionWrap" hidden>
+                {% if cuenta_cliente %}
+                {# P2 T2 (S2): direcciones guardadas de la cuenta (la predeterminada va elegida) o una nueva #}
+                {% with direcciones=cuenta_cliente.direcciones.all %}
+                {% if direcciones %}
+                <label for="pedDirSel">Dirección de entrega</label>
+                <select id="pedDirSel" name="direccion_id">
+                    {% for d in direcciones %}{% if d.zona in zonas_envio %}<option value="{{ d.pk }}" data-zona-costo="{{ d.zona.costo|floatformat:'2u' }}"{% if d.predeterminada %} selected{% endif %}>{{ d.alias }} · {{ d.direccion|truncatechars:40 }} ({{ d.zona.nombre }})</option>{% else %}<option value="{{ d.pk }}" data-zona-costo="0" disabled>{{ d.alias }} · zona no disponible</option>{% endif %}{% endfor %}
+                    <option value="nueva" data-zona-costo="0">Agregar otra dirección</option>
+                </select>
+                {% else %}
+                <input type="hidden" id="pedDirSel" name="direccion_id" value="nueva">
+                {% endif %}
+                {% endwith %}
+                {% endif %}
+                <div id="pedDirNueva">
                 {# Tienda T4a: zona con tarifa fija; el servidor cobra la de la zona, no lo que diga el navegador #}
                 <label for="pedZona">Zona o barrio</label>
                 <select id="pedZona" name="zona">
@@ -1521,11 +1553,34 @@
                 </select>
                 <label for="pedDireccion">Dirección de entrega</label>
                 <textarea id="pedDireccion" name="direccion_entrega" maxlength="500" autocomplete="street-address"></textarea>
+                {% if cuenta_cliente %}
+                <label for="pedReferencia">Referencia (opcional)</label>
+                <input type="text" id="pedReferencia" name="referencia" maxlength="200" placeholder="Por ejemplo: portón verde, frente al parque">
+                <label for="pedAlias">Nombre de la dirección (para guardarla)</label>
+                <input type="text" id="pedAlias" name="alias" maxlength="60" placeholder="Por ejemplo: Casa">
+                <label class="order-check"><input type="checkbox" name="guardar_direccion" value="1"> Guardar esta dirección en mi cuenta</label>
+                {% endif %}
+                </div>
             </div>
+            {% if cuenta_cliente %}
+            {# P2 T2 (S3): «Lo antes posible» por defecto, con opción de programar día y hora #}
+            <fieldset>
+                <legend>¿Cuándo lo quieres?</legend>
+                <label class="order-check"><input type="radio" name="entrega_cuando" value="ahora" checked> Lo antes posible</label>
+                <label class="order-check"><input type="radio" name="entrega_cuando" value="programada"> Programar día y hora</label>
+                <div id="pedProgramarWrap" hidden>
+                    <label for="pedEntregaFecha">Día</label>
+                    <input type="date" id="pedEntregaFecha">
+                    <label for="pedEntregaHora">Hora</label>
+                    <select id="pedEntregaHora"></select>
+                </div>
+            </fieldset>
+            {% else %}
             <div>
                 <label for="pedFecha">Fecha y hora de entrega</label>
                 <input type="datetime-local" id="pedFecha" name="fecha_hora_entrega" step="900" required>
             </div>
+            {% endif %}
             <div>
                 <label for="pedMetodo">Método de pago</label>
                 <select id="pedMetodo" name="metodo_pago">
@@ -1856,6 +1911,8 @@
     const tipoEntrega = $('pedTipoEntrega');
     const metodoPago = $('pedMetodo');
     const btnConfirmar = $('btnConfirmar');
+    const dirSel = $('pedDirSel');               // solo con sesión: direcciones guardadas (o «nueva»)
+    const entregaFecha = $('pedEntregaFecha');   // solo con sesión: día programado
 
     function money(n) { return '$' + n.toFixed(2); }
 
@@ -1867,7 +1924,7 @@
         $('sumIva').textContent = money(iva);
         // Tienda T4a: el total que ve el cliente ya incluye el envío de su zona.
         const domicilio = tipoEntrega.value === 'domicilio';
-        const opcion = $('pedZona').selectedOptions[0];
+        const opcion = (dirSel && dirSel.value !== 'nueva' ? dirSel : $('pedZona')).selectedOptions[0];
         const envio = domicilio && opcion ? (parseFloat(opcion.dataset.zonaCosto) || 0) : 0;
         $('sumEnvioFila').hidden = !domicilio;
         $('sumEnvio').textContent = money(envio);
@@ -1875,8 +1932,14 @@
     }
 
     function pad(n) { return String(n).padStart(2, '0'); }
+    function fechaLocal(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
     function setMinDate() {
         const d = new Date();
+        if (entregaFecha) {  // con sesión: día entre hoy y 14 días (el servidor lo vuelve a validar)
+            entregaFecha.min = fechaLocal(d);
+            entregaFecha.max = fechaLocal(new Date(d.getTime() + 14 * 86400000));
+            return;
+        }
         $('pedFecha').min = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
@@ -1886,10 +1949,28 @@
         // Efectivo solo con retiro (S14).
         metodoPago.querySelector('option[value="efectivo"]').disabled = domicilio;
         if (domicilio && metodoPago.value === 'efectivo') metodoPago.value = 'transferencia';
+        if (dirSel) $('pedDirNueva').hidden = dirSel.value !== 'nueva';
     }
     tipoEntrega.addEventListener('change', () => { syncEntrega(); updateOrderSummary(); });
     $('pedZona').addEventListener('change', updateOrderSummary);
+    if (dirSel) dirSel.addEventListener('change', () => { syncEntrega(); updateOrderSummary(); });
     syncEntrega();
+
+    // P2 T2 (S3): con sesión, «Lo antes posible» es lo normal; «Programar» muestra día y horario (cada 30 min).
+    function syncCuando() {
+        if (!entregaFecha) return;
+        $('pedProgramarWrap').hidden = orderForm.elements['entrega_cuando'].value !== 'programada';
+    }
+    if (entregaFecha) {
+        const horas = $('pedEntregaHora');
+        horas.add(new Option('Elige la hora', ''));
+        for (let m = 7 * 60; m <= 21 * 60 + 30; m += 30) {
+            const hora = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+            horas.add(new Option(hora, hora));
+        }
+        orderForm.querySelectorAll('input[name="entrega_cuando"]').forEach(r => r.addEventListener('change', syncCuando));
+        syncCuando();
+    }
 
     function showOrderErrors(messages) {
         orderErrors.replaceChildren();
@@ -1924,6 +2005,7 @@
         renderCart();
         orderForm.reset();
         syncEntrega();
+        syncCuando();
         cartDrawer.classList.remove('checkout-mode');
         cartDrawer.classList.add('order-sent');
     }
@@ -1945,6 +2027,10 @@
         const data = new FormData(orderForm);
         items.forEach(item => data.append('cantidad_' + item.id, item.qty));
         data.set('clave_envio', claveEnvio);
+        if (entregaFecha && data.get('entrega_cuando') === 'programada') {
+            const dia = entregaFecha.value, hora = $('pedEntregaHora').value;
+            data.set('fecha_hora_entrega', dia && hora ? `${dia}T${hora}` : '');
+        }
         btnConfirmar.disabled = true;
         orderErrors.hidden = true;
         try {
