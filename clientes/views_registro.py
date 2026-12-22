@@ -25,7 +25,10 @@ def tienda_registro(request, slug):
     empresa = _tienda(slug)
     if cuenta_de_la_sesion(request, empresa) is not None:
         return redirect('tienda_publica', slug=empresa.slug)
-    form = RegistroTiendaForm(request.POST or None)
+    # Tienda T3c: «Guardar mis datos» trae el pedido de invitado de ESTA sesión (nombre y teléfono ya escritos).
+    venta = registro.pedido_de_invitado(request, empresa, request.POST.get('pedido') or request.GET.get('pedido'))
+    inicial = {'nombre': venta.nombre_cliente, 'telefono': venta.telefono_contacto} if venta else None
+    form = RegistroTiendaForm(request.POST or None, initial=inicial)
     if request.method == 'POST' and form.is_valid():
         try:
             cuenta, envio = registro.crear_cuenta_de_registro(
@@ -34,12 +37,14 @@ def tienda_registro(request, slug):
             form.add_error(None, registro.MENSAJE_NO_CREADA)
         else:
             registro.recordar_pendiente(request, cuenta)
+            registro.recordar_pedido_en_registro(request, empresa, venta)
             if envio == 'enviado':
                 messages.success(request, f'Te enviamos un código a {cuenta.email}.')
             else:
                 messages.warning(request, 'No pudimos enviar el código. Pídelo de nuevo aquí abajo.')
             return redirect('tienda_registro_verificar', slug=empresa.slug)
-    return render(request, 'tienda/cuenta.html', {'empresa': empresa, 'form': form, 'modo': 'registro'})
+    return render(request, 'tienda/cuenta.html', {'empresa': empresa, 'form': form, 'modo': 'registro',
+                                                  'pedido': venta.token if venta else ''})
 
 
 @never_cache
@@ -62,6 +67,7 @@ def tienda_registro_verificar(request, slug):
         elif verificacion.verificar(cuenta, request.POST.get('codigo')):
             registro.activar(cuenta)
             registro.olvidar_pendiente(request, empresa)
+            registro.ligar_pedido_en_registro(request, cuenta)
             iniciar_sesion(request, cuenta)
             messages.success(request, '¡Tu cuenta quedó activa! Ya puedes comprar con tus datos guardados.')
             return redirect('tienda_mi_cuenta', slug=empresa.slug)

@@ -902,6 +902,8 @@
         .order-done [hidden] { display: none !important; }
         .order-done h3 { margin: 0; font-size: 1.1rem; }
         .order-done p { margin: 0; font-size: 0.9rem; color: var(--ink-muted); }
+        .order-guest-note { margin: 0; font-size: .85rem; color: var(--ink-muted, inherit); }
+        .order-guest-note a { color: var(--brand); font-weight: 600; }
         .order-done a.btn-checkout { text-decoration: none; text-align: center; justify-content: center; }
         .order-actions { padding: 14px 20px; border-top: 1px solid var(--border); background: var(--surface); }
 
@@ -1421,6 +1423,10 @@
         {% csrf_token %}
         <div class="order-fields">
             <div id="orderErrors" class="order-errors" role="alert" hidden></div>
+            {% if not cuenta_cliente and not ajustes_tienda.exige_cuenta %}
+            <p class="order-guest-note"><strong>Comprar como invitado</strong>: solo nombre y teléfono, sin crear cuenta.
+                <a href="{% url 'tienda_ingresar' empresa.slug %}">Ya tengo cuenta</a></p>
+            {% endif %}
             <div>
                 <label for="pedNombre">Nombre</label>
                 <input type="text" id="pedNombre" name="nombre" maxlength="200" autocomplete="name" required>
@@ -1484,6 +1490,9 @@
         <h3>¡Pedido <span id="doneNumero"></span> recibido!</h3>
         <p>Ya quedó guardado. Ahora puedes pagar y seguirlo en la página de tu pedido.</p>
         <a class="btn-checkout" id="doneLink" href="#"><i class="bi bi-receipt"></i> Ver mi pedido</a>
+        <a class="btn-checkout btn-secondary-checkout" id="doneGuardar" href="#" hidden>
+            <i class="bi bi-person-plus"></i> Guardar mis datos para la próxima
+        </a>
         <a class="btn-checkout btn-secondary-checkout" id="doneWhatsapp" href="#" target="_blank" rel="noopener" hidden>
             <i class="bi bi-whatsapp"></i> Avisar por WhatsApp
         </a>
@@ -1841,6 +1850,11 @@
         const waUrl = typeof body.whatsapp_url === 'string' && body.whatsapp_url.startsWith('https://wa.me/') ? body.whatsapp_url : '';
         wa.hidden = !waUrl;
         if (waUrl) wa.href = waUrl;
+        // T3c: solo el invitado ve «Guardar mis datos»; la dirección es de esta misma tienda.
+        const guardar = $('doneGuardar');
+        const guardarUrl = typeof body.guardar_url === 'string' && body.guardar_url.startsWith('/') && !body.guardar_url.startsWith('//') ? body.guardar_url : '';
+        guardar.hidden = !guardarUrl;
+        if (guardarUrl) guardar.href = guardarUrl;
         state.cart = {};
         renderCart();
         orderForm.reset();

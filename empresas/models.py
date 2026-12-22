@@ -910,7 +910,7 @@ class AjustesTienda(models.Model):
     empresa = models.OneToOneField('empresas.Empresa', on_delete=models.CASCADE, related_name='ajustes_tienda')
     retiro_activo = models.BooleanField('Retiro en el local', default=True)
     domicilio_activo = models.BooleanField('Envío a domicilio', default=True)
-    exige_cuenta = models.BooleanField('Pedir cuenta para comprar', default=True)
+    exige_cuenta = models.BooleanField('Pedir cuenta para comprar', default=False)  # T3: invitado primero
 
     # Tienda T7 (S10): diseño propio de cada tienda, con temas base y variantes (sin duplicar plantillas).
     TEMA_CHOICES = [('clasico', 'Clásico'), ('moderno', 'Moderno'), ('minimal', 'Minimal'), ('calido', 'Cálido')]

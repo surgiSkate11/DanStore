@@ -20,9 +20,9 @@ class Base(TestCase):
 
 
 class AjustesPorDefectoTests(Base):
-    def test_una_tienda_nueva_ofrece_retiro_y_domicilio_y_exige_cuenta(self):
+    def test_una_tienda_nueva_ofrece_retiro_y_domicilio_y_deja_comprar_como_invitado(self):
         ajustes = AjustesTienda.de(self.empresa)
-        self.assertEqual((ajustes.retiro_activo, ajustes.domicilio_activo, ajustes.exige_cuenta), (True, True, True))
+        self.assertEqual((ajustes.retiro_activo, ajustes.domicilio_activo, ajustes.exige_cuenta), (True, True, False))
 
     def test_las_zonas_activas_son_solo_las_de_esa_empresa_y_en_orden(self):
         ZonaEnvio.objects.create(empresa=self.empresa, nombre='Norte', costo=Decimal('2.50'), orden=2)

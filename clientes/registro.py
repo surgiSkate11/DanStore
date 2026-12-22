@@ -9,6 +9,7 @@ import logging
 from datetime import timedelta
 
 from django.contrib.auth.hashers import make_password
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -106,3 +107,51 @@ def cuenta_pendiente(request, empresa):
 
 def olvidar_pendiente(request, empresa):
     request.session.pop(_clave_pendiente(empresa), None)
+
+
+# ── Pedido de invitado que se liga a la cuenta nueva (Tienda T3c: «Guardar mis datos para la próxima») ──────────
+
+MAX_PEDIDOS_INVITADO = 10
+
+
+def _clave_invitado(empresa):
+    return f'pedidos_invitado_{empresa.pk}'
+
+
+def _clave_pedido_en_registro(empresa):
+    return f'registro_pedido_{empresa.pk}'
+
+
+def recordar_pedido_invitado(request, empresa, token):
+    """El pedido que este navegador acaba de hacer sin cuenta: solo con su token en la sesión se puede ligar."""
+    tokens = [t for t in request.session.get(_clave_invitado(empresa), []) if t != str(token)]
+    request.session[_clave_invitado(empresa)] = (tokens + [str(token)])[-MAX_PEDIDOS_INVITADO:]
+
+
+def pedido_de_invitado(request, empresa, token):
+    """El pedido de la tienda sin cuenta que este navegador hizo, o None (token ajeno, de otra tienda o ya ligado)."""
+    from ventas.models import Venta
+    token = str(token or '')
+    if token not in request.session.get(_clave_invitado(empresa), []):
+        return None
+    try:
+        return Venta.objects.filter(empresa=empresa, canal='tienda', cuenta_cliente__isnull=True,
+                                    token=token).first()
+    except (ValueError, ValidationError):
+        return None
+
+
+def recordar_pedido_en_registro(request, empresa, venta):
+    if venta is None:
+        request.session.pop(_clave_pedido_en_registro(empresa), None)
+    else:
+        request.session[_clave_pedido_en_registro(empresa)] = str(venta.token)
+
+
+def ligar_pedido_en_registro(request, cuenta):
+    """Al activarse la cuenta: el pedido de invitado de esta sesión pasa a ser de ella (misma tienda, mismo token)."""
+    token = request.session.pop(_clave_pedido_en_registro(cuenta.empresa), None)
+    venta = pedido_de_invitado(request, cuenta.empresa, token) if token else None
+    if venta is not None:
+        venta.__class__.objects.filter(pk=venta.pk, empresa=cuenta.empresa_id, cuenta_cliente__isnull=True).update(
+            cuenta_cliente=cuenta)

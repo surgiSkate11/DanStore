@@ -87,6 +87,7 @@
     {% else %}
     <form method="post" novalidate>
         {% csrf_token %}
+        {% if pedido %}<input type="hidden" name="pedido" value="{{ pedido }}">{% endif %}
         {% for campo in form %}
             {% if campo.name != 'acepta_terminos' and campo.name != 'acepta_promociones' %}
             <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>

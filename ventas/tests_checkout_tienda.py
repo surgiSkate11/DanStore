@@ -51,6 +51,11 @@ class Base(TestCase):
 
 
 class CuentaObligatoriaTests(Base):
+    def setUp(self):
+        super().setUp()
+        # Desde la Tienda T3 una tienda nueva deja comprar como invitado; aquí el dueño pide cuenta.
+        AjustesTienda.objects.update_or_create(empresa=self.empresa, defaults={'exige_cuenta': True})
+
     def test_sin_cuenta_y_con_cuenta_obligatoria_no_se_crea_el_pedido_y_se_ofrece_ingresar(self):
         respuesta = self.pedir()
         self.assertEqual(respuesta.status_code, 401)
