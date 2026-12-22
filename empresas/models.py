@@ -930,6 +930,9 @@ class AjustesTienda(models.Model):
     # Pulido T1 (S1): el paso «Horario» de la guía solo cuenta cuando el dueño GUARDA los horarios;
     # abrir la pantalla crea las 7 filas con el valor inicial pero no confirma nada.
     horario_confirmado_en = models.DateTimeField('Horario confirmado', null=True, blank=True)
+
+    # Compra robusta T1e (S1): QR de pago gratuito del negocio (Deuna, banco); la imagen la sube el dueño.
+    qr_pago = models.ImageField('QR de pago', upload_to='tienda/qr/', null=True, blank=True)
     actualizado_en = models.DateTimeField(auto_now=True)
 
     MENSAJE_SIN_ENTREGA = 'Deja activo al menos el retiro en el local o el envío a domicilio.'

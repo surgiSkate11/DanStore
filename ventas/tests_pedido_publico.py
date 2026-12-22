@@ -288,7 +288,7 @@ class ClienteDelPedidoTests(PedidoBase):
         # vincula a A (como el mostrador). La venta guarda la cédula y los datos que escribió el cliente.
         otra, _ = crear_empresa_con_dueno('rival')
         existente = Cliente.objects.create(
-            nombre='Persona Secreta', ruc_cedula='0912345678', email='secreta@example.com',
+            nombre='Persona Secreta', ruc_cedula='0912345675', email='secreta@example.com',
             telefono='0987000111', direccion='Calle Reservada 99', notas='nota privada',
         )
         existente.empresas.add(otra)
@@ -297,7 +297,7 @@ class ClienteDelPedidoTests(PedidoBase):
             for campo in ('nombre', 'ruc_cedula', 'email', 'telefono', 'direccion', 'notas')
         }
         valores_antes = Cliente.objects.filter(pk=existente.pk).values().get()
-        respuesta = self.enviar(self.datos(cedula='0912345678', nombre='Otro Nombre', telefono='0999999999'))
+        respuesta = self.enviar(self.datos(cedula='0912345675', nombre='Otro Nombre', telefono='0999999999'))
         self.assertEqual(respuesta.status_code, 201, respuesta.content[:300])
         existente.refresh_from_db()
         self.assertEqual({campo: getattr(existente, campo) for campo in antes}, antes)
@@ -305,7 +305,7 @@ class ClienteDelPedidoTests(PedidoBase):
         self.assertCountEqual(existente.empresas.all(), [otra])
         venta = Venta.objects.get()
         self.assertNotEqual(venta.cliente, existente)
-        self.assertEqual(venta.ruc_cliente, '0912345678')
+        self.assertEqual(venta.ruc_cliente, '0912345675')
         self.assertEqual(venta.nombre_cliente, 'Otro Nombre')
         self.assertEqual(venta.telefono_contacto, '0999999999')
         # El dueño de A tampoco ve los datos de B en el detalle de la venta.
@@ -322,22 +322,22 @@ class ClienteDelPedidoTests(PedidoBase):
             self.assertNotIn(secreto, pagina)
 
     def test_cedula_nueva_crea_el_cliente_y_lo_vincula_a_la_empresa(self):
-        respuesta = self.enviar(self.datos(cedula='0923456789'))
+        respuesta = self.enviar(self.datos(cedula='0923456784'))
         self.assertEqual(respuesta.status_code, 201, respuesta.content[:300])
-        cliente = Cliente.objects.get(ruc_cedula='0923456789')
+        cliente = Cliente.objects.get(ruc_cedula='0923456784')
         self.assertEqual(cliente.nombre, 'María Pérez')
         self.assertEqual(cliente.telefono, '0991234567')
         self.assertIn(self.empresa, cliente.empresas.all())
         venta = Venta.objects.get()
         self.assertEqual(venta.cliente, cliente)
-        self.assertEqual(venta.ruc_cliente, '0923456789')
+        self.assertEqual(venta.ruc_cliente, '0923456784')
 
     def test_pedido_rechazado_no_crea_el_cliente_nuevo(self):
         antes = self.cuentas()
-        errores = self.errores(self.enviar(self.datos(cedula='0923456789', tipo_entrega='domicilio')))
+        errores = self.errores(self.enviar(self.datos(cedula='0923456784', tipo_entrega='domicilio')))
         self.assertIn('direccion_entrega', errores)
         self.assertNadaCreado(antes)
-        self.assertFalse(Cliente.objects.filter(ruc_cedula='0923456789').exists())
+        self.assertFalse(Cliente.objects.filter(ruc_cedula='0923456784').exists())
 
     def test_nombre_y_telefono_son_obligatorios(self):
         antes = self.cuentas()

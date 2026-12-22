@@ -13,7 +13,7 @@ from decimal import Decimal
 from urllib.parse import quote
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.utils import timezone
 
@@ -24,8 +24,8 @@ from .auditoria import auditar
 from clientes.models import Cliente
 from productos.models import Producto
 from ventas.models import (
-    CANALES_PEDIDO, CONSUMIDOR_FINAL_SRI, ComprobantePago, ConfiguracionFactura, DetalleVenta, Venta,
-    solo_nueves, validar_tope_consumidor_final,
+    CANALES_PEDIDO, CONSUMIDOR_FINAL_SRI, MAX_TEXTO_RECLAMO, ComprobantePago, ConfiguracionFactura, DetalleVenta,
+    ReclamoPedido, Venta, solo_nueves, validar_tope_consumidor_final,
 )
 
 # Cada unidad es una fila de DetalleVenta (L3): se limita el pedido para que un solo envío no cree miles de filas.
@@ -175,12 +175,14 @@ def _errores_de_validacion(error):
 
 
 @transaction.atomic
-def crear_pedido_tienda(empresa, datos, cantidades):
+def crear_pedido_tienda(empresa, datos, cantidades, clave_envio=None):
     """Crea el pedido de la tienda pública y devuelve la `Venta` (estado `pendiente_pago`, canal `tienda`).
 
     `datos` son los `cleaned_data` de `PedidoPublicoForm`; `cantidades` sale de `leer_cantidades`.
     Todo ocurre en una transacción: si algo falla (`PedidoRechazado`) no queda venta, detalle ni cliente.
     No descuenta stock: eso lo hace la confirmación del dueño (T5).
+    `clave_envio` (UUID o None) es la clave que generó el navegador para este intento: se guarda en
+    `Venta.token_envio` (único por empresa) para que un envío repetido no cree otro pedido.
     """
     productos = _productos_del_pedido(empresa, cantidades)
     config = ConfiguracionFactura.obtener_configuracion(empresa.id)
@@ -203,6 +205,7 @@ def crear_pedido_tienda(empresa, datos, cantidades):
         envio=datos.get('envio') or Decimal('0'),
         zona_envio=datos.get('zona_envio'),
         cuenta_cliente=datos.get('cuenta_cliente'),
+        token_envio=clave_envio,
     )
     try:
         # El número de factura lo genera save(); la unicidad (empresa, número) se revisa al guardar.
@@ -352,6 +355,22 @@ def estado_para_cliente(venta):
         return 'Listo para enviar' if venta.tipo_entrega == 'domicilio' else 'Listo para retirar'
     return ESTADO_PARA_CLIENTE.get(venta.estado, venta.get_estado_display())
 
+# Compra robusta T1c (S3): el cliente solo cancela mientras el negocio no confirmó nada. En `pendiente_pago` ni el pago
+# se aprobó (eso lo pasa a `pagado`) ni el efectivo se aceptó (eso lo pasa a `en_preparacion`): ver TRANSICIONES_PEDIDO.
+ESTADOS_CANCELABLES_POR_CLIENTE = ('pendiente_pago',)
+MAX_MOTIVO_CANCELACION = 300
+MENSAJE_CLIENTE_NO_CANCELA = 'Este pedido ya no se puede cancelar desde aquí. Contacta al negocio.'
+MENSAJE_MOTIVO_LARGO = f'El motivo es demasiado largo (máximo {MAX_MOTIVO_CANCELACION} caracteres).'
+
+
+def cliente_puede_cancelar(venta):
+    """True si el cliente puede cancelar este pedido ahora (la misma tabla de transiciones decide si es válido)."""
+    return (
+        venta.estado in ESTADOS_CANCELABLES_POR_CLIENTE
+        and TRANSICIONES_PEDIDO.get(('cancelar', venta.estado)) is not None
+    )
+
+
 MENSAJE_ACCION_NO_VALIDA = 'Esa acción no se puede hacer con el pedido en su estado actual. No se cambió nada.'
 MENSAJE_SIN_COMPROBANTE_EN_REVISION = 'El pedido no tiene un comprobante en revisión. No se cambió nada.'
 MENSAJE_METODO_NO_VALIDO = 'Esa acción no corresponde al método de pago de este pedido. No se cambió nada.'
@@ -447,7 +466,8 @@ def _devolver_stock(productos, unidades):
         producto.save(update_fields=['estado', 'stock', 'vendido_a', 'actualizado_en'])
 
 
-def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None, comprobante_id=None):
+def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None, comprobante_id=None,
+                          actor='negocio', motivo=''):
     """Aplica una acción del dueño a un pedido de SU empresa y devuelve el mensaje de éxito.
 
     `estado_actual` y `comprobante_id` son lo que el dueño tenía en pantalla (campos ocultos del formulario).
@@ -456,6 +476,8 @@ def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None
 
     - Otra empresa, venta de mostrador o id inexistente: `Http404` (nada se revela ni cambia).
     - Acción no válida para el estado, método de pago, entrega, comprobante o stock: `AccionRechazada`, sin cambios.
+    - `actor='cliente'` (T1c) es el cliente desde su página del pedido: solo puede `cancelar` y solo antes de la
+      confirmación (`ESTADOS_CANCELABLES_POR_CLIENTE`); el motivo opcional queda en la auditoría y en las notas.
 
     Orden de bloqueos (el mismo que la venta de mostrador, productos y luego venta, para no cruzarse con ella):
     1. se leen sin bloquear la venta y sus unidades por producto, y se decide si la acción mueve stock;
@@ -488,6 +510,9 @@ def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None
         if _unidades_del_pedido(venta) != unidades:
             raise AccionRechazada(MENSAJE_PRODUCTOS_CAMBIARON)
 
+        if actor == 'cliente' and (accion != 'cancelar' or not cliente_puede_cancelar(venta)):
+            raise AccionRechazada(MENSAJE_CLIENTE_NO_CANCELA)
+
         comprobante = ultimo_comprobante(venta)
         problema = _problema_de_transicion(venta, transicion, comprobante)
         if problema:
@@ -518,13 +543,97 @@ def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None
             comprobante.save(update_fields=['estado', 'revisado_por', 'revisado_en'])
         if transicion.hasta != venta.estado:
             venta.estado = transicion.hasta
-            venta.save(update_fields=['estado', 'actualizado_en'])
+            campos = ['estado', 'actualizado_en']
+            if actor == 'cliente' and motivo:
+                venta.notas = '\n'.join(filter(None, [venta.notas, f'Cancelado por el cliente. Motivo: {motivo}']))
+                campos.append('notas')
+            venta.save(update_fields=campos)
             if transicion.hasta == 'pagado':
                 programar_aviso_pedido_pagado(venta)  # 4.3.0: después del commit, sin poder revertirlo
             if transicion.hasta == 'anulada':
                 referidos_servicio.al_anular_venta(venta)  # Referidos R1b (S6): cancelado, deja de contar
         # Lote 3c (S4): cada acción del panel deja constancia, en la misma transacción.
+        datos_auditoria = {'de': estado_previo, 'a': venta.estado, 'stock': 'descontado' if retiene and not retenia else
+                           'devuelto' if retenia and not retiene else 'sin cambios'}
+        if actor == 'cliente':
+            datos_auditoria.update(actor='cliente', motivo=motivo)
         auditar(empresa, usuario, f'pedido_{accion}', venta, f'Pedido {venta.numero_factura}: {transicion.mensaje}',
-                {'de': estado_previo, 'a': venta.estado, 'stock': 'descontado' if retiene and not retenia else
-                 'devuelto' if retenia and not retiene else 'sin cambios'})
+                datos_auditoria)
     return transicion.mensaje
+
+
+# ── Reclamos (T1d: S3) ───────────────────────────────────────────────────────────────────────────────
+ESTADOS_CON_RECLAMO = ('completada', 'anulada')
+MENSAJE_RECLAMO_RECIBIDO = 'Recibimos tu reclamo. El negocio lo revisará.'
+MENSAJE_RECLAMO_AUN_NO = 'Puedes enviar un reclamo cuando tu pedido ya fue entregado o cancelado.'
+MENSAJE_RECLAMO_ABIERTO = 'Ya enviaste un reclamo y el negocio lo está revisando.'
+MENSAJE_RECLAMO_VACIO = 'Escribe qué pasó con tu pedido.'
+MENSAJE_RECLAMO_LARGO = f'El reclamo es demasiado largo (máximo {MAX_TEXTO_RECLAMO} caracteres).'
+
+
+class ReclamoRechazado(Exception):
+    """El reclamo no se registró. `mensaje` está listo para mostrarse a quien lo envió."""
+
+    def __init__(self, mensaje):
+        super().__init__(mensaje)
+        self.mensaje = mensaje
+
+
+def cliente_puede_reclamar(venta):
+    """True si el pedido ya terminó (entregado o cancelado) y el cliente aún puede enviar un reclamo."""
+    return venta.estado in ESTADOS_CON_RECLAMO
+
+
+def crear_reclamo(venta, texto):
+    """Registra el reclamo del cliente sobre `venta` (un solo reclamo abierto por pedido) y lo audita.
+
+    Con el pedido bloqueado se vuelve a revisar el estado y que no haya otro reclamo abierto; la restricción
+    única de la base cubre el caso de dos envíos a la vez en bases que no emiten FOR UPDATE.
+    """
+    texto = (texto or '').strip()
+    if not texto:
+        raise ReclamoRechazado(MENSAJE_RECLAMO_VACIO)
+    if len(texto) > MAX_TEXTO_RECLAMO:
+        raise ReclamoRechazado(MENSAJE_RECLAMO_LARGO)
+    try:
+        with transaction.atomic():
+            actual = Venta.objects.select_for_update().get(pk=venta.pk)
+            if not cliente_puede_reclamar(actual):
+                raise ReclamoRechazado(MENSAJE_RECLAMO_AUN_NO)
+            if actual.reclamos.filter(atendido=False).exists():
+                raise ReclamoRechazado(MENSAJE_RECLAMO_ABIERTO)
+            reclamo = ReclamoPedido.objects.create(venta=actual, texto=texto)
+            auditar(actual.empresa, None, 'pedido_reclamo', actual,
+                    f'Pedido {actual.numero_factura}: el cliente envió un reclamo',
+                    {'actor': 'cliente', 'reclamo': reclamo.pk, 'estado': actual.estado})
+    except IntegrityError:
+        raise ReclamoRechazado(MENSAJE_RECLAMO_ABIERTO)
+    return reclamo
+
+
+def alternar_reclamo(empresa, reclamo_id, usuario):
+    """El dueño marca un reclamo de SU empresa como atendido o lo reabre; devuelve el mensaje de éxito.
+
+    Otra empresa o id inexistente: `Http404`. Reabrir con otro reclamo ya abierto en el pedido: `ReclamoRechazado`.
+    """
+    try:
+        with transaction.atomic():
+            reclamo = ReclamoPedido.objects.select_for_update().select_related('venta').filter(
+                pk=reclamo_id, venta__empresa=empresa).first()
+            if reclamo is None:
+                raise Http404('Reclamo no encontrado.')
+            venta = reclamo.venta
+            if reclamo.atendido:
+                if venta.reclamos.filter(atendido=False).exists():
+                    raise ReclamoRechazado('El pedido ya tiene otro reclamo abierto. Atiéndelo primero.')
+                reclamo.atendido, reclamo.atendido_por, reclamo.atendido_en = False, None, None
+                accion, mensaje = 'reclamo_reabierto', 'Reclamo reabierto.'
+            else:
+                reclamo.atendido, reclamo.atendido_por, reclamo.atendido_en = True, usuario, timezone.now()
+                accion, mensaje = 'reclamo_atendido', 'Reclamo marcado como atendido.'
+            reclamo.save(update_fields=['atendido', 'atendido_por', 'atendido_en'])
+            auditar(empresa, usuario, accion, venta, f'Pedido {venta.numero_factura}: {mensaje}',
+                    {'reclamo': reclamo.pk})
+    except IntegrityError:
+        raise ReclamoRechazado('El pedido ya tiene otro reclamo abierto. Atiéndelo primero.')
+    return mensaje
