@@ -1,6 +1,9 @@
 import csv
 import json
 import logging
+import smtplib
+import socket
+import ssl
 import threading
 from decimal import Decimal
 from datetime import timedelta
@@ -525,6 +528,33 @@ def saas_configuracion(request):
     return render(request, 'dashboard/saas_configuracion.html', {'config': config})
 
 
+# Mensajes en español para los errores del correo; el detalle técnico solo va al registro.
+MENSAJE_SMTP_AUTENTICACION = 'El usuario o la contraseña del correo no son correctos.'
+MENSAJE_SMTP_CONEXION = 'No se pudo conectar con el servidor de correo. Revisa el servidor y el puerto.'
+MENSAJE_SMTP_CIFRADO = 'Falló el cifrado TLS/SSL. Revisa el tipo de cifrado y el puerto.'
+MENSAJE_SMTP_REMITENTE = 'El correo del remitente no es válido o el servidor no lo acepta.'
+MENSAJE_SMTP_GENERICO = 'No se pudo enviar el correo de prueba. Revisa la configuración del servidor de correo.'
+# Avisos propios de enviar_correo_saas: ya vienen en español y son seguros de mostrar.
+PREFIJOS_SMTP_AVISO_PROPIO = ('Se alcanzó el límite diario', 'El adjunto supera el límite', 'El mensaje completo supera el límite')
+
+
+def _mensaje_error_smtp(exc):
+    """Traduce una excepción de envío de correo a un mensaje corto en español."""
+    if isinstance(exc, ValueError) and str(exc).startswith(PREFIJOS_SMTP_AVISO_PROPIO):
+        return str(exc)
+    if isinstance(exc, smtplib.SMTPAuthenticationError):
+        return MENSAJE_SMTP_AUTENTICACION
+    if isinstance(exc, smtplib.SMTPSenderRefused):
+        return MENSAJE_SMTP_REMITENTE
+    # ssl.SSLError y los errores de red son OSError: se revisa el cifrado primero.
+    if isinstance(exc, (ssl.SSLError, smtplib.SMTPNotSupportedError)):
+        return MENSAJE_SMTP_CIFRADO
+    if isinstance(exc, (ConnectionError, TimeoutError, socket.timeout, socket.gaierror,
+                        smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected)):
+        return MENSAJE_SMTP_CONEXION
+    return MENSAJE_SMTP_GENERICO
+
+
 @login_required
 def saas_configuracion_test_smtp(request):
     """Prueba el SMTP actual o el SMTP capturado desde el formulario sin guardar."""
@@ -611,11 +641,13 @@ def saas_configuracion_test_smtp(request):
 
         return JsonResponse({'ok': True, 'message': success_message, 'debug_info': debug_info})
     except Exception as exc:
+        logger.warning("Falló la prueba SMTP (%s): %s", type(exc).__name__, exc, exc_info=True)
+        mensaje = _mensaje_error_smtp(exc)
         config.smtp_last_test_status = 'error'
-        config.smtp_last_test_message = str(exc)
+        config.smtp_last_test_message = mensaje
         config.smtp_last_test_at = timezone.now()
         config.save(update_fields=['smtp_last_test_status', 'smtp_last_test_message', 'smtp_last_test_at'])
-        return JsonResponse({'ok': False, 'message': f'No se pudo enviar el correo de prueba: {exc}'}, status=400)
+        return JsonResponse({'ok': False, 'message': mensaje}, status=400)
 
 
 @login_required
