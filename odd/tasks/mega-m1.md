@@ -20,8 +20,8 @@ Rama `feat/mega-m1` (worktree `.worktrees/mega-m1`) desde `integracion/fase-clie
 - T2 · verificación independiente (Risk: item 2, solo superadmin) · verify · OK sin bloqueantes, solo por lectura (L3).
 
 - T3 · S6 · cerrar carreras (doble POST en ficha nueva y guardar_categoria) · worker · commit: d0ba178.
-- T4 · S7 · F2 directorio público apagado · worker · commit: pendiente.
-- T5 · S8 · F3 vista del cliente del superadmin · worker · commit: pendiente.
+- T4 · S7 · F2 directorio público apagado · worker · commit: 86084fd.
+- T5 · S8 · F3 vista del cliente del superadmin · worker · commit: ver L6.
 
 ## Log
 
@@ -30,3 +30,4 @@ Rama `feat/mega-m1` (worktree `.worktrees/mega-m1`) desde `integracion/fase-clie
 - L3: Worker: 57 pruebas; luego se cerró que el panel genérico pudiera activar sin registro o alterar CambioMega (ContextVar escritura_del_servicio + QuerySet propios), 74 pruebas. Verificación independiente (solo lectura, sin .env): puntos 1–5 OK; observaciones: también bloquea si tienda_abierta es falso (no pedido literalmente), la categoría no pide motivo, carrera de doble POST en ficha nueva, _base_manager evade el bloqueo (sin camino de usuario). Hallazgo corregido inline: dígito unicode («²») en ?categoria daba 500 → isascii()+isdigit(), con pruebas RED→GREEN (76 OK). Suite completa OK.
 - L4: Coordinadora: M1 aprobado, se mantiene el bloqueo por tienda_abierta; asigna T3–T5 en la misma rama, un commit por tarea.
 - L5: T3 commit d0ba178; merge de integracion/fase-cliente (25b4fa8). F2 (T4): /explorar/, /explorar/c/<slug>/, /explorar/n/<slug>/ con 404 para todos salvo superadmin mientras el directorio esté cerrado; visibles() con paridad con tienda_abierta; «Horario no disponible» sin horario confirmado; reseñas vía resenas.servicio.resumen. El POST para abrir/cerrar el directorio queda fuera de F2. 136 pruebas de megasistema OK.
+- L6: F3 (T5): /saas/mega/vista-cliente/ solo superadmin y solo GET; el directorio se dibuja en el servidor (sin marcos de /explorar/, que sigue en X-Frame-Options DENY) y la tienda va en un iframe sandbox vacío (sin formularios ni JS: no se pueden hacer pedidos). Se descartó enmarcar /explorar/ porque el marco sandbox no recibe la sesión del superadmin y con el directorio cerrado mostraría 404. 165 pruebas de megasistema OK.

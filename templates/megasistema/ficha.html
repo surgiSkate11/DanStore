@@ -13,6 +13,7 @@
         </div>
         <div class="d-flex flex-wrap gap-2 align-items-center">
             {% if activo %}<span class="badge text-bg-success fs-6">Activo en el mega sistema</span>{% else %}<span class="badge text-bg-secondary fs-6">No activo</span>{% endif %}
+            <a class="btn btn-outline-secondary rounded-pill" href="{% url 'mega_vista_cliente' empresa.pk %}"><i class="bi bi-person-badge me-1" aria-hidden="true"></i>Vista del cliente</a>
             <a class="btn btn-outline-secondary rounded-pill" href="{% url 'mega_lista' %}"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a la lista</a>
         </div>
     </div>
