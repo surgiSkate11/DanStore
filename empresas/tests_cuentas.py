@@ -277,7 +277,7 @@ class PermisosTests(CuentasBase):
 
 
 class ConfiguracionTiendaTests(CuentasBase):
-    """Preservación: el guardado de la tienda sigue igual y ahora enlaza a las cuentas."""
+    """Pulido T1: el editor visual sigue guardando colores, pero ya no maneja contacto ni cuentas."""
 
     def test_guardar_configuracion_tienda_sigue_funcionando(self):
         r = self.client.post(reverse('configuracion_tienda'), {
@@ -285,12 +285,13 @@ class ConfiguracionTiendaTests(CuentasBase):
             'color_primario': '#112233',
         }, follow=True)
         self.empresa.refresh_from_db()
-        self.assertEqual(self.empresa.nombre, 'Panadería Nueva')
-        self.assertEqual(self.empresa.telefono_whatsapp, '593991234567')
+        # Cambia: el color. No cambian (viven en Perfil y en «Datos de la tienda»): nombre y WhatsApp.
         self.assertEqual(self.empresa.color_primario, '#112233')
+        self.assertNotEqual(self.empresa.nombre, 'Panadería Nueva')
+        self.assertEqual(self.empresa.telefono_whatsapp, '')
         self.assertContains(r, 'Configuración de la tienda actualizada con éxito.')
 
-    def test_la_configuracion_enlaza_a_las_cuentas_bancarias(self):
+    def test_el_editor_ya_no_trae_las_cuentas_bancarias(self):
         r = self.client.get(reverse('configuracion_tienda'))
-        self.assertContains(r, self.url)
-        self.assertContains(r, 'Cuentas bancarias')
+        self.assertNotContains(r, 'Administrar cuentas bancarias')
+        self.assertNotContains(r, 'Cuentas bancarias')

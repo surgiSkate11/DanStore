@@ -138,6 +138,7 @@
                     <div class="ds-grupo__cuerpo" data-abierto="{{ abierto|yesno:'true,false' }}">
                         <ul class="ds-lista" id="grupo-tienda"{% if not abierto %} hidden{% endif %}>
                             {% if 'editar' in permisos.tienda %}
+                            <li data-ds-item><a class="ds-link" href="{% url 'datos_tienda' %}"{% aria_actual menu 'datos_tienda' %}><i class="bi bi-shop" aria-hidden="true"></i><span>Datos de la tienda</span></a></li>
                             <li data-ds-item><a class="ds-link" href="{% url 'configuracion_tienda' %}"{% aria_actual menu 'configuracion_tienda' %}><i class="bi bi-layout-wtf" aria-hidden="true"></i><span>Colores, logo y textos</span></a></li>
                             <li data-ds-item><a class="ds-link" href="{% url 'diseno_tienda' %}"{% aria_actual menu 'diseno_tienda' %}><i class="bi bi-palette" aria-hidden="true"></i><span>Tema y estilo</span></a></li>
                             <li data-ds-item><a class="ds-link" href="{% url 'entrega_tienda' %}"{% aria_actual menu 'entrega_tienda' %}><i class="bi bi-truck" aria-hidden="true"></i><span>Entrega y zonas</span></a></li>

@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+
+{% block title %}Datos de la tienda | {{ empresa.nombre }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3" style="max-width: 860px;">
+    <form method="POST" id="datos-tienda" novalidate>
+        {% csrf_token %}
+        <div class="section-card">
+            <h4 class="fw-bold mb-1" style="color: #1f2937;"><i class="bi bi-shop text-primary me-2"></i> Datos de la tienda</h4>
+            <p class="text-muted small mb-4">Así te contactan tus clientes desde la tienda en línea. Todo es opcional, pero sin WhatsApp no podrán escribirte. El nombre del negocio se cambia en <a href="{% url 'perfil' %}">Mi Perfil</a>; los colores, el logo y los textos, en <a href="{% url 'configuracion_tienda' %}">Colores, logo y textos</a>.</p>
+
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="telefonoWhatsapp"><i class="bi bi-whatsapp text-success me-1"></i> WhatsApp</label>
+                <input type="tel" inputmode="numeric" autocomplete="tel" name="telefono_whatsapp" id="telefonoWhatsapp" class="form-control" value="{{ form.telefono_whatsapp.value|default:'' }}" placeholder="593991234567" aria-describedby="ayudaWhatsapp">
+                <div class="form-text" id="ayudaWhatsapp">Con el código de país, por ejemplo 593991234567 (los espacios y el + se ignoran).</div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="instagramUrl"><i class="bi bi-instagram text-danger me-1"></i> Instagram</label>
+                <input type="url" inputmode="url" name="instagram_url" id="instagramUrl" class="form-control" value="{{ form.instagram_url.value|default:'' }}" placeholder="https://instagram.com/...">
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="facebookUrl"><i class="bi bi-facebook text-primary me-1"></i> Facebook</label>
+                <input type="url" inputmode="url" name="facebook_url" id="facebookUrl" class="form-control" value="{{ form.facebook_url.value|default:'' }}" placeholder="https://facebook.com/...">
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="tiktokUrl"><i class="bi bi-tiktok text-dark me-1"></i> TikTok</label>
+                <input type="url" inputmode="url" name="tiktok_url" id="tiktokUrl" class="form-control" value="{{ form.tiktok_url.value|default:'' }}" placeholder="https://tiktok.com/@...">
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="xUrl"><i class="bi bi-twitter-x text-dark me-1"></i> X (Twitter)</label>
+                <input type="url" inputmode="url" name="x_url" id="xUrl" class="form-control" value="{{ form.x_url.value|default:'' }}" placeholder="https://x.com/...">
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold" for="youtubeUrl"><i class="bi bi-youtube text-danger me-1"></i> YouTube</label>
+                <input type="url" inputmode="url" name="youtube_url" id="youtubeUrl" class="form-control" value="{{ form.youtube_url.value|default:'' }}" placeholder="https://youtube.com/@...">
+            </div>
+            <div class="mb-0">
+                <label class="form-label fw-semibold" for="sitioWeb"><i class="bi bi-globe text-primary me-1"></i> Sitio web</label>
+                <input type="url" inputmode="url" name="sitio_web" id="sitioWeb" class="form-control" value="{{ form.sitio_web.value|default:'' }}" placeholder="https://tunegocio.com">
+            </div>
+
+            <div class="text-end mt-4">
+                <button type="submit" class="btn btn-primary px-4 fw-bold shadow-sm w-100 w-md-auto" style="border-radius: 12px;">
+                    <i class="bi bi-check-circle-fill me-2"></i> Guardar datos
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}

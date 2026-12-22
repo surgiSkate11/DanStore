@@ -298,12 +298,8 @@
                         </div>
                     </div>
                     
-                    <div class="mb-3 mt-4">
-                        <label class="form-label text-primary"><i class="bi bi-shop me-1"></i> Nombre de la Tienda</label>
-                        <input type="text" name="nombre_empresa" id="nombreEmpresa" class="form-control fw-bold text-dark" value="{{ empresa.nombre }}" required>
-                        <small class="text-muted" style="font-size: 0.75rem;">Aparecerá en la barra superior junto al logo.</small>
-                    </div>
-                    
+                    <p class="small text-muted mt-4 mb-3">El nombre de tu negocio se cambia en <a href="{% url 'perfil' %}">Mi Perfil</a>.</p>
+
                     <div class="mb-3">
                         <label class="form-label">Título de la Tienda (portada)</label>
                         <input type="text" name="landing_titulo" id="landingTitulo" class="form-control" value="{{ empresa.landing_titulo|default:empresa.nombre }}" placeholder="Ej: {{ empresa.nombre }}">
@@ -333,44 +329,11 @@
                     </div>
                 </div>
 
-                <!-- Redes y Contacto -->
+                <!-- Datos de contacto: viven en su propia página -->
                 <div class="form-section">
-                    <div class="form-section-title"><i class="bi bi-share"></i> Redes y Contacto</div>
-                    <div class="mb-3">
-                        <label class="form-label"><i class="bi bi-whatsapp text-success"></i> WhatsApp</label>
-                        <input type="text" name="telefono_whatsapp" id="telefonoWhatsapp" class="form-control" value="{{ empresa.telefono_whatsapp }}" placeholder="Ej: 593991234567">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label"><i class="bi bi-instagram text-danger"></i> Instagram</label>
-                        <input type="url" name="instagram_url" id="instagramUrl" class="form-control" value="{{ empresa.instagram_url }}" placeholder="https://instagram.com/...">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label"><i class="bi bi-facebook text-primary"></i> Facebook</label>
-                        <input type="url" name="facebook_url" id="facebookUrl" class="form-control" value="{{ empresa.facebook_url }}" placeholder="https://facebook.com/...">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label"><i class="bi bi-tiktok text-dark"></i> TikTok</label>
-                        <input type="url" name="tiktok_url" id="tiktokUrl" class="form-control" value="{{ empresa.tiktok_url }}" placeholder="https://tiktok.com/@...">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label"><i class="bi bi-twitter-x text-dark"></i> X (Twitter)</label>
-                        <input type="url" name="x_url" id="xUrl" class="form-control" value="{{ empresa.x_url }}" placeholder="https://x.com/...">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label"><i class="bi bi-youtube text-danger"></i> YouTube</label>
-                        <input type="url" name="youtube_url" id="youtubeUrl" class="form-control" value="{{ empresa.youtube_url }}" placeholder="https://youtube.com/@...">
-                    </div>
-                    <div class="mb-0">
-                        <label class="form-label"><i class="bi bi-globe text-primary"></i> Sitio web</label>
-                        <input type="url" name="sitio_web" id="sitioWeb" class="form-control" value="{{ empresa.sitio_web }}" placeholder="https://tunegocio.com">
-                    </div>
-                </div>
-
-                <!-- Cuentas bancarias -->
-                <div class="form-section">
-                    <div class="form-section-title"><i class="bi bi-bank"></i> Cuentas bancarias</div>
-                    <p class="text-muted small mb-3">Las cuentas donde tus clientes te pagan por transferencia.</p>
-                    <a href="{% url 'cuentas_bancarias' %}" class="btn btn-outline-primary w-100 fw-bold"><i class="bi bi-bank me-1"></i> Administrar cuentas bancarias</a>
+                    <div class="form-section-title"><i class="bi bi-share"></i> WhatsApp y redes</div>
+                    <p class="text-muted small mb-3">Tu WhatsApp, redes sociales y sitio web se editan en «Datos de la tienda».</p>
+                    <a href="{% url 'datos_tienda' %}" class="btn btn-outline-primary w-100 fw-bold"><i class="bi bi-shop me-1"></i> Ir a Datos de la tienda</a>
                 </div>
 
             </div>
@@ -425,7 +388,6 @@
         if (tarjeta) tarjeta.classList.add('activa');
     }
 
-    document.getElementById('nombreEmpresa').addEventListener('input', e => document.getElementById('previewFrame').contentWindow.postMessage({ type: 'live_preview_update', nombre_empresa: e.target.value }, '*'));
     document.getElementById('landingTitulo').addEventListener('input', e => document.getElementById('previewFrame').contentWindow.postMessage({ type: 'live_preview_update', landing_titulo: e.target.value || '{{ empresa.nombre|escapejs }}' }, '*'));
     document.getElementById('landingDescripcion').addEventListener('input', e => document.getElementById('previewFrame').contentWindow.postMessage({ type: 'live_preview_update', landing_descripcion: e.target.value }, '*'));
     document.getElementById('mensajePromocional').addEventListener('input', e => document.getElementById('previewFrame').contentWindow.postMessage({ type: 'live_preview_update', mensaje_promocional: e.target.value }, '*'));
@@ -451,26 +413,6 @@
             );
         };
         reader.readAsDataURL(archivo);
-    });
-
-    // Redes sociales / enlaces: mismo patrón simple para las 7.
-    const CAMPOS_REDES = {
-        telefono_whatsapp: 'telefonoWhatsapp',
-        instagram_url: 'instagramUrl',
-        facebook_url: 'facebookUrl',
-        tiktok_url: 'tiktokUrl',
-        x_url: 'xUrl',
-        youtube_url: 'youtubeUrl',
-        sitio_web: 'sitioWeb',
-    };
-    Object.keys(CAMPOS_REDES).forEach(function (campo) {
-        const input = document.getElementById(CAMPOS_REDES[campo]);
-        if (!input) return;
-        input.addEventListener('input', function (e) {
-            document.getElementById('previewFrame').contentWindow.postMessage(
-                { type: 'live_preview_update', [campo]: e.target.value }, '*'
-            );
-        });
     });
 
     // Validación de Formulario Estilo Premium (Sin alertas feas del navegador)

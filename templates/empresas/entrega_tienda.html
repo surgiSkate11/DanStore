@@ -7,6 +7,14 @@
     <h1 class="h4 fw-bold mb-1">Entrega de pedidos</h1>
     <p class="text-muted small mb-4">Cómo reciben tus clientes los pedidos de la tienda online y cuánto cuesta el envío.</p>
 
+    {% if sin_cuentas_activas %}
+    <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mb-4" role="alert" id="aviso-sin-cuentas">
+        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+        <span class="flex-grow-1">Tus clientes pueden pagar por transferencia, pero no tienes cuentas bancarias activas: no sabrán dónde pagar.</span>
+        <a href="{% url 'cuentas_bancarias' %}" class="btn btn-sm btn-outline-dark fw-bold">Agregar una cuenta</a>
+    </div>
+    {% endif %}
+
     <form method="post" class="section-card mb-4">
         {% csrf_token %}
         <input type="hidden" name="accion" value="ajustes">

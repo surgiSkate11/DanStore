@@ -927,6 +927,9 @@ class AjustesTienda(models.Model):
     dominio_personalizado = models.CharField(
         'Dominio propio (todavía no activo)', max_length=253, null=True, blank=True, unique=True,
         validators=[validar_dominio], error_messages={'unique': 'Ese dominio ya lo usa otra tienda.'})
+    # Pulido T1 (S1): el paso «Horario» de la guía solo cuenta cuando el dueño GUARDA los horarios;
+    # abrir la pantalla crea las 7 filas con el valor inicial pero no confirma nada.
+    horario_confirmado_en = models.DateTimeField('Horario confirmado', null=True, blank=True)
     actualizado_en = models.DateTimeField(auto_now=True)
 
     MENSAJE_SIN_ENTREGA = 'Deja activo al menos el retiro en el local o el envío a domicilio.'
@@ -946,6 +949,11 @@ class AjustesTienda(models.Model):
     def save(self, *args, **kwargs):
         self.dominio_personalizado = (self.dominio_personalizado or '').strip().lower() or None
         super().save(*args, **kwargs)
+
+    def confirmar_horario(self):
+        """Marca que el dueño guardó sus horarios (paso «Horario» de la guía)."""
+        self.horario_confirmado_en = timezone.now()
+        self.save(update_fields=['horario_confirmado_en', 'actualizado_en'])
 
     @classmethod
     def de(cls, empresa):

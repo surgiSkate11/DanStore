@@ -1,3 +1,5 @@
+import re
+
 from django import forms
 
 from .models import CuentaBancaria, Empresa, HorarioAtencion, AjustesTienda
@@ -102,3 +104,45 @@ class DisenoTiendaForm(forms.ModelForm):
 
     def clean_dominio_personalizado(self):
         return (self.cleaned_data.get('dominio_personalizado') or '').strip().lower() or None
+
+
+MENSAJE_WHATSAPP = ('Escribe el WhatsApp solo con números e incluye el código de país, '
+                    'por ejemplo 593991234567.')
+_REDES = (
+    ('instagram_url', 'Instagram', 'https://instagram.com/tutienda'),
+    ('facebook_url', 'Facebook', 'https://facebook.com/tutienda'),
+    ('tiktok_url', 'TikTok', 'https://tiktok.com/@tutienda'),
+    ('x_url', 'X (Twitter)', 'https://x.com/tutienda'),
+    ('youtube_url', 'YouTube', 'https://youtube.com/@tutienda'),
+    ('sitio_web', 'sitio web', 'https://tutienda.com'),
+)
+
+
+class DatosTiendaForm(forms.ModelForm):
+    """Pulido T1 (S1): WhatsApp, redes y sitio web de UNA tienda; el nombre solo se edita en Perfil.
+
+    El WhatsApp admite espacios, guiones, paréntesis y «+» al escribirlo y se guarda solo con números
+    (de 8 a 15, como en wa.me). Cada enlace debe ser una dirección web completa. Todo es opcional.
+    """
+
+    class Meta:
+        model = Empresa
+        fields = ['telefono_whatsapp'] + [campo for campo, _, _ in _REDES]
+        error_messages = {
+            campo: {'invalid': f'El enlace de {nombre} no es válido. Escribe la dirección completa, '
+                               f'por ejemplo {ejemplo}.',
+                    'max_length': f'El enlace de {nombre} es demasiado largo.'}
+            for campo, nombre, ejemplo in _REDES
+        }
+        error_messages['telefono_whatsapp'] = {'max_length': MENSAJE_WHATSAPP}
+
+    def clean_telefono_whatsapp(self):
+        texto = (self.cleaned_data.get('telefono_whatsapp') or '').strip()
+        if not texto:
+            return ''
+        if not re.fullmatch(r'\+?[0-9 ()\-]+', texto):
+            raise forms.ValidationError(MENSAJE_WHATSAPP)
+        numeros = re.sub(r'\D', '', texto)
+        if not 8 <= len(numeros) <= 15:
+            raise forms.ValidationError(MENSAJE_WHATSAPP)
+        return numeros
