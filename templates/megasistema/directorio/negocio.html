@@ -1,0 +1,15 @@
+{% extends 'megasistema/directorio/_base.html' %}
+
+{% block titulo %}{{ empresa.nombre }}{% endblock %}
+
+{% block contenido %}
+<p class="mb-3"><a href="{% url 'explorar_inicio' %}" class="text-decoration-none"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a Explorar</a></p>
+<section class="dir-tarjeta" data-negocio="{{ empresa.slug }}">
+    <h1 class="h3 fw-bold texto-largo">{{ empresa.nombre }}</h1>
+    {% if tarjeta.categoria %}<p><span class="badge text-bg-light border">{{ tarjeta.categoria.nombre }}</span></p>{% endif %}
+    {% if tarjeta.descripcion %}<p class="texto-largo">{{ tarjeta.descripcion }}</p>{% endif %}
+    <p class="mb-2">{% include 'megasistema/directorio/_estado.html' with estado=estado_horario %}</p>
+    <p class="mb-4">{% include 'megasistema/directorio/_resumen.html' with resumen=resumen %}</p>
+    <a class="btn btn-primary rounded-pill" href="{% url 'tienda_publica' empresa.slug %}"><i class="bi bi-bag me-1" aria-hidden="true"></i>Ir a la tienda</a>
+</section>
+{% endblock %}

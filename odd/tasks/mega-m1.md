@@ -19,7 +19,7 @@ Rama `feat/mega-m1` (worktree `.worktrees/mega-m1`) desde `integracion/fase-clie
 - T1 · S1–S5 · modelos (CategoriaMega, AjustesMega con publico=False, FichaMega, CambioMega solo-agregar) + migración + servicio activacion.cambiar + vistas /saas/mega/ (lista con buscador y filtros, ficha con faltantes, POST activar/desactivar con motivo, historial) + menú + pruebas · worker · commit: 0449148.
 - T2 · verificación independiente (Risk: item 2, solo superadmin) · verify · OK sin bloqueantes, solo por lectura (L3).
 
-- T3 · S6 · cerrar carreras (doble POST en ficha nueva y guardar_categoria) · worker · commit: pendiente.
+- T3 · S6 · cerrar carreras (doble POST en ficha nueva y guardar_categoria) · worker · commit: d0ba178.
 - T4 · S7 · F2 directorio público apagado · worker · commit: pendiente.
 - T5 · S8 · F3 vista del cliente del superadmin · worker · commit: pendiente.
 
@@ -29,3 +29,4 @@ Rama `feat/mega-m1` (worktree `.worktrees/mega-m1`) desde `integracion/fase-clie
 - L2: La coordinadora aprobó la línea 'megasistema' en INSTALLED_APPS (correlación b6b470b59f6f42c6a4ab6bd1ce429bf6).
 - L3: Worker: 57 pruebas; luego se cerró que el panel genérico pudiera activar sin registro o alterar CambioMega (ContextVar escritura_del_servicio + QuerySet propios), 74 pruebas. Verificación independiente (solo lectura, sin .env): puntos 1–5 OK; observaciones: también bloquea si tienda_abierta es falso (no pedido literalmente), la categoría no pide motivo, carrera de doble POST en ficha nueva, _base_manager evade el bloqueo (sin camino de usuario). Hallazgo corregido inline: dígito unicode («²») en ?categoria daba 500 → isascii()+isdigit(), con pruebas RED→GREEN (76 OK). Suite completa OK.
 - L4: Coordinadora: M1 aprobado, se mantiene el bloqueo por tienda_abierta; asigna T3–T5 en la misma rama, un commit por tarea.
+- L5: T3 commit d0ba178; merge de integracion/fase-cliente (25b4fa8). F2 (T4): /explorar/, /explorar/c/<slug>/, /explorar/n/<slug>/ con 404 para todos salvo superadmin mientras el directorio esté cerrado; visibles() con paridad con tienda_abierta; «Horario no disponible» sin horario confirmado; reseñas vía resenas.servicio.resumen. El POST para abrir/cerrar el directorio queda fuera de F2. 136 pruebas de megasistema OK.
