@@ -3,11 +3,12 @@
 Mecanismo (decidido leyendo settings y middleware):
 - El directorio se dibuja en el servidor con las mismas funciones públicas de `directorio.py` (visibles,
   categorias, buscar, estado_horario) y los parciales del directorio, sin formularios. No se enmarca
-  `/explorar/*`: sigue con `X-Frame-Options: DENY`, y un marco sandbox sin `allow-same-origin` no envía la
-  cookie de sesión del superadmin (con el directorio cerrado mostraría 404). Las tarjetas enlazan a esta vista.
+  `/explorar/*`: sigue con `X-Frame-Options: DENY`; enmarcarlo no garantiza ver la vista previa con el
+  directorio cerrado. Las tarjetas enlazan a esta vista.
 - La tienda (`/tienda/<slug>/`, pública y ya SAMEORIGIN) va en un `<iframe sandbox>` SIN ningún permiso:
   sin `allow-forms` no se puede enviar ningún formulario (no hay `pedido_crear`), sin `allow-scripts` no
-  corre JS (ni `fetch`) y sin `allow-same-origin` el marco queda en un origen opaco. Se carga como visitante.
+  corre JS (ni `fetch`) y sin `allow-same-origin` el marco queda en un origen opaco. Ojo: el navegador puede
+  enviar igual la cookie de sesión al cargar el marco; la garantía de no escritura es el sandbox, no la sesión.
 """
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, render
@@ -33,7 +34,8 @@ def vista_cliente(request, empresa_id=None):
     if empresa_id is None:
         # Un `categoria` desconocido o inactivo se ignora (se muestran todos), igual que un número de página inválido.
         slug = request.GET.get('categoria') or ''
-        categoria = CategoriaMega.objects.filter(slug=slug, activa=True).first() if slug.isascii() else None
+        categoria = (CategoriaMega.objects.filter(slug=slug, activa=True).first()
+                     if slug.isascii() and slug.isprintable() else None)
         pagina = Paginator(directorio.buscar(categoria=categoria), directorio.POR_PAGINA).get_page(
             request.GET.get('pagina'))
         ahora = timezone.now()

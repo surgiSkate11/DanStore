@@ -242,3 +242,21 @@ class VistaClienteTests(BaseDirectorio):
         html = self.get(self.alfa.pk).content.decode()
         for texto in ('Vista del cliente', 'Volver', 'en el directorio', 'Tienda', 'sin carrito'):
             self.assertIn(texto, html)
+
+
+class HallazgosRevisionNativaTests(BaseDirectorio):
+    """Hallazgos informativos de la revisión nativa de F2/F3."""
+
+    def superadmin_logueado(self):
+        c = Client()
+        c.force_login(self.superadmin)
+        return c
+
+    def test_categoria_con_caracter_nul_no_da_500(self):
+        c = self.superadmin_logueado()
+        self.assertEqual(c.get(reverse('mega_vista_cliente'), {'categoria': 'a\x00b'}).status_code, 200)
+
+    def test_el_aviso_no_promete_que_la_tienda_carga_sin_sesion(self):
+        html = self.superadmin_logueado().get(reverse('mega_vista_cliente')).content.decode()
+        self.assertNotIn('sin tu sesión', html)
+        self.assertIn('sin formularios ni scripts', html)
