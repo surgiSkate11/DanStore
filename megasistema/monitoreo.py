@@ -30,7 +30,7 @@ SIN_DATOS = 'sin datos'
 def dias_de(texto):
     """Días de la ventana desde el texto de `?dias=`: entero de 1 a 365 o, si no sirve, 30."""
     texto = (texto or '').strip()
-    if texto.isascii() and texto.isdigit() and 1 <= int(texto) <= DIAS_MAXIMOS:
+    if len(texto) <= 3 and texto.isascii() and texto.isdigit() and 1 <= int(texto) <= DIAS_MAXIMOS:
         return int(texto)
     return DIAS_POR_DEFECTO
 

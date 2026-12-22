@@ -31,7 +31,7 @@
             <div class="col-6 col-md-3"><dt class="small text-muted">Reseñas visibles</dt><dd class="fs-4 fw-bold mb-0" data-total="resenas">{{ total.resenas }}</dd></div>
             <div class="col-6 col-md-3"><dt class="small text-muted">Promedio de reseñas</dt><dd class="fs-4 fw-bold mb-0" data-total="promedio_resenas">{% if total.promedio_resenas is not None %}{{ total.promedio_resenas|floatformat:1 }}{% else %}sin datos{% endif %}</dd></div>
         </dl>
-        <p class="text-muted small mt-3 mb-0">Las visitas cuentan solo las páginas del directorio (/explorar/n/…); las visitas directas a la tienda aún no se cuentan.</p>
+        <p class="text-muted small mt-3 mb-0">Las visitas cuentan solo las páginas del directorio (/explorar/n/…); las visitas directas a la tienda aún no se cuentan, y quien llega sin sesión no suma (no se crea una sesión solo para contar).</p>
     </section>
 
     <div class="mega-card mb-3">

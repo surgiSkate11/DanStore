@@ -26,7 +26,7 @@ Rama `feat/mega-m1` (worktree `.worktrees/mega-m1`) desde `integracion/fase-clie
 - T4 · S7 · F2 directorio público apagado · worker · commit: 86084fd.
 - T5 · S8 · F3 vista del cliente del superadmin · worker · commit: c29bd9d.
 - T6 · S9 · abrir/cerrar el directorio con motivo y registro · worker · commit: 62a6ad0.
-- T7 · S10 · F4 monitoreo y alertas · worker · commit: pendiente.
+- T7 · S10 · F4 monitoreo y alertas · worker · commit: 26e7b2c + ver L11.
 
 ## Log
 
@@ -40,3 +40,4 @@ Rama `feat/mega-m1` (worktree `.worktrees/mega-m1`) desde `integracion/fase-clie
 - L8: F2+F3 integrados en integracion/fase-cliente (2605dae); merge de esa punta en feat/mega-m1 antes de T6.
 - L9: T6: activacion.cambiar_directorio con motivo obligatorio y select_for_update; CambioMega ampliado con abrir_directorio/cerrar_directorio (empresa null; migración 0002, accion max_length 20); AjustesMega.publico solo cambia desde el servicio; POST /saas/mega/directorio/ solo superadmin. 200 pruebas de megasistema OK.
 - L10: T6 commit 62a6ad0. F4 (T7): VisitaDia (migración 0003) solo en /explorar/n/<slug>/, 1 escritura por sesión/día/negocio, sin IP ni sesión nueva, sin superadmin; las visitas de /tienda/<slug>/ requieren llamar a megasistema.visitas.registrar desde dashboard tienda_publica (fuera de alcance, para la coordinadora). Tiempo de confirmación derivado de RegistroAuditoria (pedido_creado → pedido_confirmar_pago/pedido_aceptar_efectivo), sin campo nuevo en ventas. Alertas: sin horario, sin productos, reclamos abiertos > 48 h. /saas/mega/monitoreo/ y /saas/mega/alertas/. 246 pruebas de megasistema OK en SQLite y en PostgreSQL 18.
+- L11: F4 commit 26e7b2c. Revisión nativa de T6+F4 (base 2605dae, risk+reliability) aprobada y cerrada (lineage review-6f7dda3331664b91). Corregido: ?dias= con miles de dígitos daba 500 (límite de int() en Python 3.11) → largo máximo 3; la pantalla de monitoreo avisa que quien llega sin sesión no suma. Informativo: el contador de visitas se puede inflar descartando la cookie de sesión (consecuencia del diseño sin IP). 248 pruebas de megasistema OK.

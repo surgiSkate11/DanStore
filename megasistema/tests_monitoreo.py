@@ -378,6 +378,12 @@ class ConteosTests(BaseMonitoreo):
         for malo in ('abc', '0', '-3', '99999', '²', '1.5', ''):
             self.assertEqual(valor(self.html('mega_ficha', self.alfa.pk, dias=malo), 'visitas'), '5', malo)
 
+    def test_ventana_con_miles_de_digitos_no_da_500(self):
+        self.assertEqual(valor(self.html('mega_ficha', self.alfa.pk, dias='9' * 5000), 'visitas'), '5')
+
+    def test_monitoreo_avisa_que_sin_sesion_no_se_cuenta(self):
+        self.assertIn('sin sesión', self.html('mega_monitoreo'))
+
     def test_los_comprobantes_y_pedidos_de_otro_negocio_no_se_mezclan(self):
         solo_beta = self.html('mega_ficha', self.beta.pk)
         self.assertEqual(valor(solo_beta, 'rechazados'), '1')
