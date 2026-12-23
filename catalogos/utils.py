@@ -18,6 +18,7 @@ modelo Producto están verificados contra productos/models.py real:
 
 import io
 import json
+import logging
 import os
 from collections import OrderedDict
 from datetime import timedelta
@@ -38,9 +39,12 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Image, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from pypdf import PdfReader, PdfWriter
+from pypdf.errors import PyPdfError
 
 from productos.models import Producto
 from tiendita_project.subidas import validar_archivo
+
+logger = logging.getLogger(__name__)
 
 CATALOGO_DEFAULT_CONFIG = {
     'plantilla': 'moderna',
@@ -734,10 +738,15 @@ def render_catalog_pdf(request, productos, config, catalogo_dir_path):
                 continue
             if os.path.exists(bordes_pdf_path) and index > 0:
                 try:
-                    border_page = PdfReader(bordes_pdf_path).pages[0]
-                    border_page.merge_page(page)
+                    # pypdf >= 7: la pagina debe pertenecer a un writer antes de
+                    # fundirla. Se usa un writer temporal para que, si falla,
+                    # el writer final no reciba una pagina a medias.
+                    merge_writer = PdfWriter()
+                    border_page = merge_writer.add_page(PdfReader(bordes_pdf_path).pages[0])
+                    border_page.merge_page(page)  # borde debajo, pagina generada encima
                     writer.add_page(border_page)
-                except Exception:
+                except (PyPdfError, OSError, ValueError, KeyError, IndexError):
+                    logger.exception('No se pudo fundir el borde en la pagina %s del catalogo', index + 1)
                     writer.add_page(page)
             else:
                 writer.add_page(page)
