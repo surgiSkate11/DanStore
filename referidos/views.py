@@ -127,7 +127,8 @@ def cambiar_estado_programa(request):
 @ratelimit(group='referidos.buscar', key='user', rate=LIMITE_BUSQUEDAS_POR_MINUTO, method='GET', block=True)
 def buscar_productos(request):
     """Buscador de productos del selector del premio: solo el catálogo de la empresa del usuario."""
-    texto = request.GET.get('q', '').strip()[:80]
+    # PostgreSQL rechaza el carácter NUL en un texto (SQLite no): se quita antes de buscar.
+    texto = request.GET.get('q', '').replace('\x00', '').strip()[:80]
     productos = Producto.objects.filter(empresa=request.empresa)
     if texto:
         productos = productos.filter(nombre__icontains=texto)
