@@ -1,5 +1,12 @@
-<form method="get" class="d-flex gap-2 mb-4" role="search">
-    <label for="dir-q" class="visually-hidden">Buscar negocio</label>
-    <input id="dir-q" type="search" name="q" value="{{ q }}" maxlength="60" class="form-control" placeholder="Buscar por nombre, descripción o categoría">
-    <button type="submit" class="btn btn-primary"><i class="bi bi-search me-1" aria-hidden="true"></i>Buscar</button>
+{# F9: buscador por nombre + «abierto ahora». Se envía por GET a la misma página (la categoría, si hay, se conserva en la URL). #}
+<form method="get" class="mb-4" role="search">
+    <div class="d-flex flex-column flex-sm-row gap-2">
+        <label for="dir-q" class="visually-hidden">Buscar negocio</label>
+        <input id="dir-q" type="search" name="q" value="{{ q }}" maxlength="60" class="form-control dir-tactil" placeholder="Buscar por nombre, descripción o categoría">
+        <button type="submit" class="btn btn-primary dir-tactil"><i class="bi bi-search me-1" aria-hidden="true"></i>Buscar</button>
+    </div>
+    <div class="d-flex align-items-center gap-2 mt-2">
+        <input class="form-check-input m-0 dir-check" type="checkbox" name="abierto" value="1" id="dir-abierto"{% if abierto %} checked{% endif %}>
+        <label class="form-check-label dir-tactil d-flex align-items-center" for="dir-abierto">Abierto ahora</label>
+    </div>
 </form>

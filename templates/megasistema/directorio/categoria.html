@@ -3,7 +3,7 @@
 {% block titulo %}{{ categoria.nombre }}{% endblock %}
 
 {% block contenido %}
-<p class="mb-2"><a href="{% url 'explorar_inicio' %}" class="text-decoration-none"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a Explorar</a></p>
+<p class="mb-2"><a href="{% url 'explorar_inicio' %}{% if consulta %}?{{ consulta }}{% endif %}" class="text-decoration-none d-inline-flex align-items-center dir-tactil"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a Explorar</a></p>
 <h1 class="h3 fw-bold mb-3">{% if categoria.icono %}<i class="bi bi-{{ categoria.icono }} me-2" aria-hidden="true"></i>{% endif %}{{ categoria.nombre }}</h1>
 {% include 'megasistema/directorio/_buscador.html' %}
 {% include 'megasistema/directorio/_lista.html' %}

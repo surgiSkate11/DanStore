@@ -1,0 +1,5 @@
+{# F9: insignias verificables (megasistema/insignias.py). Solo aparecen las que un dato real respalda. #}
+{% if insignias %}<ul class="d-flex flex-wrap gap-1 dir-insignias mb-2" aria-label="Garantías del negocio">
+    {% for i in insignias %}<li class="dir-insignia" data-insignia="{{ i.codigo }}" title="{{ i.ayuda }}"><i class="bi bi-{{ i.icono }} me-1" aria-hidden="true"></i>{{ i.texto }}<span class="visually-hidden">: {{ i.ayuda }}</span></li>
+    {% endfor %}
+</ul>{% endif %}

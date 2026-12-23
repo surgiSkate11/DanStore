@@ -13,7 +13,6 @@ Mecanismo (decidido leyendo settings y middleware):
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.clickjacking import xframe_options_deny
 from django.views.decorators.http import require_GET
 
@@ -38,17 +37,18 @@ def vista_cliente(request, empresa_id=None):
                      if slug.isascii() and slug.isprintable() else None)
         pagina = Paginator(directorio.buscar(categoria=categoria), directorio.POR_PAGINA).get_page(
             request.GET.get('pagina'))
-        ahora = timezone.now()
         contexto.update(categorias=directorio.categorias(), categoria=categoria, pagina=pagina,
-                        tarjetas=[_tarjeta(e, ahora) for e in pagina.object_list])
+                        tarjetas=[_tarjeta(e) for e in pagina.object_list])
         return render(request, 'megasistema/vista_cliente.html', contexto)
 
     empresa = get_object_or_404(
         Empresa.objects.select_related('ficha_mega__categoria', 'ajustes_tienda'), pk=empresa_id)
-    en_directorio = directorio.visibles().filter(pk=empresa.pk).exists()
+    anotada = directorio.con_datos(directorio.visibles().select_related('ficha_mega__categoria')).filter(
+        pk=empresa.pk).first()
+    en_directorio = anotada is not None
     contexto.update(empresa=empresa, en_directorio=en_directorio, tienda_abierta=tienda_abierta(empresa))
     if en_directorio:
-        contexto['tarjeta'] = _tarjeta(empresa, timezone.now())
+        contexto['tarjeta'] = _tarjeta(anotada)
     if contexto['tienda_abierta']:
         contexto['marco_tienda'] = reverse('tienda_publica', args=[empresa.slug])
     return render(request, 'megasistema/vista_cliente.html', contexto)
