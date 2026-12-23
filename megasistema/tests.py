@@ -29,13 +29,19 @@ TOAST = 'Falta completar datos del negocio para activarlo'
 MD5 = ['django.contrib.auth.hashers.MD5PasswordHasher']  # el hash por defecto tarda ~2,6 s
 
 
-def crear_negocio(slug, horario=True, producto=True, plan=None, suscripcion=True):
-    """Empresa con dueño y, según se pida, horario confirmado y un producto vendible."""
+def crear_negocio(slug, horario=True, producto=True, plan=None, suscripcion=True, ubicacion=True):
+    """Empresa con dueño y, según se pida, horario confirmado, un producto vendible y la ubicación (F5).
+
+    Los tres datos que exige la activación vienen por defecto; con `ubicacion=False` no se crea ni la ficha.
+    """
     empresa, dueno = crear_empresa_con_dueno(slug, suscripcion=suscripcion, plan=plan)
     if horario:
         AjustesTienda.de(empresa).confirmar_horario()
     if producto:
         crear_producto(empresa)
+    if ubicacion:
+        FichaMega.objects.update_or_create(
+            empresa=empresa, defaults={'latitud': Decimal('-2.170998'), 'longitud': Decimal('-79.922359')})
     return empresa, dueno
 
 
@@ -55,6 +61,10 @@ class BaseMega(TestCase):
         cls.empleado = User.objects.create_user('empleado_pan', password=CLAVE)
         UserProfile.objects.update_or_create(
             user=cls.empleado, defaults={'empresa': cls.empresa, 'rol': 'employee'})
+
+    def sin_ficha(self, empresa=None):
+        """Quita la ficha (con su ubicación) que `crear_negocio` ya dejó: para probar su creación desde cero."""
+        FichaMega.objects.filter(empresa=empresa or self.empresa).delete()
 
     def entrar(self, usuario=None):
         self.client.force_login(usuario or self.superadmin)
@@ -90,6 +100,7 @@ class ModelosTests(BaseMega):
             CategoriaMega.objects.create(nombre='Otra', slug='ropa')
 
     def test_ficha_nace_inactiva_y_sin_categoria(self):
+        self.sin_ficha()
         ficha = FichaMega.objects.create(empresa=self.empresa)
         self.assertFalse(ficha.activo)
         self.assertIsNone(ficha.categoria)
@@ -280,6 +291,7 @@ class AccesoTests(BaseMega):
         self.assertEqual(CambioMega.objects.count(), 0)
 
     def test_dueno_y_empleado_reciben_403_y_no_cambian_nada(self):
+        self.sin_ficha()
         for usuario in (self.dueno, self.empleado):
             self.entrar(usuario)
             for nombre, url in self.urls().items():
@@ -410,10 +422,10 @@ class ListaTests(BaseMega):
         cls.ropa = CategoriaMega.objects.create(nombre='Ropa', slug='ropa')
         cls.tienda_a, _ = crear_negocio('alfa')                       # completa, en el mega, comida
         cls.tienda_b, _ = crear_negocio('beta', horario=False)       # falta horario, ropa
-        cls.tienda_c, _ = crear_negocio('gamma', producto=False)     # falta productos, sin ficha
+        cls.tienda_c, _ = crear_negocio('gamma', producto=False, ubicacion=False)  # falta productos, sin ficha
         assert activacion.cambiar(cls.tienda_a, cls.superadmin, True, 'Piloto').ok
         FichaMega.objects.filter(empresa=cls.tienda_a).update(categoria=cls.comida)
-        FichaMega.objects.create(empresa=cls.tienda_b, categoria=cls.ropa)
+        FichaMega.objects.filter(empresa=cls.tienda_b).update(categoria=cls.ropa)
 
     def slugs(self, **params):
         self.entrar()
@@ -523,6 +535,7 @@ class FichaTests(BaseMega):
         self.assertEqual(CambioMega.objects.count(), 0)
 
     def test_categoria_inactiva_o_inexistente_se_rechaza(self):
+        self.sin_ficha()
         inactiva = CategoriaMega.objects.create(nombre='Vieja', slug='vieja', activa=False)
         self.entrar()
         for valor in (inactiva.pk, 9999, 'abc'):
@@ -615,6 +628,7 @@ class EscrituraSoloPorElServicioTests(BaseMega):
 
     # --- FichaMega.activo ---
     def test_ficha_nueva_activa_fuera_del_servicio_se_rechaza(self):
+        self.sin_ficha()
         with self.assertRaises(ValueError):
             FichaMega.objects.create(empresa=self.empresa, activo=True)
         with self.assertRaises(ValueError):
@@ -622,10 +636,11 @@ class EscrituraSoloPorElServicioTests(BaseMega):
         self.assertEqual(FichaMega.objects.count(), 0)
 
     def test_ficha_nueva_inactiva_si_se_puede_crear(self):
+        self.sin_ficha()
         self.assertFalse(FichaMega.objects.create(empresa=self.empresa).activo)
 
     def test_cambiar_activo_de_una_ficha_existente_fuera_del_servicio_se_rechaza(self):
-        ficha = FichaMega.objects.create(empresa=self.empresa)
+        ficha = FichaMega.objects.get(empresa=self.empresa)  # `crear_negocio` ya la dejó, con ubicación
         ficha.activo = True
         for kwargs in ({}, {'update_fields': ['activo']}):
             with self.assertRaises(ValueError):
@@ -650,6 +665,7 @@ class EscrituraSoloPorElServicioTests(BaseMega):
         self.assertEqual((ficha.categoria, ficha.descripcion_corta, ficha.activo), (categoria, 'Pan fresco', True))
 
     def test_update_y_bulk_masivos_no_pueden_tocar_activo(self):
+        self.sin_ficha()
         ficha = FichaMega.objects.create(empresa=self.empresa)
         with self.assertRaises(ValueError):
             FichaMega.objects.filter(pk=ficha.pk).update(activo=True)
@@ -720,6 +736,7 @@ class EscrituraSoloPorElServicioTests(BaseMega):
         return reverse(nombre, args=['megasistema', modelo, *extra])
 
     def test_panel_generico_no_activa_una_ficha(self):
+        self.sin_ficha()
         ficha = FichaMega.objects.create(empresa=self.empresa)
         self.entrar()
         url = self.url('saas_editar_registro', 'fichamega', ficha.pk)
@@ -730,6 +747,7 @@ class EscrituraSoloPorElServicioTests(BaseMega):
         self.assertEqual(CambioMega.objects.count(), 0)
 
     def test_panel_generico_no_crea_una_ficha_activa(self):
+        self.sin_ficha()
         self.entrar()
         respuesta = self.client.post(self.url('saas_crear_registro', 'fichamega'),
                                      {'empresa': self.empresa.pk, 'activo': 'on', 'descripcion_corta': ''})
@@ -841,6 +859,7 @@ class CarrerasTests(BaseMega):
         return mock.patch.object(FichaMega.objects, 'get_or_create', side_effect=lado)
 
     def test_ficha_nueva_con_rival_ya_confirmado_deja_un_solo_cambio(self):
+        self.sin_ficha()
         with self.carrera(self.empresa):
             resultado = activacion.cambiar(self.empresa, self.superadmin, True, 'Piloto')
         self.assertFalse(resultado.ok)
@@ -849,6 +868,7 @@ class CarrerasTests(BaseMega):
         self.assertTrue(FichaMega.objects.get(empresa=self.empresa).activo)
 
     def test_choque_de_unicidad_al_crear_la_ficha_no_duplica_ni_revienta(self):
+        self.sin_ficha()
         with self.carrera(self.empresa, integridad=True):
             resultado = activacion.cambiar(self.empresa, self.superadmin, True, 'Piloto')
         self.assertFalse(resultado.ok)
@@ -856,6 +876,7 @@ class CarrerasTests(BaseMega):
         self.assertEqual(CambioMega.objects.count(), 1)
 
     def test_choque_sin_ficha_visible_devuelve_mensaje_claro_y_no_registra(self):
+        self.sin_ficha()
         with self.carrera(self.empresa, rival=False, integridad=True):
             resultado = activacion.cambiar(self.empresa, self.superadmin, True, 'Piloto')
         self.assertFalse(resultado.ok)
@@ -864,6 +885,7 @@ class CarrerasTests(BaseMega):
         self.assertFalse(FichaMega.objects.filter(empresa=self.empresa).exists())
 
     def test_doble_post_por_vista_registra_un_solo_cambio_y_responde_302(self):
+        self.sin_ficha()
         self.entrar()
         with self.carrera(self.empresa, integridad=True):
             respuesta = self.pedir('mega_activar', self.empresa.pk, motivo='Piloto')
@@ -874,6 +896,7 @@ class CarrerasTests(BaseMega):
                       self.mensajes(self.client.get(respuesta['Location'])))
 
     def test_choque_por_vista_sin_ficha_muestra_el_toast_claro(self):
+        self.sin_ficha()
         self.entrar()
         with self.carrera(self.empresa, rival=False, integridad=True):
             respuesta = self.pedir('mega_activar', self.empresa.pk, motivo='Piloto')
@@ -883,13 +906,14 @@ class CarrerasTests(BaseMega):
         self.assertEqual(CambioMega.objects.count(), 0)
 
     def test_un_intento_bloqueado_no_deja_ficha_vacia(self):
-        empresa, _ = crear_negocio('bloqueada', horario=False)
+        empresa, _ = crear_negocio('bloqueada', horario=False, ubicacion=False)
         resultado = activacion.cambiar(empresa, self.superadmin, True, 'Piloto')
         self.assertFalse(resultado.ok)
         self.assertFalse(FichaMega.objects.filter(empresa=empresa).exists())
         self.assertEqual(CambioMega.objects.count(), 0)
 
     def test_un_intento_bloqueado_conserva_la_categoria_de_una_ficha_existente(self):
+        self.sin_ficha()
         categoria = CategoriaMega.objects.create(nombre='Comida', slug='comida')
         FichaMega.objects.create(empresa=self.empresa, categoria=categoria)
         AjustesTienda.objects.filter(empresa=self.empresa).update(horario_confirmado_en=None)
@@ -897,6 +921,7 @@ class CarrerasTests(BaseMega):
         self.assertEqual(FichaMega.objects.get(empresa=self.empresa).categoria, categoria)
 
     def test_guardar_categoria_con_choque_en_ficha_nueva_responde_302_con_mensaje(self):
+        self.sin_ficha()
         categoria = CategoriaMega.objects.create(nombre='Comida', slug='comida')
         self.entrar()
         with mock.patch.object(FichaMega, 'save', side_effect=IntegrityError('duplicate key')):
@@ -908,6 +933,7 @@ class CarrerasTests(BaseMega):
         self.assertFalse(FichaMega.objects.filter(empresa=self.empresa).exists())
 
     def test_guardar_categoria_con_choque_en_ficha_existente_responde_302_con_mensaje(self):
+        self.sin_ficha()
         categoria = CategoriaMega.objects.create(nombre='Comida', slug='comida')
         FichaMega.objects.create(empresa=self.empresa)
         self.entrar()
@@ -919,6 +945,7 @@ class CarrerasTests(BaseMega):
         self.assertIsNone(FichaMega.objects.get(empresa=self.empresa).categoria)
 
     def test_guardar_categoria_ficha_creada_por_otro_en_el_mismo_instante(self):
+        self.sin_ficha()
         categoria = CategoriaMega.objects.create(nombre='Comida', slug='comida')
         self.entrar()
         original = FichaMega.objects.get_or_create
