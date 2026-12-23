@@ -5,9 +5,11 @@ El estado `FichaMega.activo` solo debe cambiar con `activacion.cambiar()`, que a
 """
 from contextlib import contextmanager
 from contextvars import ContextVar
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.functions import Lower
 from django.utils import timezone
@@ -187,6 +189,11 @@ class FichaMega(models.Model):
     categoria = models.ForeignKey(CategoriaMega, on_delete=models.SET_NULL, null=True, blank=True,
                                   related_name='fichas', verbose_name='Categoría')
     descripcion_corta = models.CharField('Descripción corta', max_length=120, blank=True)
+    # F5: ubicación del LOCAL (dato público del negocio, no del comprador). La edita su dueño; nada de esto es `activo`.
+    latitud = models.DecimalField('Latitud', max_digits=9, decimal_places=6, null=True, blank=True,
+                                  validators=[MinValueValidator(Decimal('-90')), MaxValueValidator(Decimal('90'))])
+    longitud = models.DecimalField('Longitud', max_digits=9, decimal_places=6, null=True, blank=True,
+                                   validators=[MinValueValidator(Decimal('-180')), MaxValueValidator(Decimal('180'))])
     actualizado_en = models.DateTimeField(auto_now=True)
 
     objects = FichaMegaQuerySet.as_manager()
@@ -194,6 +201,19 @@ class FichaMega(models.Model):
     class Meta:
         verbose_name = 'ficha del mega sistema'
         verbose_name_plural = 'fichas del mega sistema'
+        constraints = [
+            # La ubicación es el par completo o nada, y siempre dentro del mapa.
+            models.CheckConstraint(
+                name='ficha_mega_ubicacion_valida',
+                condition=(models.Q(latitud__isnull=True, longitud__isnull=True)
+                           | models.Q(latitud__isnull=False, longitud__isnull=False,
+                                      latitud__gte=-90, latitud__lte=90, longitud__gte=-180, longitud__lte=180)),
+            ),
+        ]
+
+    @property
+    def tiene_ubicacion(self):
+        return self.latitud is not None and self.longitud is not None
 
     def __str__(self):
         return f'Ficha de {self.empresa}'

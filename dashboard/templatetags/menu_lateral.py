@@ -54,6 +54,7 @@ PAGINAS = {
     'diseno_tienda': ('tienda', 'diseno_tienda'),
     'entrega_tienda': ('tienda', 'entrega_tienda'),
     'horarios_tienda': ('tienda', 'horarios_tienda'),
+    'negocio_mega_ubicacion': ('tienda', 'negocio_mega_ubicacion'),  # Mega sistema F5
     'cuentas_bancarias': ('tienda', 'cuentas_bancarias'),
     'lista_resenas': ('tienda', 'lista_resenas'),  # P3: reseñas de los clientes
     # Administración del software (superadmin)

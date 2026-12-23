@@ -12,7 +12,7 @@ from django.utils import timezone
 from resenas import servicio as resenas
 from usuarios.utils import es_superadmin
 
-from . import directorio, visitas
+from . import directorio, ubicacion, visitas
 from .models import AjustesMega, CategoriaMega
 
 
@@ -36,6 +36,9 @@ def _tarjeta(empresa, ahora):
     categoria = ficha.categoria if ficha.categoria and ficha.categoria.activa else None
     return {
         'empresa': empresa,
+        # F5: ubicación del LOCAL (dato público del negocio), con punto decimal, para ordenar en el navegador.
+        'lat': ubicacion.como_texto(ficha.latitud) if ficha.tiene_ubicacion else '',
+        'lng': ubicacion.como_texto(ficha.longitud) if ficha.tiene_ubicacion else '',
         'descripcion': ficha.descripcion_corta,
         'categoria': categoria,
         'estado_horario': directorio.estado_horario(empresa, ahora),
