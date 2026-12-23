@@ -4,6 +4,7 @@
 - `canjear_en_caja` es atómico: bloquea el cupón y sus productos (en orden de pk), valida todo y recién
   entonces descuenta el stock. Dos cajas a la vez nunca descuentan dos veces: la segunda ve «ya canjeado».
 - `cupon_para_pedido` + `canjear_en_pedido` (R2b) canjean en línea, en la MISMA transacción del pedido de la tienda.
+- `devolver_por_pedido` (R2d) devuelve al cliente el cupón usado en un pedido que se cancela; es idempotente.
 - Todo se busca SIEMPRE dentro de la empresa; un cupón de otra tienda responde igual que uno inexistente.
 - Nunca se escribe el token ni el código en la auditoría ni en los registros.
 """
@@ -327,3 +328,29 @@ def canjear_en_pedido(cupon, venta, descuento):
             {'canal': 'online', 'tipo': cupon.tipo, 'valor': str(cupon.valor), 'descuento': str(descuento),
              'pedido': venta.numero_factura})
     return cupon
+
+
+def devolver_por_pedido(venta):
+    """Devuelve al cliente el cupón que canjeó en línea en `venta`, que se canceló antes de entregarse (R2d).
+
+    El cupón vuelve a `disponible` con su vencimiento original; si ya venció, pasa a `vencido`. Solo toca cupones de la
+    MISMA empresa, canjeados en línea en ESTE pedido: nunca uno de caja, de otro pedido ni de otra tienda, y uno
+    anulado por el negocio no resucita. Es idempotente (el UPDATE exige `canjeado`) y audita sin token ni código.
+    Se llama dentro de la transacción de la cancelación (y es atómico por sí solo). Devuelve cuántos cupones cambió.
+    """
+    devueltos = 0
+    ahora = timezone.now()
+    filtro = dict(empresa=venta.empresa, venta=venta, estado='canjeado', canal_canje='online')
+    with transaction.atomic():
+        for cupon in Cupon.objects.select_for_update().filter(**filtro).order_by('pk'):
+            nuevo = 'disponible' if cupon.vence_en > ahora else 'vencido'
+            cambiados = Cupon.objects.filter(pk=cupon.pk, **filtro).update(
+                estado=nuevo, canjeado_en=None, canal_canje='', venta=None, canjeado_por=None)
+            if not cambiados:
+                continue
+            cupon.refresh_from_db()
+            auditar(venta.empresa, None, 'cupon_devuelto', cupon,
+                    f'Cupón devuelto por pedido cancelado: {cupon.descripcion}',
+                    {'pedido': venta.numero_factura, 'a': nuevo, 'tipo': cupon.tipo})
+            devueltos += 1
+    return devueltos

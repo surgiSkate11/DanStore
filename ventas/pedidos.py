@@ -682,6 +682,7 @@ def aplicar_accion_pedido(empresa, venta_id, accion, usuario, estado_actual=None
                 programar_aviso_pedido_pagado(venta)  # 4.3.0: después del commit, sin poder revertirlo
             if transicion.hasta == 'anulada':
                 referidos_servicio.al_anular_venta(venta)  # Referidos R1b (S6): cancelado, deja de contar
+                cupones_servicio.devolver_por_pedido(venta)  # Referidos R2d: el cupón usado vuelve al cliente
         # Lote 3c (S4): cada acción del panel deja constancia, en la misma transacción.
         datos_auditoria = {'de': estado_previo, 'a': venta.estado, 'stock': 'descontado' if retiene and not retenia else
                            'devuelto' if retenia and not retiene else 'sin cambios'}
