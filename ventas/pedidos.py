@@ -19,6 +19,7 @@ from django.http import Http404
 from django.utils import timezone
 
 from asistente.avisos import programar_aviso_pedido_pagado
+from cupones import servicio as cupones_servicio
 from referidos import servicio as referidos_servicio
 
 from .auditoria import auditar
@@ -278,7 +279,7 @@ def preparar_datos_de_cuenta(post, cuenta, empresa):
 
 
 @transaction.atomic
-def crear_pedido_tienda(empresa, datos, cantidades, clave_envio=None):
+def crear_pedido_tienda(empresa, datos, cantidades, clave_envio=None, cupon_id=None):
     """Crea el pedido de la tienda pública y devuelve la `Venta` (estado `pendiente_pago`, canal `tienda`).
 
     `datos` son los `cleaned_data` de `PedidoPublicoForm`; `cantidades` sale de `leer_cantidades`.
@@ -286,8 +287,20 @@ def crear_pedido_tienda(empresa, datos, cantidades, clave_envio=None):
     No descuenta stock: eso lo hace la confirmación del dueño (T5).
     `clave_envio` (UUID o None) es la clave que generó el navegador para este intento: se guarda en
     `Venta.token_envio` (único por empresa) para que un envío repetido no cree otro pedido.
+    `cupon_id` (R2b, S9) es el cupón de premio que la cuenta del pedido quiere aplicar: se valida y se canjea aquí, en
+    la misma transacción del pedido (el que llama la abre). Un descuento baja el subtotal; un cupón de productos suma
+    esos productos sin costo. Si el cupón no sirve, `PedidoRechazado({'cupon': [...]})` y no queda nada.
     """
-    productos = _productos_del_pedido(empresa, cantidades)
+    cupon, regalo = None, {}
+    if cupon_id:
+        try:
+            cupon = cupones_servicio.cupon_para_pedido(empresa, datos.get('cuenta_cliente'), cupon_id)
+            regalo = cupones_servicio.productos_del_cupon(cupon)
+        except cupones_servicio.CuponError as error:
+            raise PedidoRechazado({'cupon': [str(error)]})
+    pedidos = Counter(cantidades)
+    pedidos.update(regalo)  # el stock se revisa con lo que paga y lo que regala el cupón, juntos
+    productos = _productos_del_pedido(empresa, dict(pedidos))
     config = ConfiguracionFactura.obtener_configuracion(empresa.id)
     cedula = datos.get('cedula', '')
     cliente = _cliente_del_pedido(empresa, config, cedula, datos['nombre'], datos['telefono'])
@@ -311,6 +324,11 @@ def crear_pedido_tienda(empresa, datos, cantidades, clave_envio=None):
         cuenta_cliente=datos.get('cuenta_cliente'),
         token_envio=clave_envio,
     )
+    if cupon is not None:
+        subtotal = sum((productos[i].precio * n for i, n in cantidades.items()), Decimal('0'))
+        venta.descuento = cupones_servicio.descuento_para(cupon, subtotal)
+        venta.notas = f'Cupón aplicado: {cupon.descripcion}' + (
+            f' (descuento ${venta.descuento:.2f})' if venta.descuento else '')
     try:
         # El número de factura lo genera save(); la unicidad (empresa, número) se revisa al guardar.
         venta.full_clean(exclude=['numero_factura'])
@@ -321,6 +339,9 @@ def crear_pedido_tienda(empresa, datos, cantidades, clave_envio=None):
     DetalleVenta.objects.bulk_create([
         DetalleVenta(venta=venta, producto=productos[producto_id], precio_unitario=productos[producto_id].precio or 0)
         for producto_id in sorted(cantidades) for _ in range(cantidades[producto_id])
+    ] + [
+        DetalleVenta(venta=venta, producto=productos[producto_id], precio_unitario=0)  # regalo del cupón de productos
+        for producto_id in sorted(regalo) for _ in range(regalo[producto_id])
     ])
     try:
         venta.calcular_total()
@@ -333,6 +354,11 @@ def crear_pedido_tienda(empresa, datos, cantidades, clave_envio=None):
     # Lote 3c (S4): constancia del pedido, en la misma transacción que lo crea (lo hace el cliente: sin usuario).
     auditar(empresa, None, 'pedido_creado', venta, f'Pedido {venta.numero_factura} recibido en la tienda',
             {'total': str(venta.total), 'unidades': sum(cantidades.values())})
+    if cupon is not None:
+        try:
+            cupones_servicio.canjear_en_pedido(cupon, venta, venta.descuento)
+        except cupones_servicio.CuponError as error:
+            raise PedidoRechazado({'cupon': [str(error)]})
     return venta
 
 

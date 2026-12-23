@@ -3,6 +3,7 @@
 - `emitir` es idempotente por `origen_id`: llamarlo dos veces con el mismo id deja un solo cupón.
 - `canjear_en_caja` es atómico: bloquea el cupón y sus productos (en orden de pk), valida todo y recién
   entonces descuenta el stock. Dos cajas a la vez nunca descuentan dos veces: la segunda ve «ya canjeado».
+- `cupon_para_pedido` + `canjear_en_pedido` (R2b) canjean en línea, en la MISMA transacción del pedido de la tienda.
 - Todo se busca SIEMPRE dentro de la empresa; un cupón de otra tienda responde igual que uno inexistente.
 - Nunca se escribe el token ni el código en la auditoría ni en los registros.
 """
@@ -11,7 +12,7 @@ import re
 import secrets
 from collections import namedtuple
 from datetime import timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.core import signing
 from django.db import IntegrityError, transaction
@@ -28,6 +29,8 @@ MSG_QR_INVALIDO = 'Este QR no es válido. Prueba con el código corto de respald
 MSG_CANJEADO = 'Este cupón ya fue canjeado.'
 MSG_VENCIDO = 'Este cupón está vencido.'
 MSG_ANULADO = 'Este cupón fue anulado.'
+MSG_INGRESAR = 'Ingresa a tu cuenta para usar un cupón.'
+MAX_DIGITOS_ID = 9
 MAX_TEXTO = 600  # un QR firmado mide ~80 caracteres: más que esto es basura
 _TEXTO_CODIGO = re.compile(r'[A-Za-z0-9 \-]+')
 
@@ -251,3 +254,76 @@ def marcar_vencidos(empresa, ahora=None):
                     {'origen': cupon.origen, 'tipo': cupon.tipo})
             marcados += 1
     return marcados
+
+
+# ── Canje en línea (R2b, S9): el cupón del cliente aplicado al carrito de la tienda ───────────────────────────────
+
+def disponibles_de(empresa, cuenta):
+    """Los cupones que `cuenta` puede aplicar hoy en el carrito de ESTA empresa (disponibles y sin vencer)."""
+    if cuenta is None or cuenta.empresa_id != empresa.pk:
+        return Cupon.objects.none()
+    return (Cupon.objects.filter(empresa=empresa, cuenta=cuenta, estado='disponible', vence_en__gt=timezone.now())
+            .order_by('vence_en', 'pk'))
+
+
+def cupon_para_pedido(empresa, cuenta, cupon_id):
+    """Bloquea y valida el cupón que el cliente quiere aplicar a su pedido. Debe llamarse DENTRO de la transacción.
+
+    Solo sirve un cupón disponible, sin vencer, de ESTA empresa y de ESTA cuenta; el de otra persona o tienda responde
+    igual que uno inexistente. No cambia nada: el canje se confirma con `canjear_en_pedido`.
+    """
+    if cuenta is None:
+        raise CuponError(MSG_INGRESAR)
+    crudo = str(cupon_id or '').strip()
+    if not (crudo.isascii() and crudo.isdecimal() and len(crudo) <= MAX_DIGITOS_ID):
+        raise CuponError(MSG_NO_ENCONTRADO)
+    cupon = Cupon.objects.select_for_update().filter(pk=int(crudo), empresa=empresa, cuenta=cuenta).first()
+    if cupon is None or cuenta.empresa_id != empresa.pk:
+        raise CuponError(MSG_NO_ENCONTRADO)
+    if cupon.estado == 'canjeado':
+        raise CuponError(MSG_CANJEADO)
+    if cupon.estado == 'anulado':
+        raise CuponError(MSG_ANULADO)
+    if cupon.estado == 'vencido' or cupon.vence_en <= timezone.now():
+        raise CuponError(MSG_VENCIDO)
+    return cupon
+
+
+def productos_del_cupon(cupon):
+    """`{producto_id: cantidad}` de un cupón de productos ({} si es de descuento). `CuponError` si uno ya no existe."""
+    cantidades = {}
+    if cupon.tipo != 'productos':
+        return cantidades
+    for fila in cupon.productos.order_by('pk'):
+        if fila.producto_id is None:
+            raise CuponError(f'El producto «{fila.nombre}» de tu cupón ya no existe en el catálogo.')
+        cantidades[fila.producto_id] = cantidades.get(fila.producto_id, 0) + fila.cantidad
+    return cantidades
+
+
+def descuento_para(cupon, subtotal):
+    """Cuánto descuenta el cupón sobre `subtotal` (solo los productos que paga el cliente); nunca más que el subtotal."""
+    subtotal = Decimal(subtotal)
+    if cupon.tipo == 'descuento_fijo':
+        descuento = Decimal(cupon.valor)
+    elif cupon.tipo == 'descuento_pct':
+        descuento = subtotal * Decimal(cupon.valor) / Decimal(100)
+    else:
+        return Decimal('0.00')
+    return min(descuento, subtotal).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+
+def canjear_en_pedido(cupon, venta, descuento):
+    """Marca el cupón (ya validado y bloqueado por `cupon_para_pedido`) como canjeado en línea en `venta`.
+
+    El UPDATE es condicional (`estado='disponible'`): aunque la base no bloquee filas, un cupón nunca se canjea dos veces.
+    """
+    canjeados = Cupon.objects.filter(pk=cupon.pk, empresa=venta.empresa, estado='disponible').update(
+        estado='canjeado', canjeado_en=timezone.now(), canal_canje='online', venta=venta, canjeado_por=None)
+    if not canjeados:
+        raise CuponError(MSG_CANJEADO)
+    cupon.refresh_from_db()
+    auditar(venta.empresa, None, 'cupon_canjeado', cupon, f'Cupón canjeado en línea: {cupon.descripcion}',
+            {'canal': 'online', 'tipo': cupon.tipo, 'valor': str(cupon.valor), 'descuento': str(descuento),
+             'pedido': venta.numero_factura})
+    return cupon

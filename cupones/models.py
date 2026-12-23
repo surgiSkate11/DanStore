@@ -33,6 +33,9 @@ class Cupon(models.Model):
     canjeado_en = models.DateTimeField(null=True, blank=True)
     canjeado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     canal_canje = models.CharField(max_length=10, choices=CANALES, blank=True, default='')
+    # R2b (S9): el pedido de la tienda en el que se canjeó en línea (vacío si se canjeó en caja o sigue disponible).
+    venta = models.ForeignKey('ventas.Venta', on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name='cupones_canjeados')
     anulado_motivo = models.CharField(max_length=200, blank=True, default='')
     recordatorios_enviados = models.PositiveSmallIntegerField(default=0)
     ultimo_recordatorio_en = models.DateTimeField(null=True, blank=True)
