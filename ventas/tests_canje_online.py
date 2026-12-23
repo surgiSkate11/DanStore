@@ -113,8 +113,7 @@ class DescuentoPorTipoTests(CanjeBase):
         self.assertContains(pagina, 'Descuento')
         self.assertContains(pagina, '-$5.00')
         self.assertContains(pagina, 'Premio Amigo Fiel')
-        self.assertIn('Premio Amigo Fiel', venta.notas)
-        self.assertIn('Cupón aplicado', venta.notas)
+        self.assertEqual(venta.notas, '')  # el cupón se muestra como línea propia, no dentro de las notas
 
     def test_la_auditoria_del_canje_no_lleva_token_ni_codigo(self):
         cupon = self.cupon(valor=5)

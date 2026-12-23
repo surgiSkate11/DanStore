@@ -73,6 +73,12 @@ class Cupon(models.Model):
         return dict(self.ESTADOS)[self.estado_efectivo]
 
     @property
+    def codigo_enmascarado(self):
+        """El código corto tapado salvo sus 2 últimas letras: sirve para reconocer el cupón sin revelarlo. Nunca el token."""
+        codigo = self.codigo_corto or ''
+        return '•' * max(len(codigo) - 2, 0) + codigo[-2:]
+
+    @property
     def payload_qr(self):
         """Lo que va dentro del QR: solo el token, firmado. Sin nombres, precios ni datos personales."""
         return signing.dumps({'t': self.token}, salt=SAL_QR, compress=False)

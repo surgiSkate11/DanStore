@@ -1,0 +1,2 @@
+{# Una línea con el cupón canjeado en línea: descripción, descuento o premio y el código tapado (nunca el token). #}
+{{ cupon.descripcion }}{% if cupon.tipo == 'productos' %} · Premio: {% for p in cupon.productos.all %}{{ p.cantidad }} × {{ p.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %} · −${{ venta.descuento|floatformat:2 }}{% endif %} · código {{ cupon.codigo_enmascarado }}

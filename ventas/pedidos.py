@@ -326,9 +326,8 @@ def crear_pedido_tienda(empresa, datos, cantidades, clave_envio=None, cupon_id=N
     )
     if cupon is not None:
         subtotal = sum((productos[i].precio * n for i, n in cantidades.items()), Decimal('0'))
+        # El cupón ya no se copia a `notas`: el panel y la página del pedido lo leen de `cupones_canjeados`.
         venta.descuento = cupones_servicio.descuento_para(cupon, subtotal)
-        venta.notas = f'Cupón aplicado: {cupon.descripcion}' + (
-            f' (descuento ${venta.descuento:.2f})' if venta.descuento else '')
     try:
         # El número de factura lo genera save(); la unicidad (empresa, número) se revisa al guardar.
         venta.full_clean(exclude=['numero_factura'])

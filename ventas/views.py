@@ -629,6 +629,8 @@ def detalle_venta(request, venta_id):
     )
     return render(request, 'ventas/detalle_venta.html', {
         'venta': venta,
+        # Cupón canjeado en línea en este pedido (solo de esta empresa).
+        'cupones_aplicados': venta.cupones_canjeados.filter(empresa=request.empresa).prefetch_related('productos'),
         # Solo recién guardada (crear_venta redirige con ?nueva=1): muestra el panel de acciones rápidas.
         'es_venta_nueva': request.GET.get('nueva') == '1',
         # Revisión GGA: el consumidor final no tiene ficha propia (se excluye de Clientes): sin enlace roto.
