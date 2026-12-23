@@ -47,7 +47,7 @@ from empresas.models import (
 )
 from productos.models import Producto
 from tiendita_project.subidas import validar_adjunto_ticket
-from tiendita_project.utils import form_errors_to_messages
+from tiendita_project.utils import form_errors_to_messages, sin_nul
 from usuarios.models import ModuloSaaS, RolEmpresa
 from usuarios.utils import es_superadmin
 from ventas.models import ESTADOS_COBRADOS, ComprobantePago, Venta, DetalleVenta
@@ -870,7 +870,7 @@ def saas_listar_registros(request, app_label, model_name):
         messages.error(request, "El módulo o tabla solicitada no existe.")
         return redirect('saas_control_panel')
 
-    query = request.GET.get('q', '').strip()
+    query = sin_nul(request.GET.get('q', '')).strip()
     
     # Buscador Mágico: Busca en todos los campos de texto
     if query:

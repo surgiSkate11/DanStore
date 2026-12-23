@@ -19,7 +19,7 @@ from .forms import ProductoForm
 from empresas.forms import MENSAJE_UMBRAL_STOCK, UmbralStockBajoForm
 from empresas.mixins import requiere_modulo
 from tiendita_project.subidas import renombrar_con_extension, validar_imagen
-from tiendita_project.utils import form_errors_to_messages
+from tiendita_project.utils import form_errors_to_messages, sin_nul
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +52,7 @@ def lista_productos(request):
 
     # ── FILTROS ───────────────────────────────────────────────────────────────
     # Categoría libre
-    categoria = request.GET.get('categoria', '').strip()
+    categoria = sin_nul(request.GET.get('categoria', '')).strip()
     if categoria:
         productos = productos.filter(categoria__icontains=categoria)
 
@@ -67,7 +67,7 @@ def lista_productos(request):
         productos = productos.filter(estado=estado)
 
     # Búsqueda general sin acentos y por palabras para tolerar consultas parciales.
-    busqueda = request.GET.get('busqueda', '').strip()
+    busqueda = sin_nul(request.GET.get('busqueda', '')).strip()
     if busqueda:
         terminos = normalizar_busqueda(busqueda).split()
         for termino in terminos:
@@ -332,7 +332,7 @@ def get_categorias_sugeridas(request):
     AJAX — devuelve las categorías existentes para autocompletar.
     Reemplaza get_rangos_edad que era específico de ropa.
     """
-    q = request.GET.get('q', '').strip()
+    q = sin_nul(request.GET.get('q', '')).strip()
     categorias = (
         Producto.objects.filter(empresa=request.empresa).exclude(categoria='')
         .filter(categoria__icontains=q)
