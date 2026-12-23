@@ -63,6 +63,9 @@
             {% if venta.descuento %}
             <tr class="desglose"><td>Descuento</td><td>-${{ venta.descuento|floatformat:"2u" }}</td></tr>
             {% endif %}
+            {% for cupon in venta.cupones_canjeados.all %}
+            <tr class="desglose"><td colspan="2">Cupón aplicado: {{ cupon.descripcion }}</td></tr>
+            {% endfor %}
             <tr class="desglose"><td>IVA ({{ venta.porcentaje_iva|floatformat:"-2u" }}%)</td><td>${{ venta.iva|floatformat:"2u" }}</td></tr>
             {% if venta.envio %}
             <tr class="desglose"><td>Envío</td><td>${{ venta.envio|floatformat:"2u" }}</td></tr>

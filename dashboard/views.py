@@ -39,6 +39,7 @@ from empresas.mixins import requiere_modulo
 from clientes.cuentas import cuenta_de_la_sesion
 from empresas.models import AjustesTienda, ZonaEnvio
 from empresas.modulos import empresa_tiene_modulo, tienda_abierta, modulos_del_plan
+from megasistema import visitas as visitas_tienda
 from empresas.configuracion_inicial import estado_configuracion
 from empresas.models import (
     Empresa, SuscripcionEmpresa, Plan, Ticket, MensajeTicket, ConfiguracionSaaS, ComprobantePagoSuscripcion,
@@ -1512,6 +1513,11 @@ def tienda_publica(request, slug):
         
     if suspendida:
         return render(request, 'dashboard/tienda_publica.html', {'empresa': empresa, 'suspendida': True})
+
+    try:  # Mega sistema F4: visita a la tienda propia (sin IP, una por sesión y día); nunca rompe la tienda
+        visitas_tienda.registrar(request, empresa, 'directo')
+    except Exception:
+        logger.exception('No se pudo contar la visita de la tienda %s', empresa.pk)
 
     # OPTIMIZACIÓN: Obtener todos los productos y ordenar para que los disponibles salgan primero
     productos = Producto.objects.filter(empresa=empresa).select_related('tipo_producto').order_by('estado', '-creado_en')

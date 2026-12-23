@@ -72,8 +72,11 @@ def _pedido_con_clave(empresa, clave, cuenta):
     return Venta.objects.filter(empresa=empresa, canal='tienda', token_envio=clave, cuenta_cliente=cuenta).first()
 
 
-def _respuesta_pedido(request, venta, status):
-    """Respuesta JSON de un pedido recién creado (o repetido): la confirmación se queda en la página (sin WhatsApp)."""
+def _respuesta_pedido(request, venta, status, url_credenciales=''):
+    """Respuesta JSON de un pedido recién creado (o repetido): la confirmación se queda en la página (sin WhatsApp).
+
+    `url_credenciales` (R2c) solo viaja cuando el mega sistema pide ingresar con la cuenta que el negocio ya tenía.
+    """
     empresa = venta.empresa
     respuesta = {
         'ok': True,
@@ -85,6 +88,8 @@ def _respuesta_pedido(request, venta, status):
         # Tienda T3c: el invitado puede guardar sus datos; solo este navegador (token en la sesión) liga el pedido.
         recordar_pedido_invitado(request, empresa, venta.token)
         respuesta['guardar_url'] = f"{reverse('tienda_registro', args=[empresa.slug])}?pedido={venta.token}"
+    if url_credenciales:
+        respuesta['url_credenciales'] = url_credenciales
     return JsonResponse(respuesta, status=status)
 
 
@@ -169,10 +174,16 @@ def pedido_crear(request, slug):
 
     try:
         with transaction.atomic():  # si el pedido se rechaza, la dirección tampoco queda guardada
-            venta = crear_pedido_tienda(empresa, datos, cantidades, clave_envio=clave)
+            # R2b (S9): el cupón se valida y se canjea en esta misma transacción; si algo falla, no se gasta.
+            venta = crear_pedido_tienda(empresa, datos, cantidades, clave_envio=clave,
+                                        cupon_id=request.POST.get('cupon'))
             if nueva_direccion is not None:
                 _guardar_direccion(cuenta, nueva_direccion)
     except PedidoRechazado as rechazo:
+        # Dos envíos a la vez con la misma clave: el segundo ve el cupón ya gastado por el pedido del primero.
+        repetido = _pedido_con_clave(empresa, clave, cuenta) if 'cupon' in rechazo.errores else None
+        if repetido is not None:
+            return _respuesta_pedido(request, repetido, 200)
         return _rechazo(rechazo.errores)
     except IntegrityError:
         # Dos envíos con la misma clave a la vez: gana el primero que confirma y el otro recibe su pedido.
@@ -181,7 +192,11 @@ def pedido_crear(request, slug):
             raise
         return _respuesta_pedido(request, repetido, 200)
 
-    return _respuesta_pedido(request, venta, 201)
+    # R2c (L14): si el comprador entró con su cuenta global y marcó la casilla, se enlaza con el negocio. Nunca lanza.
+    from megasistema import enlace
+    resultado = enlace.enlazar_desde_pedido(request, venta)
+    url_credenciales = resultado.url_credenciales if resultado.estado == enlace.REQUIERE_CREDENCIALES else ''
+    return _respuesta_pedido(request, venta, 201, url_credenciales)
 
 
 def _pedido_de_la_tienda(slug, token):

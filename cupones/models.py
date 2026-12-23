@@ -33,9 +33,14 @@ class Cupon(models.Model):
     canjeado_en = models.DateTimeField(null=True, blank=True)
     canjeado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     canal_canje = models.CharField(max_length=10, choices=CANALES, blank=True, default='')
+    # R2b (S9): el pedido de la tienda en el que se canjeó en línea (vacío si se canjeó en caja o sigue disponible).
+    venta = models.ForeignKey('ventas.Venta', on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name='cupones_canjeados')
     anulado_motivo = models.CharField(max_length=200, blank=True, default='')
     recordatorios_enviados = models.PositiveSmallIntegerField(default=0)
     ultimo_recordatorio_en = models.DateTimeField(null=True, blank=True)
+    # R2a (S10): cuándo vio el cliente el aviso «Ganaste un premio» en Mi cuenta (se muestra una sola vez).
+    aviso_visto_en = models.DateTimeField(null=True, blank=True)
     # Clave externa genérica para emitir una sola vez, p. ej. «referido:<nivel>:<ciclo>». Vacía en los manuales.
     origen_id = models.CharField(max_length=120, blank=True, default='')
     token = EncryptedTextField()

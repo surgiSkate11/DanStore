@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-{% load color_marca resenas_tienda %}
+{% load color_marca resenas_tienda cupones_carrito megasistema_enlace %}
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -1590,8 +1590,23 @@
                     <option value="efectivo">Efectivo al retirar</option>
                 </select>
             </div>
+            {% cupones_para_carrito empresa cuenta_cliente as cupones_online %}
+            {% if cupones_online %}
+            {# R2b (S9): premios disponibles de esta cuenta; el servidor vuelve a validar el cupón y aplica el descuento #}
+            <div id="pedCuponWrap">
+                <label for="pedCupon">Cupón de premio</label>
+                <select id="pedCupon" name="cupon">
+                    <option value="" data-tipo="" data-valor="0">No usar cupón</option>
+                    {% for c in cupones_online %}<option value="{{ c.pk }}" data-tipo="{{ c.tipo }}" data-valor="{{ c.valor|floatformat:'2u' }}">{{ c.descripcion }} · vence {{ c.vence_en|date:'d/m/Y' }}</option>{% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            {# R2c (L14): casilla «compartir con el negocio» del mega sistema; dentro del formulario viaja en el FormData #}
+            {% casilla_enlace_negocio empresa %}
             <div class="order-summary" id="orderSummary" data-iva="{{ porcentaje_iva|floatformat:'2u' }}">
                 <div><span>Subtotal</span><span id="sumSubtotal">$0.00</span></div>
+                <div id="sumDescuentoFila" hidden><span>Descuento por cupón</span><span id="sumDescuento">-$0.00</span></div>
+                <div id="sumCuponProductos" hidden><span>Cupón: productos incluidos sin costo</span><span></span></div>
                 <div><span>IVA (<span id="sumIvaPct">{{ porcentaje_iva|floatformat:'-2u' }}</span>%)</span><span id="sumIva">$0.00</span></div>
                 <div id="sumEnvioFila" hidden><span>Envío</span><span id="sumEnvio">$0.00</span></div>
                 <div class="order-total"><span>Total</span><span id="sumTotal">$0.00</span></div>
@@ -1616,6 +1631,10 @@
         <a class="btn-checkout" id="doneLink" href="#"><i class="bi bi-receipt"></i> Ver mi pedido</a>
         <a class="btn-checkout btn-secondary-checkout" id="doneGuardar" href="#" hidden>
             <i class="bi bi-person-plus"></i> Guardar mis datos para la próxima
+        </a>
+        {# R2c (L14): el negocio ya tiene una cuenta con tu correo: ingresa con sus datos para vincularla #}
+        <a class="btn-checkout btn-secondary-checkout" id="doneCredenciales" href="#" hidden>
+            <i class="bi bi-link-45deg"></i> Ya tienes cuenta en este negocio: ingresa para vincularla
         </a>
     </div>
 </aside>
@@ -1921,7 +1940,16 @@
     function updateOrderSummary() {
         const sub = Math.round(getCartTotal() * 100) / 100;
         const pct = parseFloat($('orderSummary').dataset.iva) || 0;
-        const iva = Math.round(sub * pct) / 100;
+        // R2b: el cupón elegido (solo una estimación; el servidor calcula el descuento real).
+        const cupon = $('pedCupon') ? $('pedCupon').selectedOptions[0] : null;
+        const tipoCupon = cupon ? cupon.dataset.tipo : '';
+        const valorCupon = cupon ? (parseFloat(cupon.dataset.valor) || 0) : 0;
+        let desc = tipoCupon === 'descuento_fijo' ? valorCupon : (tipoCupon === 'descuento_pct' ? sub * valorCupon / 100 : 0);
+        desc = Math.min(Math.round(desc * 100) / 100, sub);
+        $('sumDescuentoFila').hidden = desc <= 0;
+        $('sumDescuento').textContent = '-' + money(desc);
+        $('sumCuponProductos').hidden = tipoCupon !== 'productos';
+        const iva = Math.round((sub - desc) * pct) / 100;
         $('sumSubtotal').textContent = money(sub);
         $('sumIva').textContent = money(iva);
         // Tienda T4a: el total que ve el cliente ya incluye el envío de su zona.
@@ -1930,8 +1958,9 @@
         const envio = domicilio && opcion ? (parseFloat(opcion.dataset.zonaCosto) || 0) : 0;
         $('sumEnvioFila').hidden = !domicilio;
         $('sumEnvio').textContent = money(envio);
-        $('sumTotal').textContent = money(sub + iva + envio);
+        $('sumTotal').textContent = money(sub - desc + iva + envio);
     }
+    if ($('pedCupon')) $('pedCupon').addEventListener('change', updateOrderSummary);
 
     function pad(n) { return String(n).padStart(2, '0'); }
     function fechaLocal(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
@@ -2002,10 +2031,22 @@
         const guardarUrl = typeof body.guardar_url === 'string' && body.guardar_url.startsWith('/') && !body.guardar_url.startsWith('//') ? body.guardar_url : '';
         guardar.hidden = !guardarUrl;
         if (guardarUrl) guardar.href = guardarUrl;
+        // R2c: solo rutas de esta misma tienda (nunca una dirección externa).
+        const credenciales = $('doneCredenciales');
+        const credencialesUrl = typeof body.url_credenciales === 'string' && body.url_credenciales.startsWith('/') && !body.url_credenciales.startsWith('//') ? body.url_credenciales : '';
+        credenciales.hidden = !credencialesUrl;
+        if (credencialesUrl) credenciales.href = credencialesUrl;
         claveEnvio = nuevaClaveEnvio();
         state.cart = {};
         renderCart();
+        // R2b: el cupón usado ya no se ofrece (el servidor lo canjeó una sola vez).
+        const cuponUsado = $('pedCupon');
+        if (cuponUsado && cuponUsado.value) {
+            const usada = Array.from(cuponUsado.options).find(o => o.value === cuponUsado.value);
+            if (usada) usada.remove();
+        }
         orderForm.reset();
+        if (cuponUsado && cuponUsado.options.length <= 1) $('pedCuponWrap').hidden = true;
         syncEntrega();
         syncCuando();
         cartDrawer.classList.remove('checkout-mode');

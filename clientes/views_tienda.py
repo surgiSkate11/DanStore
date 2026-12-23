@@ -144,9 +144,12 @@ def tienda_mi_cuenta(request, slug):
                 cerrar_sesion(request, empresa)
                 return _destino(empresa)
         return redirect('tienda_mi_cuenta', slug=empresa.slug)
-    from referidos.servicio import panel_de_invitacion  # Referidos R1b: su enlace, QR y botón de WhatsApp
+    from referidos.mi_cuenta import datos_de_mi_cuenta  # Referidos R1b/R2a: Mis referidos, Mis premios y su aviso
+    referidos = datos_de_mi_cuenta(request, empresa, cuenta)
+    for aviso in referidos.pop('avisos', []):
+        messages.success(request, aviso)  # «¡Ganaste un premio!»: se muestra una sola vez
     return render(request, 'tienda/mi_cuenta.html', {
-        'empresa': empresa, 'cuenta': cuenta, 'invitacion': panel_de_invitacion(request, empresa, cuenta),
+        'empresa': empresa, 'cuenta': cuenta, 'referidos': referidos,
         'promociones': privacidad.promociones_vigentes(cuenta)})
 
 

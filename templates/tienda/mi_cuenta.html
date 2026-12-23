@@ -37,7 +37,12 @@
         .casilla input { width: 1.2rem; height: 1.2rem; flex: none; }
         .boton { display: block; margin-top: .75rem; padding: .8rem; border-radius: 12px; text-align: center;
                  font-weight: 700; color: #fff; background: #1f9d55; text-decoration: none; }
-        #qr_referido { display: flex; justify-content: center; margin-top: 1rem; }
+        #qr_referido, .qr-premio { display: flex; justify-content: center; margin-top: 1rem; }
+        .nivel, .premio { border: 1px solid var(--border); border-radius: 12px; padding: .7rem .85rem; margin-top: .75rem; }
+        .nivel .sub, .premio .sub { margin: .3rem 0 0; }
+        .barra { height: .5rem; border-radius: 999px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
+        .barra span { display: block; height: 100%; background: var(--brand); }
+        details.canje summary { cursor: pointer; font-weight: 700; color: var(--brand); margin-top: .5rem; }
         button { width: 100%; margin-top: 1rem; padding: .8rem; border: 0; border-radius: 12px; font-size: 1rem;
                  font-weight: 700; color: #fff; background: var(--brand); cursor: pointer; }
         .alterna { margin-top: 1.25rem; text-align: center; font-size: .9rem; }
@@ -117,14 +122,69 @@
         <button type="submit">Guardar</button>
     </form>
 
-    {% if invitacion %}
-    <h2>Invita a tus amigos</h2>
+    {% if referidos.mostrar_referidos %}
+    <h2>Mis referidos</h2>
+    {% if referidos.invitacion %}
     <p class="sub">Comparte tu enlace personal: cuando tus amigos se registren y verifiquen su cuenta, ganas premios.</p>
-    <input type="text" id="enlace_referido" value="{{ invitacion.enlace }}" readonly onclick="this.select()" aria-label="Tu enlace de invitación">
-    <a class="boton" href="{{ invitacion.whatsapp }}" target="_blank" rel="noopener">Compartir por WhatsApp</a>
+    <input type="text" id="enlace_referido" value="{{ referidos.invitacion.enlace }}" readonly onclick="this.select()" aria-label="Tu enlace de invitación">
+    <a class="boton" href="{{ referidos.invitacion.whatsapp }}" target="_blank" rel="noopener">Compartir por WhatsApp</a>
     <div id="qr_referido" aria-label="Código QR de tu enlace"></div>
+    {% endif %}
+    {% for nivel in referidos.niveles %}
+    <div class="nivel">
+        <div><strong>{{ nivel.nombre }}</strong>
+            <span class="estado {% if nivel.logrado %}si{% else %}no{% endif %}">{% if nivel.logrado %}Logrado{% else %}Pendiente{% endif %}</span></div>
+        <p class="sub">{{ nivel.vista_previa }}</p>
+        <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ nivel.porcentaje }}" aria-label="Avance de {{ nivel.nombre }}"><span style="width: {{ nivel.porcentaje }}%"></span></div>
+        <p class="sub">{{ nivel.avance }} de {{ nivel.meta }}{% if nivel.repetible and nivel.ganados %} · Premios ganados: {{ nivel.ganados }}{% endif %}</p>
+    </div>
+    {% endfor %}
+    {% if referidos.en_revision %}<p class="sub">En revisión: {{ referidos.en_revision }}</p>{% endif %}
+    {% endif %}
+
+    {% if referidos.mostrar_premios %}
+    <h2>Mis premios</h2>
+    {% for premio in referidos.premios %}
+    <div class="premio">
+        <div><strong>{{ premio.descripcion }}</strong>
+            <span class="estado {% if premio.es_disponible %}si{% else %}no{% endif %}">{{ premio.estado_texto }}</span></div>
+        {% if premio.estado == 'canjeado' %}
+        <p class="sub">Canjeado el {{ premio.canjeado_en|date:'d/m/Y' }}</p>
+        {% elif premio.estado != 'anulado' %}
+        <p class="sub">Vence el {{ premio.vence_en|date:'d/m/Y' }}</p>
+        {% endif %}
+        {% if premio.es_disponible %}
+        <details class="canje">
+            <summary>Canjear en el local</summary>
+            <p class="sub">Muestra este código QR en la caja. Es de un solo uso.</p>
+            <div class="qr-premio" data-qr="{{ premio.payload_qr }}" role="img" aria-label="Código QR de tu premio"></div>
+            <p class="sub">¿No lo puede leer? Dicta este código. Código de respaldo: <strong>{{ premio.codigo_corto }}</strong></p>
+        </details>
+        {% endif %}
+    </div>
+    {% empty %}
+    <p class="sub">Todavía no tienes premios. Invita a tus amigos para ganarlos.</p>
+    {% endfor %}
+    {% endif %}
+
+    {% if referidos.invitacion or referidos.premios %}
     <script src="{% static 'vendor/qrcodejs-1.0.0/qrcode.min.js' %}"></script>
-    <script>new QRCode(document.getElementById('qr_referido'), {text: document.getElementById('enlace_referido').value, width: 160, height: 160});</script>
+    <script>
+        (function () {
+            var enlace = document.getElementById('enlace_referido');
+            if (enlace) { new QRCode(document.getElementById('qr_referido'), {text: enlace.value, width: 160, height: 160}); }
+            // El QR de cada premio se dibuja al abrir su área: el servidor valida el token firmado al canjear.
+            document.querySelectorAll('details.canje').forEach(function (area) {
+                area.addEventListener('toggle', function () {
+                    var destino = area.querySelector('.qr-premio');
+                    if (area.open && destino && !destino.hasChildNodes()) {
+                        new QRCode(destino, {text: destino.getAttribute('data-qr'), width: 200, height: 200,
+                                             correctLevel: QRCode.CorrectLevel.M});
+                    }
+                });
+            });
+        })();
+    </script>
     {% endif %}
 
     <h2>Mis datos personales</h2>

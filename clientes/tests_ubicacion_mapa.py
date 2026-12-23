@@ -153,6 +153,12 @@ class ArchivosEstaticosTests(Base):
         self.assertIn('No diste permiso', js)
         self.assertIn('no permite obtener la ubicación', js)
 
+    def test_el_aviso_al_quitar_el_pin_sirve_para_cualquier_pantalla(self):
+        # El mapa también lo usa la pantalla del negocio: el aviso no habla de «la dirección».
+        js = leer_estatico('js/mapa_direccion.js')
+        self.assertIn("'Ubicación quitada. Se guardará sin ubicación en el mapa.'", js)
+        self.assertNotIn('La dirección se guardará sin ubicación', js)
+
     def test_los_controles_del_mapa_tienen_textos_en_espanol(self):
         js = leer_estatico('js/mapa_direccion.js')
         # Leaflet trae «Zoom in», «Zoom out» y «Marker» en inglés si no se le pasan los textos.

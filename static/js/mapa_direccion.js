@@ -24,7 +24,7 @@
         buscando: 'Buscando tu ubicación…',
         listo: 'Ubicación marcada. Puedes mover el pin para ajustarla.',
         marcada: 'Ubicación marcada.',
-        quitada: 'Ubicación quitada. La dirección se guardará sin ubicación en el mapa.',
+        quitada: 'Ubicación quitada. Se guardará sin ubicación en el mapa.',
         denegado: 'No diste permiso para usar tu ubicación. Puedes marcarla en el mapa o escribir las coordenadas.',
         noDisponible: 'No pudimos determinar tu ubicación. Márcala en el mapa o escribe las coordenadas.',
         tiempo: 'Tardó demasiado en encontrar tu ubicación. Inténtalo de nuevo o márcala en el mapa.',
