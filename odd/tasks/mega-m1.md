@@ -35,7 +35,7 @@ Rama `feat/mega-m1` (worktree `.worktrees/mega-m1`) desde `integracion/fase-clie
 - T9 · S11 · F7 vínculo con CuentaCliente y «Mis pedidos» global · worker · commit: baf7da6.
 - T10 · S11 · F8 derechos: descargar, eliminar (anonimiza), desvincular, revocar promociones · worker · commit: 0a58f63.
 - T11 · S11 · verificación independiente (Risk: item 2 y 1) y revisión nativa del bloque F6–F8 · verify.
-- T12 · S12 · F5 cercanía (ubicación del negocio, orden por distancia en el navegador, bloqueo por ubicación) · worker · commit: ver L19.
+- T12 · S12 · F5 cercanía (ubicación del negocio, orden por distancia en el navegador, bloqueo por ubicación) · worker · commit: 39c47ba.
 
 ## Log
 
@@ -58,3 +58,4 @@ Rama `feat/mega-m1` (worktree `.worktrees/mega-m1`) desde `integracion/fase-clie
 - L17: Arreglo 56c8a76 aprobado por la revisión nativa (review-bcdf75e54d0c40c7). Endurecimiento: evidencia de consentimiento conservada al borrar negocio o cuenta (SET_NULL + copia de nombre/slug del negocio, consentimiento PROTECT, señal que revoca al borrar la CuentaCliente; migración 0006 con RunPython), contraseñas con strip=False, cuenta inactiva no se liga ni reactiva, límite por comprador anónimo por IP, saludo genérico en el correo de verificación, constante propia para eliminar. En PostgreSQL falló select_for_update con select_related sobre la FK ahora nulable (enlace.revocar): se usa of=(self). 533 pruebas de megasistema OK en SQLite y PostgreSQL.
 - L18: Commit 9c1d300 aprobado por la revisión nativa (review-fc0047078da03eb8); merge de integracion/fase-cliente 3e3e961 (1e8fa26). F6–F8 integrados en 5a65b14; el gancho del checkout lo conecta la sesión 07c5 con R2. Merge de 5a65b14 antes de F5.
 - L19: F5: FichaMega.latitud/longitud (migración 0007, CHECK de par completo y rango), pantalla del dueño /negocio/mega/ubicacion/ (requiere_modulo tienda editar, solo request.empresa) con el Leaflet de P2, /explorar/ con data-lat/data-lng y static/megasistema/cercania.js (GPS solo tras el clic, haversine en el navegador, nada se envía ni se guarda; sin ubicación al final; solo reordena la página visible). faltantes y alertas incluyen ubicación. 603 pruebas de megasistema OK.
+- L20: Dato del dueño (vía coordinadora, correlación 74859be51d7c4bb494b5a9333f2e0fb8): «responsable del tratamiento = «Danova», correo mentemaestra.danova@gmail.com, ciudad Milagro (Ecuador)». Reemplaza «pendiente de designar» en privacidad.html, commit aparte, con prueba. VERSION_TEXTOS sin cambio (textos aún no publicados: registro cerrado).

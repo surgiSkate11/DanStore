@@ -627,7 +627,14 @@ class TextosLegalesF8Tests(DerechosBase):
         for texto in ('nombre, correo y teléfono', 'descargar', 'eliminar', 'desvincular', 'revocar',
                       'promociones', 'solo si tú lo autorizas', 'conserva'):
             self.assertIn(texto, minusculas, texto)
-        self.assertIn('Responsable del tratamiento: pendiente de designar', html)
+        self.assertNotIn('pendiente de designar', html)
+
+    def test_la_privacidad_muestra_al_responsable_del_tratamiento(self):
+        html = self.client.get(reverse('explorar_privacidad')).content.decode()
+        self.assertIn('Responsable del tratamiento: Danova', html)
+        self.assertIn('mentemaestra.danova@gmail.com', html)
+        self.assertIn('Milagro (Ecuador)', html)
+        self.assertIn('href="mailto:mentemaestra.danova@gmail.com"', html)
 
     def test_los_terminos_mencionan_el_enlace_con_negocios(self):
         html = self.client.get(reverse('explorar_terminos')).content.decode().lower()
