@@ -61,6 +61,8 @@ def desenlazar(request, slug):
         if request.POST.get('confirmo') == 'on':
             if enlace.revocar(comprador, vinculo):
                 messages.success(request, f'Desvinculaste {empresa.nombre}. Ya no verás sus pedidos en tu cuenta.')
+            else:  # otro envío u otra pestaña lo desvinculó antes: no se calla
+                messages.info(request, 'Este negocio ya estaba desvinculado.')
             return redirect('comprador_cuenta')
         return _pagina(request, 'megasistema/comprador/desenlazar.html', empresa=empresa,
                        error=MENSAJE_FALTA_CONFIRMAR_DESVINCULO)

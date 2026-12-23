@@ -47,7 +47,7 @@
                 <h2 class="fs-5 fw-bold mb-1" id="mega-registro-titulo">
                     <span class="badge rounded-pill {% if registro_abierto %}text-bg-success{% else %}text-bg-secondary{% endif %}">{% if registro_abierto %}Registro de compradores abierto{% else %}Registro de compradores cerrado{% endif %}</span>
                 </h2>
-                <p class="text-muted small mb-0">{% if registro_abierto %}Cualquier persona puede crear su cuenta de comprador en /explorar/cuenta/. Al cerrarlo vuelve a verlo solo el superadmin.{% else %}La cuenta de comprador (/explorar/cuenta/) está apagada: solo el superadmin la ve, como vista previa, hasta que abras el registro.{% endif %} Cada cambio queda en el historial con quién, cuándo y motivo.</p>
+                <p class="text-muted small mb-0">{% if registro_abierto %}Cualquier persona puede crear su cuenta de comprador en /explorar/cuenta/registro/. Cerrarlo solo frena el alta de cuentas nuevas: quienes ya tienen cuenta siguen ingresando y ejerciendo sus derechos (ver sus pedidos, descargar sus datos, desvincular negocios y eliminar su cuenta).{% else %}El alta de cuentas nuevas está apagada: solo el superadmin ve el registro, como vista previa, hasta que lo abras. Es un cierre solo del alta: quienes ya tienen cuenta siguen ingresando y ejerciendo sus derechos.{% endif %} Cada cambio queda en el historial con quién, cuándo y motivo.</p>
             </div>
             <form method="post" action="{% url 'mega_registro' %}" class="d-flex flex-column flex-sm-row gap-2 align-items-sm-end">
                 {% csrf_token %}

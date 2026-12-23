@@ -69,10 +69,11 @@ def registro(request):
     if request.method == 'POST' and form.is_valid():
         datos = form.cleaned_data
         puede_enviar = compradores.puede_enviar_codigo(datos['email'])
-        comprador = compradores.registrar(datos['nombre'], datos['email'], datos['telefono'], datos['password'])
+        comprador = compradores.iniciar_registro(datos['email'])
         if comprador is not None and puede_enviar:
-            codigos.enviar_codigo(comprador)  # un fallo del correo no rompe nada: se pide otro en la página siguiente
-        compradores.recordar_pendiente(request, datos['email'])
+            codigos.enviar_codigo(comprador, datos['nombre'])  # un fallo del correo se arregla pidiendo otro código
+        # Lo que escribió queda en SU navegador y se guarda al verificar; un segundo registro del mismo correo no lo pisa.
+        compradores.recordar_registro(request, datos)
         messages.success(request, MENSAJE_REGISTRO)
         return redirect('comprador_verificar')
     return _pagina(request, 'megasistema/comprador/registro.html', form=form)
@@ -84,21 +85,22 @@ def registro(request):
 @ratelimit(group='megasistema.comprador_verificar', key='ip', rate=LIMITE_POR_IP, method='POST', block=True)
 def verificar(request):
     """Confirma el código (activa la cuenta y entra) o manda uno nuevo. Solo con un registro en curso en este navegador."""
-    correo = compradores.correo_pendiente(request)
-    if not correo:
+    registro_datos = compradores.registro_en_curso(request)
+    if registro_datos is None:
         return redirect('comprador_registro')
+    correo = registro_datos['email']
     if request.method == 'POST':
         if request.POST.get('accion') == 'reenviar':
             if compradores.puede_enviar_codigo(correo):
                 pendiente = Comprador.objects.filter(
                     email=correo, verificado_en__isnull=True, eliminado_en__isnull=True).first()
                 if pendiente is not None:
-                    codigos.enviar_codigo(pendiente)
+                    codigos.enviar_codigo(pendiente, registro_datos['nombre'])
                 messages.success(request, MENSAJE_REGISTRO)
             else:
                 messages.error(request, MENSAJE_ESPERA)
         else:
-            comprador = codigos.verificar(correo, request.POST.get('codigo'))
+            comprador = codigos.verificar(correo, request.POST.get('codigo'), registro_datos)
             if comprador is not None:
                 compradores.iniciar_sesion(request, comprador)
                 messages.success(request, '¡Tu cuenta quedó activa! Ya puedes usar tu cuenta del comprador.')

@@ -175,6 +175,18 @@ class DesvincularPantallaTests(DerechosBase):
         self.assertEqual(self.cx.get(self.url_negocio('comprador_desenlazar', crear_negocio('otra')[0])).status_code, 404)
         self.assertEqual(self.cx.post(reverse('comprador_desenlazar', args=['no-existe']), {'confirmo': 'on'}).status_code, 404)
 
+    def test_si_el_vinculo_ya_estaba_revocado_avisa_en_lugar_de_callar(self):
+        # Carrera: el vínculo se revoca entre que se abre la pantalla y se confirma; `revocar` devuelve False.
+        with mock.patch('megasistema.views_derechos.enlace.revocar', return_value=False):
+            respuesta = self.cx.post(self.ruta, {'confirmo': 'on'}, follow=True)
+        self.assertContains(respuesta, 'Este negocio ya estaba desvinculado.')
+        self.assertNotContains(respuesta, 'Desvinculaste')
+
+    def test_al_desvincular_bien_el_aviso_es_de_exito(self):
+        respuesta = self.cx.post(self.ruta, {'confirmo': 'on'}, follow=True)
+        self.assertContains(respuesta, 'Desvinculaste Panaderia')
+        self.assertNotContains(respuesta, 'ya estaba desvinculado')
+
     def test_un_vinculo_ya_revocado_es_404(self):
         self.cx.post(self.ruta, {'confirmo': 'on'})
         self.assertEqual(self.cx.post(self.ruta, {'confirmo': 'on'}).status_code, 404)
@@ -594,6 +606,21 @@ class TextosLegalesF8Tests(DerechosBase):
         for nombre in ('explorar_terminos', 'explorar_privacidad'):
             self.assertContains(self.client.get(reverse(nombre)), f'Versión {VERSION_TEXTOS}')
 
+    def test_la_privacidad_y_eliminar_no_prometen_mas_de_lo_que_se_borra(self):
+        privacidad = self.client.get(reverse('explorar_privacidad')).content.decode()
+        eliminar = self.cx.get(reverse('comprador_eliminar')).content.decode()
+        for html in (privacidad, eliminar):
+            minusculas = html.lower()
+            self.assertIn('historial de tus consentimientos', minusculas)
+            self.assertIn('vínculos con negocios', minusculas)
+            self.assertIn('nombre, correo y teléfono', minusculas)
+            self.assertIn('pedírselo a ese negocio', minusculas)
+        # Ya no afirma que tras eliminar solo queda lo que no identifica.
+        self.assertNotIn('conserva solo lo que no te identifica', privacidad.lower())
+        self.assertNotIn('solo lo que no te identifica', privacidad.lower())
+        self.assertIn(f'Versión {VERSION_TEXTOS}', privacidad)
+        self.assertEqual(VERSION_TEXTOS, '2026-12-23')  # no se publicó: no sube
+
     def test_la_privacidad_describe_el_enlace_y_los_derechos(self):
         html = self.client.get(reverse('explorar_privacidad')).content.decode()
         minusculas = html.lower()
@@ -684,7 +711,7 @@ class PromocionesAlDesvincularYEliminarTests(DerechosBase):
         self.assertEqual(antes, self.estado_de(self.x, self.vx_a, self.vx_b))
         self.assertEqual(self.vigentes(self.vx_a), (True, True))
 
-    def test_los_textos_lo_dicen(self):
+    def test_los_textos_lo_dicen(self):  # promociones al desvincular y al eliminar
         self.assertContains(self.cx.get(self.url_negocio('comprador_desenlazar', self.a)),
                             'retiraremos tus promociones y sorteos de ese negocio')
         self.assertContains(self.cx.get(reverse('comprador_eliminar')),
@@ -775,7 +802,8 @@ class CuentaExistenteConRegistroCerradoTests(DerechosBase):
         # Un alta que quedó a medias antes del cierre tampoco se puede completar ni reenviar.
         pendiente = Comprador.objects.create(email='pend@example.com', nombre='Pend', password=make_password(CLAVE_COMPRADOR))
         sesion = visitante.session
-        sesion['comprador_pendiente'] = 'pend@example.com'
+        sesion['comprador_registro'] = {'email': 'pend@example.com', 'nombre': 'Pend', 'telefono': '',
+                                        'password': make_password(CLAVE_COMPRADOR), 'terminos': VERSION_TEXTOS}
         sesion.save()
         for datos in ({'accion': 'verificar', 'codigo': '123456'}, {'accion': 'reenviar'}):
             self.assertEqual(visitante.post(reverse('comprador_verificar'), datos).status_code, 404)

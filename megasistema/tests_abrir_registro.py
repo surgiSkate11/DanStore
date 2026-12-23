@@ -140,3 +140,24 @@ class ListaMuestraElRegistroTests(RegistroBase):
         self.assertEqual(Client().get(reverse('comprador_registro')).status_code, 200)
         self.pedir('cerrar', 'Pausa')
         self.assertEqual(Client().get(reverse('comprador_registro')).status_code, 404)
+
+
+class TextoDelInterruptorTests(RegistroBase):
+    """Cerrar el registro solo frena el alta de cuentas nuevas: la pantalla lo dice."""
+
+    FRASE = 'solo frena el alta de cuentas nuevas'
+    EXISTENTES = 'quienes ya tienen cuenta siguen ingresando y ejerciendo sus derechos'
+
+    def test_cerrado_el_texto_aclara_que_los_compradores_existentes_siguen(self):
+        self.entrar()
+        html = self.client.get(reverse('mega_lista')).content.decode()
+        self.assertIn(self.EXISTENTES, html)
+        self.assertNotIn('Al cerrarlo vuelve a verlo solo el superadmin', html)
+
+    def test_abierto_el_texto_dice_que_cerrar_solo_frena_las_altas(self):
+        self.entrar()
+        self.pedir('abrir', 'Piloto')
+        html = self.client.get(reverse('mega_lista')).content.decode()
+        self.assertIn(self.FRASE, html)
+        self.assertIn(self.EXISTENTES, html)
+        self.assertNotIn('Al cerrarlo vuelve a verlo solo el superadmin', html)

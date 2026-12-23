@@ -19,7 +19,8 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 from clientes.verificacion import MAX_INTENTOS, MINUTOS_CODIGO
 from empresas.correos import enviar_transaccional
 
-from .models import Comprador
+from . import consentimientos
+from .models import Comprador, ConsentimientoComprador
 
 NOMBRE_PLATAFORMA = 'DanStore'
 
@@ -32,8 +33,11 @@ def _solo_digitos(texto):
     return ''.join(c for c in (texto or '') if c in '0123456789')
 
 
-def enviar_codigo(comprador):
-    """Genera un código nuevo (anula el anterior) y lo manda al correo. Devuelve 'enviado' o 'fallo'."""
+def enviar_codigo(comprador, nombre=''):
+    """Genera un código nuevo (anula el anterior) y lo manda al correo. Devuelve 'enviado' o 'fallo'.
+
+    `nombre` es solo para el saludo del correo (la fila pendiente no guarda ninguno).
+    """
     codigo = f'{secrets.randbelow(1_000_000):06d}'
     with transaction.atomic():
         actual = Comprador.objects.select_for_update().filter(
@@ -45,12 +49,16 @@ def enviar_codigo(comprador):
         actual.intentos_codigo = 0
         actual.save(update_fields=['codigo_hash', 'codigo_vence', 'intentos_codigo'])
     enviado = enviar_transaccional('verificacion_correo', actual.email, {
-        'nombre': actual.nombre, 'tienda': NOMBRE_PLATAFORMA, 'codigo': codigo})
+        'nombre': nombre or actual.nombre or 'comprador', 'tienda': NOMBRE_PLATAFORMA, 'codigo': codigo})
     return 'enviado' if enviado else 'fallo'
 
 
-def verificar(email, codigo):
+def verificar(email, codigo, perfil):
     """El `Comprador` activado si `codigo` es el vigente de la cuenta pendiente de `email`; si no, None.
+
+    `perfil` es lo que dejó el navegador que verifica (`compradores.registro_en_curso`): nombre, teléfono, contraseña
+    en hash y versión de los términos que aceptó. Se guardan AHORA, junto con el consentimiento, en la misma
+    transacción que activa la cuenta: la cuenta queda con los datos de quien demostró tener el código.
 
     Cada fallo cuenta; con 5 el código se anula. Una cuenta que no está pendiente (no existe, ya activa,
     desactivada o eliminada) siempre da None: quien llama no puede distinguir los casos.
@@ -70,10 +78,15 @@ def verificar(email, codigo):
                 actual.codigo_vence = None
             actual.save(update_fields=['intentos_codigo', 'codigo_hash', 'codigo_vence'])
             return None
+        actual.nombre = (perfil['nombre'] or '').strip()
+        actual.telefono = perfil['telefono'] or ''
+        actual.password = perfil['password']
         actual.verificado_en = ahora
         actual.activo = True
         actual.codigo_hash = ''
         actual.codigo_vence = None
         actual.intentos_codigo = 0
-        actual.save(update_fields=['verificado_en', 'activo', 'codigo_hash', 'codigo_vence', 'intentos_codigo'])
+        actual.save(update_fields=['nombre', 'telefono', 'password', 'verificado_en', 'activo', 'codigo_hash',
+                                   'codigo_vence', 'intentos_codigo'])
+        consentimientos.otorgar(actual, ConsentimientoComprador.TERMINOS_PLATAFORMA, version=perfil['terminos'])
         return actual

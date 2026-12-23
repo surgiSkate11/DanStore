@@ -34,15 +34,15 @@ def vigente(comprador, finalidad, vinculo=None):
     return _vigentes(comprador, finalidad, vinculo).exists()
 
 
-def otorgar(comprador, finalidad, vinculo=None):
-    """Registra el consentimiento con la versión actual. Si ya estaba vigente no agrega otra fila."""
+def otorgar(comprador, finalidad, vinculo=None, version=None):
+    """Registra el consentimiento con la versión indicada (por defecto, la actual). Si ya estaba vigente no agrega otra."""
     _validar(comprador, finalidad, vinculo)
     with transaction.atomic():
         existente = _vigentes(comprador, finalidad, vinculo).first()
         if existente is not None:
             return existente
         return ConsentimientoComprador.objects.create(comprador=comprador, finalidad=finalidad, vinculo=vinculo,
-                                                      version=VERSION_TEXTOS)
+                                                      version=version or VERSION_TEXTOS)
 
 
 def revocar(comprador, finalidad, vinculo=None):

@@ -8,7 +8,7 @@ import re
 from datetime import timedelta
 from unittest import mock
 
-from django.contrib.auth.hashers import check_password, make_password
+from django.contrib.auth.hashers import check_password, is_password_usable, make_password
 from django.core import mail
 from django.core.cache import cache, caches
 from django.core.mail import get_connection
@@ -242,12 +242,14 @@ class RegistroTests(CompradorBase):
         self.assertRedirects(respuesta, self.url('comprador_verificar'), fetch_redirect_response=False)
         comprador = Comprador.objects.get()
         self.assertEqual(comprador.email, 'ana@example.com')
-        self.assertEqual((comprador.nombre, comprador.telefono), ('Ana Pérez', '0991234567'))
         self.assertFalse(comprador.activo)
         self.assertIsNone(comprador.verificado_en)
         self.assertIsNone(comprador.eliminado_en)
-        self.assertNotEqual(comprador.password, CLAVE_COMPRADOR)
-        self.assertTrue(check_password(CLAVE_COMPRADOR, comprador.password))
+        # La fila pendiente NO guarda lo que escribió quien se registró: nombre, teléfono y contraseña se guardan
+        # recién al verificar el código, con los datos del navegador que lo verifica (ver los tests de pre-secuestro).
+        self.assertEqual((comprador.nombre, comprador.telefono), ('', ''))
+        self.assertFalse(is_password_usable(comprador.password))
+        self.assertFalse(ConsentimientoComprador.objects.exists())
         self.assertEqual(self.textos(respuesta), [MSG_NEUTRO])
         self.assertNotIn('comprador_id', self.client.session)
         self.assertEqual(len(mail.outbox), 1)
@@ -272,6 +274,9 @@ class RegistroTests(CompradorBase):
         self.assertEqual(comprador.codigo_hash, '')
         self.assertIsNone(comprador.codigo_vence)
         self.assertEqual(self.client.session['comprador_id'], comprador.pk)
+        # Al verificar se guardan los datos de quien lo hizo.
+        self.assertEqual((comprador.nombre, comprador.telefono), ('Ana Pérez', '0991234567'))
+        self.assertTrue(check_password(CLAVE_COMPRADOR, comprador.password))
 
     def test_el_codigo_es_de_un_solo_uso(self):
         self.registrar()
@@ -370,8 +375,10 @@ class RegistroTests(CompradorBase):
         self.assertEqual(ConsentimientoComprador.objects.count(), 0)
         self.assertEqual(len(mail.outbox), 0)
 
-    def test_el_consentimiento_queda_registrado_con_la_version_y_sin_ip(self):
+    def test_el_consentimiento_queda_registrado_al_verificar_con_la_version_y_sin_ip(self):
         self.registrar()
+        self.assertFalse(ConsentimientoComprador.objects.exists())  # aún nadie confirmó el correo
+        self.verificar(self.codigo_enviado())
         consentimiento = ConsentimientoComprador.objects.get()
         self.assertEqual(consentimiento.comprador, Comprador.objects.get())
         self.assertEqual(consentimiento.finalidad, 'terminos_plataforma')
@@ -432,14 +439,74 @@ class RegistroTests(CompradorBase):
         self.assertEqual(set(Comprador.objects.values_list('nombre', flat=True)), {'Baja', 'Borrada'})
         self.assertEqual(len(mail.outbox), 0)
 
-    def test_registrarse_de_nuevo_con_un_correo_pendiente_actualiza_la_misma_fila(self):
+    def test_registrarse_de_nuevo_con_un_correo_pendiente_reutiliza_la_misma_fila(self):
         self.registrar(nombre='Primero')
         caches['ratelimit'].clear()
         self.registrar(cliente=Client(), nombre='Segundo')
-        comprador = Comprador.objects.get()
-        self.assertEqual(comprador.nombre, 'Segundo')
-        self.assertEqual(ConsentimientoComprador.objects.count(), 1)
+        self.assertEqual(Comprador.objects.count(), 1)
         self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(ConsentimientoComprador.objects.count(), 0)
+
+    def test_registrar_de_nuevo_un_correo_pendiente_no_cambia_la_contrasena_de_quien_ya_pidio_codigo(self):
+        # La víctima se registra y espera su código; un tercero registra el mismo correo con otra contraseña.
+        victima, atacante = Client(), Client()
+        self.registrar(cliente=victima, nombre='Víctima Real', password='Clave-de-la-victima-1',
+                       password2='Clave-de-la-victima-1')
+        caches['ratelimit'].clear()  # pasó el minuto: el segundo registro sí vuelve a mandar código
+        respuesta = self.registrar(cliente=atacante, nombre='Atacante', password='Clave-del-atacante-1',
+                                   password2='Clave-del-atacante-1')
+        self.assertEqual(self.textos(respuesta), [MSG_NEUTRO])  # misma respuesta: no revela nada
+        fila = Comprador.objects.get()
+        self.assertFalse(is_password_usable(fila.password))  # ninguna contraseña quedó guardada en la fila pendiente
+        self.assertEqual(fila.nombre, '')
+        # El código llega al correo de la víctima; solo ella lo tiene y lo verifica con SU navegador.
+        self.verificar(self.codigo_enviado(), cliente=victima)
+        fila.refresh_from_db()
+        self.assertTrue(fila.activo)
+        self.assertEqual(fila.nombre, 'Víctima Real')
+        self.assertTrue(check_password('Clave-de-la-victima-1', fila.password))
+        self.assertFalse(check_password('Clave-del-atacante-1', fila.password))
+        self.assertEqual(self.ingresar(email='ana@example.com', password='Clave-de-la-victima-1',
+                                       cliente=Client()).status_code, 302)
+        self.assertEqual(self.ingresar(email='ana@example.com', password='Clave-del-atacante-1',
+                                       cliente=Client()).status_code, 200)
+
+    def test_el_atacante_que_se_registro_primero_tampoco_se_queda_con_la_cuenta_de_la_victima(self):
+        atacante, victima = Client(), Client()
+        self.registrar(cliente=atacante, nombre='Atacante', password='Clave-del-atacante-1',
+                       password2='Clave-del-atacante-1')
+        caches['ratelimit'].clear()
+        self.registrar(cliente=victima, nombre='Víctima Real', password='Clave-de-la-victima-1',
+                       password2='Clave-de-la-victima-1')
+        self.verificar(self.codigo_enviado(), cliente=victima)  # el código llegó al correo de la víctima
+        fila = Comprador.objects.get()
+        self.assertEqual(fila.nombre, 'Víctima Real')
+        self.assertTrue(check_password('Clave-de-la-victima-1', fila.password))
+        self.assertFalse(check_password('Clave-del-atacante-1', fila.password))
+        self.assertNotIn('comprador_id', atacante.session)
+        self.assertEqual(self.ingresar(email='ana@example.com', password='Clave-del-atacante-1',
+                                       cliente=Client()).status_code, 200)
+
+    def test_el_codigo_de_un_registro_solo_sirve_con_los_datos_del_navegador_que_lo_verifica(self):
+        # Si el atacante consiguiera el código, activaría la cuenta con SUS datos, no con los de otro navegador.
+        victima, otro = Client(), Client()
+        self.registrar(cliente=victima, nombre='Víctima Real', password='Clave-de-la-victima-1',
+                       password2='Clave-de-la-victima-1')
+        caches['ratelimit'].clear()
+        self.registrar(cliente=otro, nombre='Otro Navegador', password='Clave-de-otro-12345',
+                       password2='Clave-de-otro-12345')
+        self.verificar(self.codigo_enviado(), cliente=otro)
+        fila = Comprador.objects.get()
+        self.assertEqual(fila.nombre, 'Otro Navegador')
+        self.assertTrue(check_password('Clave-de-otro-12345', fila.password))
+        self.assertFalse(check_password('Clave-de-la-victima-1', fila.password))
+
+    def test_un_registro_en_curso_con_el_formato_viejo_de_la_sesion_lleva_al_registro(self):
+        sesion = self.client.session
+        sesion['comprador_pendiente'] = 'ana@example.com'
+        sesion.save()
+        self.assertRedirects(self.client.get(self.url('comprador_verificar')), self.url('comprador_registro'),
+                             fetch_redirect_response=False)
 
     def test_registro_repetido_en_el_mismo_minuto_no_manda_otro_correo_ni_reinicia_intentos(self):
         self.registrar()
