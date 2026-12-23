@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Canjear cupón - {{ empresa.nombre|default:app_name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4" style="max-width: 760px;">
+    <h1 class="h3 mb-1"><i class="bi bi-qr-code-scan" aria-hidden="true"></i> Canjear cupón</h1>
+    <p class="text-muted">Escanea el QR del cliente o escribe su código corto.</p>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="post" id="form-canje" autocomplete="off">
+                {% csrf_token %}
+                <label for="codigo" class="form-label fw-semibold">Código del cupón</label>
+                <div class="input-group input-group-lg mb-2">
+                    <input type="text" class="form-control text-uppercase" id="codigo" name="codigo" maxlength="600"
+                           placeholder="Ej: K7QM-2XPA" autocapitalize="characters" spellcheck="false" required autofocus>
+                    <button type="submit" class="btn btn-primary">Canjear</button>
+                </div>
+                <div class="form-text">Se ignoran mayúsculas, espacios y guiones. Al canjear se descuenta el stock.</div>
+            </form>
+            <hr>
+            <button type="button" class="btn btn-outline-secondary" id="btn-camara">
+                <i class="bi bi-camera" aria-hidden="true"></i> Escanear con la cámara
+            </button>
+            <div id="lector-qr" class="mt-3" style="max-width: 420px;"></div>
+        </div>
+    </div>
+
+    <h2 class="h5">Últimos canjes en caja</h2>
+    {% if recientes %}
+    <ul class="list-group">
+        {% for cupon in recientes %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+            <span>{{ cupon.descripcion }} <small class="text-muted">· {{ cupon.cuenta.nombre }}</small></span>
+            <small class="text-muted">{{ cupon.canjeado_en|date:"d/m/Y H:i" }}</small>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-muted">Todavía no hay canjes.</p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'vendor/html5-qrcode-2.3.8/html5-qrcode.min.js' %}"></script>
+<script>
+(function () {
+    var boton = document.getElementById('btn-camara');
+    var form = document.getElementById('form-canje');
+    var campo = document.getElementById('codigo');
+    var lector = null;
+    boton.addEventListener('click', function () {
+        if (lector) { return; }
+        if (typeof Html5Qrcode === 'undefined') {
+            showToast('No se pudo cargar el lector de la cámara. Usa el código corto.', 'warning');
+            return;
+        }
+        lector = new Html5Qrcode('lector-qr');
+        lector.start({ facingMode: 'environment' }, { fps: 10, qrbox: 240 }, function (texto) {
+            // Se detiene la cámara antes de enviar: un QR leído varias veces no manda varios canjes.
+            var listo = lector;
+            lector = null;
+            campo.value = texto;
+            listo.stop().then(function () { form.submit(); }, function () { form.submit(); });
+        }, function () {}).catch(function () {
+            lector = null;
+            showToast('No se pudo abrir la cámara. Revisa el permiso o usa el código corto.', 'warning');
+        });
+    });
+})();
+</script>
+{% endblock %}

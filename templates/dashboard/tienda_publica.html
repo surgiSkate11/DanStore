@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-{% load color_marca %}
+{% load color_marca resenas_tienda cupones_carrito megasistema_enlace %}
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -18,6 +18,17 @@
                               text-decoration: none; cursor: pointer; border-radius: 8px; }
         .header-cuenta-link:hover { background: var(--brand-light); }
         .header-cuenta-nombre { white-space: nowrap; }
+        /* P3: opiniones de los clientes */
+        .opiniones { max-width: 1200px; margin: 0 auto; padding: 2.5rem 1.25rem; }
+        .opiniones-resumen { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem; margin-bottom: 1.25rem; }
+        .opiniones-promedio { font-size: 2rem; font-weight: 700; }
+        .opiniones-estrellas { color: #f59e0b; letter-spacing: .1rem; }
+        .opiniones-total { color: var(--ink-muted); font-size: .95rem; }
+        .opiniones-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; list-style: none; margin: 0; padding: 0; }
+        .opinion { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1rem 1.1rem; }
+        .opinion-autor { font-weight: 700; margin-right: .4rem; }
+        .opinion-fecha { color: var(--ink-muted); font-size: .82rem; }
+        .opinion-texto { margin: .5rem 0 0; white-space: pre-line; word-break: break-word; }
         @media (max-width: 575.98px) { .header-cuenta-nombre { display: none; } }
 
         /* ============================================================
@@ -527,6 +538,40 @@
         }
         .product-card:hover .product-img-wrap img { transform: scale(1.06); }
 
+        /* Pulido T2 (S2): cantidad elegida de cada producto, arriba a la derecha de su imagen */
+        .card-qty-badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            z-index: 3;
+            min-width: 26px;
+            height: 26px;
+            padding: 0 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 999px;
+            background: var(--brand);
+            color: var(--brand-ink);
+            font-size: 0.8rem;
+            font-weight: 700;
+            line-height: 1;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), 0 0 0 2px #fff;
+            pointer-events: none;
+        }
+        .card-qty-badge[hidden] { display: none; }
+        @media (max-width: 640px) {
+            .card-qty-badge { top: 6px; right: 6px; min-width: 24px; height: 24px; font-size: 0.75rem; }
+        }
+        @keyframes card-qty-pop {
+            0% { transform: scale(0.6); }
+            60% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            .card-qty-badge.pop { animation: card-qty-pop 0.3s var(--easing); }
+        }
+
         .product-img-placeholder {
             width: 100%;
             height: 100%;
@@ -902,6 +947,14 @@
         .order-done [hidden] { display: none !important; }
         .order-done h3 { margin: 0; font-size: 1.1rem; }
         .order-done p { margin: 0; font-size: 0.9rem; color: var(--ink-muted); }
+        .order-guest-note { margin: 0; font-size: .85rem; color: var(--ink-muted, inherit); }
+        /* P2 T2: opciones del cliente con cuenta (horario de entrega y guardar dirección) */
+        .order-fields .order-check { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--ink); margin: 0 0 4px; }
+        .order-fields .order-check input { width: auto; }
+        .order-fields fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+        .order-fields legend { font-size: 0.8rem; font-weight: 600; color: var(--ink-muted); margin-bottom: 4px; padding: 0; }
+        .order-fields [hidden] { display: none !important; }
+        .order-guest-note a { color: var(--brand); font-weight: 600; }
         .order-done a.btn-checkout { text-decoration: none; text-align: center; justify-content: center; }
         .order-actions { padding: 14px 20px; border-top: 1px solid var(--border); background: var(--surface); }
 
@@ -988,6 +1041,8 @@
             flex-wrap: wrap;
         }
         .footer-brand { font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: var(--ink); }
+        .footer-legal { display: flex; gap: 1rem; font-size: .8rem; }
+        .footer-legal a { color: inherit; opacity: .75; text-decoration: underline; }
         .footer-powered {
             font-size: 0.78rem;
             color: var(--ink-faint);
@@ -1196,6 +1251,8 @@
             <div class="header-cuenta">
                 {% if cuenta_cliente %}
                 <span class="header-cuenta-nombre"><i class="bi bi-person-circle" aria-hidden="true"></i> {{ cuenta_cliente.nombre|truncatechars:18 }}</span>
+                <a class="header-cuenta-link" href="{% url 'tienda_mis_pedidos' empresa.slug %}">Mis pedidos</a>
+                <a class="header-cuenta-link" href="{% url 'tienda_mi_cuenta' empresa.slug %}">Mi cuenta</a>
                 <form method="post" action="{% url 'tienda_salir' empresa.slug %}" style="display:inline;">
                     {% csrf_token %}<button type="submit" class="header-cuenta-link">Salir</button>
                 </form>
@@ -1308,6 +1365,7 @@
                 {% endif %}
 
                 {% if producto.estado == 'disponible' %}
+                <span class="card-qty-badge" data-id="{{ producto.id }}" aria-live="polite" hidden></span>
                 <div class="product-quick-add">
                     <button class="btn-quick-add" onclick="addToCart(this)" data-id="{{ producto.id }}">
                         <i class="bi bi-bag-plus"></i> Agregar al carrito
@@ -1352,6 +1410,29 @@
     </div>
 </main>
 
+{# P3: opiniones de los clientes (solo reseñas visibles de esta tienda; el comentario se escapa solo) #}
+{% resenas_de_la_tienda empresa as opiniones %}
+{% if opiniones.cantidad %}
+<section class="opiniones" aria-labelledby="opinionesTitulo">
+    <h2 class="section-title" id="opinionesTitulo">Opiniones de nuestros clientes</h2>
+    <div class="opiniones-resumen">
+        <span class="opiniones-promedio">{{ opiniones.promedio|floatformat:1 }}</span>
+        <span class="opiniones-estrellas" role="img" aria-label="{{ opiniones.promedio|floatformat:1 }} de 5 estrellas">{% for n in opiniones.rango %}<i class="bi {% if n <= opiniones.promedio_entero %}bi-star-fill{% else %}bi-star{% endif %}" aria-hidden="true"></i>{% endfor %}</span>
+        <span class="opiniones-total">{{ opiniones.cantidad }} reseña{{ opiniones.cantidad|pluralize:"s" }}</span>
+    </div>
+    <ul class="opiniones-lista">
+        {% for r in opiniones.recientes %}
+        <li class="opinion">
+            <span class="opinion-autor">{{ r.nombre_de_pila }}</span>
+            <span class="opiniones-estrellas" role="img" aria-label="{{ r.estrellas }} de 5 estrellas">{% for n in opiniones.rango %}<i class="bi {% if n <= r.estrellas %}bi-star-fill{% else %}bi-star{% endif %}" aria-hidden="true"></i>{% endfor %}</span>
+            <span class="opinion-fecha">{{ r.creada|date:"d/m/Y" }}</span>
+            {% if r.comentario %}<p class="opinion-texto">{{ r.comentario }}</p>{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
 <!-- FOOTER -->
 <footer class="store-footer">
     <div class="footer-inner">
@@ -1365,6 +1446,10 @@
             <a href="{{ empresa.youtube_url }}" id="socialYoutubeFooter" target="_blank" aria-label="YouTube" style="{% if not empresa.youtube_url %}display:none;{% endif %}"><i class="bi bi-youtube"></i></a>
             <a href="{{ empresa.sitio_web }}" id="socialWebFooter" target="_blank" aria-label="Sitio web" style="{% if not empresa.sitio_web %}display:none;{% endif %}"><i class="bi bi-globe"></i></a>
         </div>
+        <nav class="footer-legal" aria-label="Documentos legales">
+            <a href="{% url 'tienda_privacidad' empresa.slug %}">Privacidad</a>
+            <a href="{% url 'tienda_terminos' empresa.slug %}">Términos</a>
+        </nav>
         <div class="footer-powered">
             Impulsado por <a href="/">{{ app_name|default:"Tiendita SaaS" }}</a>
         </div>
@@ -1398,14 +1483,10 @@
             <span>Total estimado</span>
             <span id="cartTotal">$0.00</span>
         </div>
-        <p class="cart-note"><i class="bi bi-info-circle me-1"></i>Haz tu pedido aquí o escríbenos por WhatsApp</p>
+        <p class="cart-note"><i class="bi bi-info-circle me-1"></i>Haz tu pedido aquí mismo: recibirás tu número de pedido y podrás seguirlo.</p>
         <button type="button" class="btn-checkout" id="btnPedido">
             <i class="bi bi-bag-check"></i>
             Hacer pedido
-        </button>
-        <button class="btn-checkout btn-secondary-checkout" id="btnCheckout">
-            <i class="bi bi-whatsapp"></i>
-            Pedir por WhatsApp
         </button>
     </div>
 
@@ -1414,6 +1495,20 @@
         {% csrf_token %}
         <div class="order-fields">
             <div id="orderErrors" class="order-errors" role="alert" hidden></div>
+            {% if not cuenta_cliente and not ajustes_tienda.exige_cuenta %}
+            <p class="order-guest-note"><strong>Comprar como invitado</strong>: solo nombre y teléfono, sin crear cuenta.
+                <a href="{% url 'tienda_ingresar' empresa.slug %}">Ya tengo cuenta</a></p>
+            {% endif %}
+            {% if cuenta_cliente %}
+            {# P2 T2 (S1): con sesión se usan los datos de la cuenta; solo se pide el teléfono si la cuenta no lo tiene #}
+            <p class="order-guest-note">Pedirás como <strong>{{ cuenta_cliente.nombre }}</strong>{% if cuenta_cliente.telefono %} · {{ cuenta_cliente.telefono }}{% endif %}.</p>
+            {% if not cuenta_cliente.telefono %}
+            <div>
+                <label for="pedTelefono">Teléfono</label>
+                <input type="tel" id="pedTelefono" name="telefono" maxlength="30" autocomplete="tel" required>
+            </div>
+            {% endif %}
+            {% else %}
             <div>
                 <label for="pedNombre">Nombre</label>
                 <input type="text" id="pedNombre" name="nombre" maxlength="200" autocomplete="name" required>
@@ -1422,6 +1517,7 @@
                 <label for="pedTelefono">Teléfono</label>
                 <input type="tel" id="pedTelefono" name="telefono" maxlength="30" autocomplete="tel" required>
             </div>
+            {% endif %}
             <div>
                 <label for="pedCedula">Cédula (opcional)</label>
                 <input type="text" id="pedCedula" name="cedula" maxlength="20" inputmode="numeric" autocomplete="off">
@@ -1434,6 +1530,21 @@
                 </select>
             </div>
             <div id="pedDireccionWrap" hidden>
+                {% if cuenta_cliente %}
+                {# P2 T2 (S2): direcciones guardadas de la cuenta (la predeterminada va elegida) o una nueva #}
+                {% with direcciones=cuenta_cliente.direcciones.all %}
+                {% if direcciones %}
+                <label for="pedDirSel">Dirección de entrega</label>
+                <select id="pedDirSel" name="direccion_id">
+                    {% for d in direcciones %}{% if d.zona in zonas_envio %}<option value="{{ d.pk }}" data-zona-costo="{{ d.zona.costo|floatformat:'2u' }}"{% if d.predeterminada %} selected{% endif %}>{{ d.alias }} · {{ d.direccion|truncatechars:40 }} ({{ d.zona.nombre }})</option>{% else %}<option value="{{ d.pk }}" data-zona-costo="0" disabled>{{ d.alias }} · zona no disponible</option>{% endif %}{% endfor %}
+                    <option value="nueva" data-zona-costo="0">Agregar otra dirección</option>
+                </select>
+                {% else %}
+                <input type="hidden" id="pedDirSel" name="direccion_id" value="nueva">
+                {% endif %}
+                {% endwith %}
+                {% endif %}
+                <div id="pedDirNueva">
                 {# Tienda T4a: zona con tarifa fija; el servidor cobra la de la zona, no lo que diga el navegador #}
                 <label for="pedZona">Zona o barrio</label>
                 <select id="pedZona" name="zona">
@@ -1442,11 +1553,36 @@
                 </select>
                 <label for="pedDireccion">Dirección de entrega</label>
                 <textarea id="pedDireccion" name="direccion_entrega" maxlength="500" autocomplete="street-address"></textarea>
+                {% if cuenta_cliente %}
+                <label for="pedReferencia">Referencia (opcional)</label>
+                <input type="text" id="pedReferencia" name="referencia" maxlength="200" placeholder="Por ejemplo: portón verde, frente al parque">
+                <label for="pedAlias">Nombre de la dirección (para guardarla)</label>
+                <input type="text" id="pedAlias" name="alias" maxlength="60" placeholder="Por ejemplo: Casa">
+                <label class="order-check"><input type="checkbox" name="guardar_direccion" value="1"> Guardar esta dirección en mi cuenta</label>
+                {# P2 T5 (S8): mapa y GPS opcionales; escriben latitud/longitud ocultas (el servidor las valida igual que en «Mis direcciones») #}
+                {% include 'clientes/_mapa_ubicacion.html' with id_lat='pedLatitud' id_lng='pedLongitud' campos_ocultos=1 %}
+                {% endif %}
+                </div>
             </div>
+            {% if cuenta_cliente %}
+            {# P2 T2 (S3): «Lo antes posible» por defecto, con opción de programar día y hora #}
+            <fieldset>
+                <legend>¿Cuándo lo quieres?</legend>
+                <label class="order-check"><input type="radio" name="entrega_cuando" value="ahora" checked> Lo antes posible</label>
+                <label class="order-check"><input type="radio" name="entrega_cuando" value="programada"> Programar día y hora</label>
+                <div id="pedProgramarWrap" hidden>
+                    <label for="pedEntregaFecha">Día</label>
+                    <input type="date" id="pedEntregaFecha">
+                    <label for="pedEntregaHora">Hora</label>
+                    <select id="pedEntregaHora"></select>
+                </div>
+            </fieldset>
+            {% else %}
             <div>
                 <label for="pedFecha">Fecha y hora de entrega</label>
                 <input type="datetime-local" id="pedFecha" name="fecha_hora_entrega" step="900" required>
             </div>
+            {% endif %}
             <div>
                 <label for="pedMetodo">Método de pago</label>
                 <select id="pedMetodo" name="metodo_pago">
@@ -1454,8 +1590,23 @@
                     <option value="efectivo">Efectivo al retirar</option>
                 </select>
             </div>
+            {% cupones_para_carrito empresa cuenta_cliente as cupones_online %}
+            {% if cupones_online %}
+            {# R2b (S9): premios disponibles de esta cuenta; el servidor vuelve a validar el cupón y aplica el descuento #}
+            <div id="pedCuponWrap">
+                <label for="pedCupon">Cupón de premio</label>
+                <select id="pedCupon" name="cupon">
+                    <option value="" data-tipo="" data-valor="0">No usar cupón</option>
+                    {% for c in cupones_online %}<option value="{{ c.pk }}" data-tipo="{{ c.tipo }}" data-valor="{{ c.valor|floatformat:'2u' }}">{{ c.descripcion }} · vence {{ c.vence_en|date:'d/m/Y' }}</option>{% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            {# R2c (L14): casilla «compartir con el negocio» del mega sistema; dentro del formulario viaja en el FormData #}
+            {% casilla_enlace_negocio empresa %}
             <div class="order-summary" id="orderSummary" data-iva="{{ porcentaje_iva|floatformat:'2u' }}">
                 <div><span>Subtotal</span><span id="sumSubtotal">$0.00</span></div>
+                <div id="sumDescuentoFila" hidden><span>Descuento por cupón</span><span id="sumDescuento">-$0.00</span></div>
+                <div id="sumCuponProductos" hidden><span>Cupón: productos incluidos sin costo</span><span></span></div>
                 <div><span>IVA (<span id="sumIvaPct">{{ porcentaje_iva|floatformat:'-2u' }}</span>%)</span><span id="sumIva">$0.00</span></div>
                 <div id="sumEnvioFila" hidden><span>Envío</span><span id="sumEnvio">$0.00</span></div>
                 <div class="order-total"><span>Total</span><span id="sumTotal">$0.00</span></div>
@@ -1472,13 +1623,18 @@
         </div>
     </form>
 
-    <!-- Pedido enviado (T7, S12): el pedido ya está guardado; el aviso por WhatsApp es opcional. -->
+    <!-- Pedido enviado (Pulido T2, S3): la confirmación se queda en la página; no se redirige a WhatsApp. -->
     <div class="order-done" id="orderDone" role="status">
         <h3>¡Pedido <span id="doneNumero"></span> recibido!</h3>
+        <p>Estado: <strong id="doneEstado"></strong></p>
         <p>Ya quedó guardado. Ahora puedes pagar y seguirlo en la página de tu pedido.</p>
         <a class="btn-checkout" id="doneLink" href="#"><i class="bi bi-receipt"></i> Ver mi pedido</a>
-        <a class="btn-checkout btn-secondary-checkout" id="doneWhatsapp" href="#" target="_blank" rel="noopener" hidden>
-            <i class="bi bi-whatsapp"></i> Avisar por WhatsApp
+        <a class="btn-checkout btn-secondary-checkout" id="doneGuardar" href="#" hidden>
+            <i class="bi bi-person-plus"></i> Guardar mis datos para la próxima
+        </a>
+        {# R2c (L14): el negocio ya tiene una cuenta con tu correo: ingresa con sus datos para vincularla #}
+        <a class="btn-checkout btn-secondary-checkout" id="doneCredenciales" href="#" hidden>
+            <i class="bi bi-link-45deg"></i> Ya tienes cuenta en este negocio: ingresa para vincularla
         </a>
     </div>
 </aside>
@@ -1494,8 +1650,7 @@
     // ─── STATE ───────────────────────────────────────────────
     const state = {
         cart: {},       // { id: { name, price, img, qty } }
-        filter: { query: '', category: 'all' },
-        whatsapp: '{{ empresa.telefono_whatsapp }}'
+        filter: { query: '', category: 'all' }
     };
 
     // Tienda T4a: el carrito se guarda en el navegador (por tienda) para no perderlo al ingresar.
@@ -1559,7 +1714,6 @@
     const cartFooter = $('cartFooter');
     const cartTotal = $('cartTotal');
     const cartTitleCount = $('cartTitleCount');
-    const btnCheckout = $('btnCheckout');
     const mainSearch = $('mainSearch');
     const mobileSearch = $('mobileSearch');
     const mobileSearchToggle = $('mobileSearchToggle');
@@ -1702,6 +1856,30 @@
 
         cartTotal.textContent = `$${getCartTotal().toFixed(2)}`;
         updateBadge();
+        syncCardBadges();
+    }
+
+    // Pulido T2 (S2): la insignia de cada tarjeta refleja state.cart (agregar, sumar, restar, quitar, restaurar, vaciar).
+    function syncCardBadges() {
+        document.querySelectorAll('.card-qty-badge').forEach(badge => {
+            const qty = state.cart[badge.dataset.id] ? state.cart[badge.dataset.id].qty : 0;
+            const anterior = parseInt(badge.dataset.qty || '0', 10);
+            badge.dataset.qty = String(qty);
+            if (qty <= 0) {
+                badge.hidden = true;
+                badge.textContent = '';
+                badge.removeAttribute('aria-label');
+                return;
+            }
+            badge.hidden = false;
+            badge.textContent = qty;
+            badge.setAttribute('aria-label', `${qty} en el carrito`);
+            if (qty !== anterior) {
+                badge.classList.remove('pop');
+                void badge.offsetWidth; // reinicia la animación
+                badge.classList.add('pop');
+            }
+        });
     }
 
     // Exposed globally for onclick handlers
@@ -1747,25 +1925,6 @@
         showToast(`<i class="bi bi-trash3"></i> ${escHtml(name.substring(0, 28))} eliminado`);
     };
 
-    // ─── CHECKOUT → WHATSAPP ──────────────────────────────────
-    btnCheckout.addEventListener('click', () => {
-        const items = Object.values(state.cart);
-        if (!items.length) return;
-
-        let msg = `¡Hola! 👋 Me gustaría hacer el siguiente pedido:\n\n`;
-        items.forEach((item, i) => {
-            msg += `*${i + 1}. ${item.name}*\n   Cantidad: ${item.qty} × $${item.price.toFixed(2)} = $${(item.price * item.qty).toFixed(2)}\n\n`;
-        });
-        msg += `━━━━━━━━━━━━\n*Total: $${getCartTotal().toFixed(2)}*\n\nPor favor, ¿me pueden confirmar disponibilidad y forma de pago? ¡Gracias! 🙏`;
-
-        const wa = state.whatsapp || '';
-        if (!wa) {
-            showToast('<i class="bi bi-exclamation-triangle"></i> No hay WhatsApp configurado');
-            return;
-        }
-        window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, '_blank');
-    });
-
     // ─── PEDIDO EN LÍNEA (T3) ─────────────────────────────────
     // Se envían solo ids y cantidades: el servidor toma precios, IVA y total de Producto. El resumen es una estimación.
     const orderForm = $('orderForm');
@@ -1773,27 +1932,45 @@
     const tipoEntrega = $('pedTipoEntrega');
     const metodoPago = $('pedMetodo');
     const btnConfirmar = $('btnConfirmar');
+    const dirSel = $('pedDirSel');               // solo con sesión: direcciones guardadas (o «nueva»)
+    const entregaFecha = $('pedEntregaFecha');   // solo con sesión: día programado
 
     function money(n) { return '$' + n.toFixed(2); }
 
     function updateOrderSummary() {
         const sub = Math.round(getCartTotal() * 100) / 100;
         const pct = parseFloat($('orderSummary').dataset.iva) || 0;
-        const iva = Math.round(sub * pct) / 100;
+        // R2b: el cupón elegido (solo una estimación; el servidor calcula el descuento real).
+        const cupon = $('pedCupon') ? $('pedCupon').selectedOptions[0] : null;
+        const tipoCupon = cupon ? cupon.dataset.tipo : '';
+        const valorCupon = cupon ? (parseFloat(cupon.dataset.valor) || 0) : 0;
+        let desc = tipoCupon === 'descuento_fijo' ? valorCupon : (tipoCupon === 'descuento_pct' ? sub * valorCupon / 100 : 0);
+        desc = Math.min(Math.round(desc * 100) / 100, sub);
+        $('sumDescuentoFila').hidden = desc <= 0;
+        $('sumDescuento').textContent = '-' + money(desc);
+        $('sumCuponProductos').hidden = tipoCupon !== 'productos';
+        const iva = Math.round((sub - desc) * pct) / 100;
         $('sumSubtotal').textContent = money(sub);
         $('sumIva').textContent = money(iva);
         // Tienda T4a: el total que ve el cliente ya incluye el envío de su zona.
         const domicilio = tipoEntrega.value === 'domicilio';
-        const opcion = $('pedZona').selectedOptions[0];
+        const opcion = (dirSel && dirSel.value !== 'nueva' ? dirSel : $('pedZona')).selectedOptions[0];
         const envio = domicilio && opcion ? (parseFloat(opcion.dataset.zonaCosto) || 0) : 0;
         $('sumEnvioFila').hidden = !domicilio;
         $('sumEnvio').textContent = money(envio);
-        $('sumTotal').textContent = money(sub + iva + envio);
+        $('sumTotal').textContent = money(sub - desc + iva + envio);
     }
+    if ($('pedCupon')) $('pedCupon').addEventListener('change', updateOrderSummary);
 
     function pad(n) { return String(n).padStart(2, '0'); }
+    function fechaLocal(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
     function setMinDate() {
         const d = new Date();
+        if (entregaFecha) {  // con sesión: día entre hoy y 14 días (el servidor lo vuelve a validar)
+            entregaFecha.min = fechaLocal(d);
+            entregaFecha.max = fechaLocal(new Date(d.getTime() + 14 * 86400000));
+            return;
+        }
         $('pedFecha').min = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
@@ -1803,10 +1980,28 @@
         // Efectivo solo con retiro (S14).
         metodoPago.querySelector('option[value="efectivo"]').disabled = domicilio;
         if (domicilio && metodoPago.value === 'efectivo') metodoPago.value = 'transferencia';
+        if (dirSel) $('pedDirNueva').hidden = dirSel.value !== 'nueva';
     }
     tipoEntrega.addEventListener('change', () => { syncEntrega(); updateOrderSummary(); });
     $('pedZona').addEventListener('change', updateOrderSummary);
+    if (dirSel) dirSel.addEventListener('change', () => { syncEntrega(); updateOrderSummary(); });
     syncEntrega();
+
+    // P2 T2 (S3): con sesión, «Lo antes posible» es lo normal; «Programar» muestra día y horario (cada 30 min).
+    function syncCuando() {
+        if (!entregaFecha) return;
+        $('pedProgramarWrap').hidden = orderForm.elements['entrega_cuando'].value !== 'programada';
+    }
+    if (entregaFecha) {
+        const horas = $('pedEntregaHora');
+        horas.add(new Option('Elige la hora', ''));
+        for (let m = 7 * 60; m <= 21 * 60 + 30; m += 30) {
+            const hora = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+            horas.add(new Option(hora, hora));
+        }
+        orderForm.querySelectorAll('input[name="entrega_cuando"]').forEach(r => r.addEventListener('change', syncCuando));
+        syncCuando();
+    }
 
     function showOrderErrors(messages) {
         orderErrors.replaceChildren();
@@ -1826,21 +2021,47 @@
     });
     $('btnVolverCarrito').addEventListener('click', () => cartDrawer.classList.remove('checkout-mode'));
 
-    // S12: el pedido ya está guardado; el enlace de WhatsApp lo arma el servidor y es opcional.
+    // Pulido T2 (S3): el pedido ya está guardado y la confirmación se queda aquí (número, estado y enlace al pedido).
     function showOrderDone(body) {
         $('doneNumero').textContent = body.numero;
+        $('doneEstado').textContent = typeof body.estado === 'string' ? body.estado : '';
         $('doneLink').href = body.url;
-        const wa = $('doneWhatsapp');
-        const waUrl = typeof body.whatsapp_url === 'string' && body.whatsapp_url.startsWith('https://wa.me/') ? body.whatsapp_url : '';
-        wa.hidden = !waUrl;
-        if (waUrl) wa.href = waUrl;
+        // T3c: solo el invitado ve «Guardar mis datos»; la dirección es de esta misma tienda.
+        const guardar = $('doneGuardar');
+        const guardarUrl = typeof body.guardar_url === 'string' && body.guardar_url.startsWith('/') && !body.guardar_url.startsWith('//') ? body.guardar_url : '';
+        guardar.hidden = !guardarUrl;
+        if (guardarUrl) guardar.href = guardarUrl;
+        // R2c: solo rutas de esta misma tienda (nunca una dirección externa).
+        const credenciales = $('doneCredenciales');
+        const credencialesUrl = typeof body.url_credenciales === 'string' && body.url_credenciales.startsWith('/') && !body.url_credenciales.startsWith('//') ? body.url_credenciales : '';
+        credenciales.hidden = !credencialesUrl;
+        if (credencialesUrl) credenciales.href = credencialesUrl;
+        claveEnvio = nuevaClaveEnvio();
         state.cart = {};
         renderCart();
+        // R2b: el cupón usado ya no se ofrece (el servidor lo canjeó una sola vez).
+        const cuponUsado = $('pedCupon');
+        if (cuponUsado && cuponUsado.value) {
+            const usada = Array.from(cuponUsado.options).find(o => o.value === cuponUsado.value);
+            if (usada) usada.remove();
+        }
         orderForm.reset();
+        if (cuponUsado && cuponUsado.options.length <= 1) $('pedCuponWrap').hidden = true;
         syncEntrega();
+        syncCuando();
         cartDrawer.classList.remove('checkout-mode');
         cartDrawer.classList.add('order-sent');
     }
+
+    // Compra robusta: una clave por intento de compra; un reenvío con la misma clave no duplica el pedido.
+    function nuevaClaveEnvio() {
+        if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+            const r = Math.random() * 16 | 0;
+            return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+        });
+    }
+    let claveEnvio = nuevaClaveEnvio();
 
     orderForm.addEventListener('submit', async e => {
         e.preventDefault();
@@ -1848,6 +2069,11 @@
         if (!items.length) { showOrderErrors(['Tu carrito está vacío.']); return; }
         const data = new FormData(orderForm);
         items.forEach(item => data.append('cantidad_' + item.id, item.qty));
+        data.set('clave_envio', claveEnvio);
+        if (entregaFecha && data.get('entrega_cuando') === 'programada') {
+            const dia = entregaFecha.value, hora = $('pedEntregaHora').value;
+            data.set('fecha_hora_entrega', dia && hora ? `${dia}T${hora}` : '');
+        }
         btnConfirmar.disabled = true;
         orderErrors.hidden = true;
         try {

@@ -51,10 +51,14 @@
                 <dt>Teléfono</dt>
                 <dd>{{ venta.telefono_contacto|default:"—" }}</dd>
                 <dt>Entrega</dt>
-                <dd>{{ venta.get_tipo_entrega_display }}{% if venta.fecha_hora_entrega %} · {{ venta.fecha_hora_entrega|date:"d/m/Y" }} {{ venta.fecha_hora_entrega|time:"H:i" }}{% endif %}</dd>
+                <dd>{{ venta.get_tipo_entrega_display }}{% if venta.entrega_lo_antes_posible %} · <strong>Lo antes posible</strong>{% elif venta.fecha_hora_entrega %} · {{ venta.fecha_hora_entrega|date:"d/m/Y" }} {{ venta.fecha_hora_entrega|time:"H:i" }}{% endif %}</dd>
                 {% if venta.tipo_entrega == 'domicilio' %}
                 <dt>Dirección</dt>
-                <dd>{{ venta.direccion_entrega }}</dd>
+                <dd>{{ venta.direccion_entrega|linebreaksbr }}</dd>
+                {% endif %}
+                {% if venta.notas %}
+                <dt>Notas</dt>
+                <dd>{{ venta.notas|linebreaksbr }}</dd>
                 {% endif %}
             </dl>
             <dl>
@@ -62,6 +66,10 @@
                 <dd>{% for p in venta.productos_resumen %}{{ p.cantidad }} × {{ p.nombre }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>
                 <dt>Método de pago</dt>
                 <dd>{{ venta.get_metodo_pago_display }}</dd>
+                {% for cupon in venta.cupones_aplicados %}
+                <dt>Cupón aplicado</dt>
+                <dd class="pedido-cupon">{% include 'ventas/_cupon_aplicado.html' %}</dd>
+                {% endfor %}
                 <dt>Total</dt>
                 <dd><strong>${{ venta.total|floatformat:2 }}</strong></dd>
             </dl>
@@ -75,6 +83,12 @@
                         Declaró ${{ venta.comprobante.monto_declarado|floatformat:2 }} ·
                         <span class="fw-semibold">{{ venta.comprobante.get_estado_display }}</span>
                     </div>
+                    {% if venta.comprobante.estado == 'pendiente' and venta.comprobante.monto_no_coincide %}
+                    <div class="alert alert-warning py-2 px-2 small mt-2 mb-0" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        El monto declarado (${{ venta.comprobante.monto_declarado|floatformat:2 }}) no coincide con el total (${{ venta.total|floatformat:2 }}). Revisa el comprobante antes de confirmar.
+                    </div>
+                    {% endif %}
                     {% else %}
                     <p class="text-muted small mb-0">El cliente aún no subió su comprobante.</p>
                     {% endif %}
@@ -83,6 +97,21 @@
                 {% endif %}
             </div>
         </div>
+        {% for reclamo in venta.reclamos_lista %}
+        <div class="pedido-reclamo px-3 py-2 border-top {% if reclamo.atendido %}bg-light{% else %}bg-warning-subtle{% endif %}">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <strong><i class="bi bi-chat-left-text"></i> Reclamo del cliente
+                    <span class="badge {% if reclamo.atendido %}bg-success{% else %}bg-danger{% endif %}">{% if reclamo.atendido %}Atendido{% else %}Sin atender{% endif %}</span></strong>
+                <span class="small text-muted">{{ reclamo.creado_en|date:"d/m/Y H:i" }}</span>
+            </div>
+            <p class="mb-2 mt-1">{{ reclamo.texto|linebreaksbr }}</p>
+            <form method="post" action="{% url 'panel_reclamo_alternar' reclamo.id %}" class="m-0">
+                {% csrf_token %}
+                <input type="hidden" name="filtro" value="{{ filtro }}">
+                <button type="submit" class="btn btn-sm {% if reclamo.atendido %}btn-outline-secondary{% else %}btn-success{% endif %}">{% if reclamo.atendido %}Reabrir reclamo{% else %}Marcar como atendido{% endif %}</button>
+            </form>
+        </div>
+        {% endfor %}
         {% if venta.acciones %}
         <div class="pedido-acciones">
             {% for accion in venta.acciones %}

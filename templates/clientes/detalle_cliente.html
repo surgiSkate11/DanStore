@@ -143,6 +143,152 @@
         </div>
     </div>
     
+    {% if cuenta_tienda %}
+    <!-- Cupones (Referidos R0b): el código y el QR nunca se muestran aquí -->
+    <div class="card mb-4" id="cupones">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h2 class="h5 mb-0"><i class="bi bi-ticket-perforated" aria-hidden="true"></i> Cupones</h2>
+                {% if 'editar' in permisos.clientes %}
+                <button class="btn btn-sm btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#form-cupon">Otorgar cupón</button>
+                {% endif %}
+            </div>
+            {% if 'editar' in permisos.clientes %}
+            <form method="post" action="{% url 'otorgar_cupon' cliente.id %}" id="form-cupon" class="collapse border rounded p-3 mb-3">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="cupon-tipo">Tipo</label>
+                        <select class="form-select" name="tipo" id="cupon-tipo">
+                            <option value="descuento_fijo">Descuento fijo ($)</option>
+                            <option value="descuento_pct">Descuento en porcentaje (%)</option>
+                            <option value="productos">Productos del catálogo</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4" id="cupon-valor-box">
+                        <label class="form-label" for="cupon-valor">Valor</label>
+                        <input class="form-control" type="text" inputmode="decimal" name="valor" id="cupon-valor" maxlength="12">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="cupon-dias">Vigencia (días)</label>
+                        <input class="form-control" type="number" name="dias" id="cupon-dias" value="30" min="1" max="3650">
+                    </div>
+                    <div class="col-12 d-none" id="cupon-productos-box">
+                        <label class="form-label" for="cupon-productos">Productos (mantén Ctrl para elegir varios)</label>
+                        <select class="form-select" name="productos" id="cupon-productos" multiple size="6">
+                            {% for p in productos_para_cupon %}<option value="{{ p.id }}">{{ p.nombre }} ({{ p.stock }} en stock)</option>{% endfor %}
+                        </select>
+                        <label class="form-label mt-2" for="cupon-cantidad">Cantidad de cada producto</label>
+                        <input class="form-control" type="number" name="cantidad" id="cupon-cantidad" value="1" min="1" style="max-width: 140px;">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="cupon-descripcion">Descripción</label>
+                        <input class="form-control" type="text" name="descripcion" id="cupon-descripcion" maxlength="200" placeholder="Ej: Cortesía por su cumpleaños" required>
+                    </div>
+                    <div class="col-12"><button class="btn btn-primary" type="submit">Otorgar cupón</button></div>
+                </div>
+            </form>
+            {% endif %}
+            {% if cupones %}
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Cupón</th><th>Estado</th><th>Vence</th><th></th></tr></thead>
+                    <tbody>
+                    {% for cupon in cupones %}
+                        <tr>
+                            <td>{{ cupon.descripcion }}</td>
+                            <td><span class="badge {% if cupon.estado_efectivo == 'disponible' %}bg-success{% elif cupon.estado_efectivo == 'canjeado' %}bg-primary{% else %}bg-secondary{% endif %}">{{ cupon.estado_texto }}</span></td>
+                            <td>{{ cupon.vence_en|date:"d/m/Y" }}</td>
+                            <td class="text-end">
+                                {% if cupon.estado_efectivo == 'disponible' and 'editar' in permisos.clientes %}
+                                <form method="post" action="{% url 'anular_cupon' cliente.id cupon.id %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Anular</button></form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">Este cliente todavía no tiene cupones.</p>
+            {% endif %}
+        </div>
+    </div>
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var tipo = document.getElementById('cupon-tipo');
+        if (!tipo) { return; }
+        function ajustar() {
+            var productos = tipo.value === 'productos';
+            document.getElementById('cupon-productos-box').classList.toggle('d-none', !productos);
+            document.getElementById('cupon-valor-box').classList.toggle('d-none', productos);
+        }
+        tipo.addEventListener('change', ajustar);
+        ajustar();
+    });
+    </script>
+    {% endif %}
+
+    {% if referidos_ficha and 'ver' in permisos.referidos %}
+    <!-- Referidos (R3): solo con la cuenta de la tienda de esta empresa; nunca códigos ni tokens -->
+    <div class="card mb-4" id="referidos">
+        <div class="card-body">
+            <h2 class="h5 mb-3"><i class="bi bi-people" aria-hidden="true"></i> Referidos</h2>
+            <div class="mb-3">
+                <span class="fw-semibold">Lo refirió:</span>
+                {% if referidos_ficha.referido_por %}
+                {{ referidos_ficha.referido_por.referidor.nombre }}
+                <span class="badge {% if referidos_ficha.referido_por.estado == 'valido' %}text-bg-success{% elif referidos_ficha.referido_por.estado == 'en_revision' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ referidos_ficha.referido_por.get_estado_display }}</span>
+                {% else %}
+                <span class="text-muted">Nadie lo refirió.</span>
+                {% endif %}
+            </div>
+            <div class="fw-semibold mb-1">Personas que refirió</div>
+            {% if referidos_ficha.hechos %}
+            <div class="table-responsive mb-3">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Cliente</th><th>Estado</th><th>Verificó su cuenta</th><th>Primera compra</th></tr></thead>
+                    <tbody>
+                    {% for r in referidos_ficha.hechos %}
+                        <tr>
+                            <td>{{ r.referido.nombre }}</td>
+                            <td><span class="badge {% if r.estado == 'valido' %}text-bg-success{% elif r.estado == 'en_revision' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ r.get_estado_display }}</span></td>
+                            <td>{% if r.verificado_en %}{{ r.verificado_en|date:"d/m/Y" }}{% else %}<span class="text-muted">Pendiente</span>{% endif %}</td>
+                            <td>{% if r.primera_compra_venta_id %}{{ r.primera_compra_en|date:"d/m/Y" }}{% else %}<span class="text-muted">Pendiente</span>{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted">Todavía no refirió a nadie.</p>
+            {% endif %}
+            {% if referidos_ficha.niveles %}
+            <div class="fw-semibold mb-1">Progreso por nivel{% if referidos_ficha.programa.estado != 'activo' %} <span class="badge text-bg-secondary">Programa {{ referidos_ficha.programa.get_estado_display|lower }}</span>{% endif %}</div>
+            <ul class="list-unstyled mb-3">
+                {% for n in referidos_ficha.niveles %}
+                <li class="mb-2">
+                    {{ n.nombre }} <span class="text-muted small">({{ n.evento|lower }})</span>
+                    <div class="small text-muted">{{ n.contados }} de {{ n.meta }}{% if n.repetible %} (se repite){% endif %}{% if n.ganados %} · {{ n.ganados }} premio{{ n.ganados|pluralize }} ganado{{ n.ganados|pluralize }}{% endif %}</div>
+                    <div class="progress" style="height: 6px;" role="progressbar" aria-label="Progreso del nivel {{ n.nombre }}" aria-valuenow="{{ n.porcentaje }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width: {{ n.porcentaje }}%"></div></div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+            <div class="fw-semibold mb-1">Premios de referidos</div>
+            {% if referidos_ficha.premios %}
+            <ul class="mb-0">
+                {% for premio in referidos_ficha.premios %}
+                <li>{{ premio.descripcion }} · <span class="badge {% if premio.estado_efectivo == 'disponible' %}bg-success{% elif premio.estado_efectivo == 'canjeado' %}bg-primary{% else %}bg-secondary{% endif %}">{{ premio.estado_texto }}</span> <span class="text-muted small">vence {{ premio.vence_en|date:"d/m/Y" }}</span></li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-muted mb-0">Todavía no ganó premios.</p>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Estadísticas -->
     <div class="row g-4 mb-4">
         <div class="col-12 col-md-6">

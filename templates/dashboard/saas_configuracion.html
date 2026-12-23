@@ -94,7 +94,7 @@
                             <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">Logotipo Principal</label>
                             <div class="border rounded-4 p-4 text-center bg-light" style="border-style: dashed !important; border-width: 2px !important; cursor: pointer; transition: all 0.2s;" onmouseover="this.classList.add('bg-white')" onmouseout="this.classList.remove('bg-white')">
                                 <i class="bi bi-cloud-arrow-up text-primary fs-1"></i>
-                                <p class="text-muted fw-semibold mb-0 mt-2">Haz clic o arrastra tu logo en PNG (max 2MB)</p>
+                                <p class="text-muted fw-semibold mb-0 mt-2">Arrastra tu logo (PNG, máx. 2 MB)</p>
                             </div>
                         </div>
 
@@ -115,7 +115,6 @@
                             <div class="pe-2">
                                 <div class="d-inline-flex align-items-center gap-2 mb-2">
                                     <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle px-3 py-2">SMTP</span>
-                                    <span class="small text-muted">Proveedor agnóstico</span>
                                 </div>
                                 <h4 class="fw-bold text-dark mb-1">Servidor de Correos</h4>
                             </div>
@@ -179,14 +178,14 @@
                             <div class="col-md-6">
                                 <label class="form-label text-muted fw-bold text-uppercase small" style="letter-spacing: 0.5px;">Correo de prueba</label>
                                 <input type="email" name="smtp_test_recipient" id="smtpTestRecipient" class="form-control form-control-lg bg-light border-0" value="{{ config.smtp_test_recipient|default:user.email|default:'' }}" placeholder="correo@dominio.com" style="border-radius: 12px;" aria-describedby="testRecipientHelp">
-                                <div id="testRecipientHelp" class="form-text mt-2">Esta dirección se usa para el botón "Enviar correo de prueba" y como destino cuando el modo de prueba está activo.</div>
+                                <div id="testRecipientHelp" class="form-text mt-2">Destino del correo de prueba y del modo prueba.</div>
                             </div>
                             <div class="col-12 mt-2">
                                 <div class="form-check custom-switch d-flex align-items-center ps-0">
                                     <input class="form-check-input ms-0 me-3" type="checkbox" id="smtpTestMode" name="smtp_test_mode" {% if config.smtp_test_mode %}checked{% endif %} aria-describedby="testModeHelp">
-                                    <label class="form-check-label fw-bold text-dark mb-0" for="smtpTestMode">Modo prueba: redirigir todos los correos al correo de prueba</label>
+                                    <label class="form-check-label fw-bold text-dark mb-0" for="smtpTestMode">Modo prueba</label>
                                 </div>
-                                <p id="testModeHelp" class="form-text text-muted ps-1 mt-1" style="max-width: 80%;">Si se activa, <strong>TODOS</strong> los correos del sistema (tickets, notificaciones, etc.) se enviarán únicamente al "Correo de prueba", ignorando al destinatario real.</p>
+                                <p id="testModeHelp" class="form-text text-muted ps-1 mt-1 mb-0">Envía <strong>todos</strong> los correos del sistema solo al correo de prueba.</p>
                             </div>
                         </div>
 
@@ -215,13 +214,13 @@
                             </button>
                             <div id="smtpTestResult" class="small text-muted"></div>
                         </div>
-                        <p class="text-muted small mb-0">La validación de tamaños limita adjuntos futuros y el envío por SMTP reintenta errores transitorios antes de fallar.</p>
+                        <p class="text-muted small mb-0">Los adjuntos respetan el límite y los errores temporales se reintentan.</p>
                     </div>
 
                     <!-- TAB: PAGOS -->
                     <div id="tab-pagos" class="tab-content d-none fade-in">
                         <h4 class="fw-bold text-dark border-bottom pb-3 mb-4">Pasarelas de Pago</h4>
-                        <p class="text-muted mb-4">Activa las pasarelas para cobrar planes automáticamente a tus empresas.</p>
+                        <p class="text-muted small mb-4">Activa las pasarelas para cobrar planes automáticamente a tus empresas.</p>
                         
                         <div class="card bg-light border-0 mb-4" style="border-radius: 16px;">
                             <div class="card-body p-4">
@@ -421,7 +420,7 @@
                                     <div class="card-body p-4 d-flex justify-content-between align-items-center">
                                         <div>
                                             <h6 class="fw-bold text-dark mb-1">Bloqueo por intentos fallidos</h6>
-                                            <p class="text-muted small mb-0">Bloquea temporalmente una cuenta tras varios intentos de acceso incorrectos.</p>
+                                            <p class="text-muted small mb-0">Bloquea la cuenta tras varios intentos fallidos.</p>
                                         </div>
                                         <div class="form-check custom-switch ps-0">
                                             <input class="form-check-input ms-0" type="checkbox" id="loginLockoutEnabled" name="login_lockout_enabled" {% if config.login_lockout_enabled %}checked{% endif %}>
@@ -542,7 +541,7 @@
                 const form = document.querySelector('form');
                 const originalText = this.innerHTML;
 
-                smtpTestResult.textContent = 'Enviando correo de prueba...';
+                smtpTestResult.textContent = 'Enviando...';
                 this.disabled = true;
                 this.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Probando...';
 
@@ -569,7 +568,7 @@
                                 <div><span class="text-muted">Para:</span> ${payload.debug_info.to}</div>
                                 <div><span class="text-muted">Cifrado:</span> ${payload.debug_info.encryption.toUpperCase()}</div>
                             </div>
-                            <p class="small mt-2 text-muted">Si el correo no llega, verifica que "De" sea un dominio que controlas (no gmail.com/hotmail.com) y revisa la carpeta de SPAM.</p>
+                            <p class="small mt-2 text-muted">Si no llega, usa un remitente de tu dominio (no gmail/hotmail) y revisa spam.</p>
                         </details>`;
                         smtpTestResult.innerHTML = `<span class="text-success fw-semibold">${payload.message}</span>` + debugHtml;
                     } else {
@@ -650,7 +649,7 @@
                 
                 if (errorTab) activateTab(errorTab);
                 
-                showDjangoToast('Revisa los campos en rojo. Asegúrate de usar formatos válidos (ej: URLs correctas).', 'warning');
+                showDjangoToast('Revisa los campos en rojo: usa formatos válidos.', 'warning');
                 if (primerError) setTimeout(() => primerError.focus(), 100);
             }
         });

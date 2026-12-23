@@ -283,7 +283,7 @@
     function confirmarEliminarCliente(btn, nombre, ventas) {
         let warningMsg = '';
         if (ventas > 0) {
-            warningMsg = `<br><br><span class="text-warning small fw-bold"><i class="bi bi-exclamation-triangle-fill"></i> Este cliente tiene <strong>${ventas} compra(s)</strong> registradas. Será ocultado de este directorio, pero su historial se mantendrá en el sistema para no afectar tus reportes financieros.</span>`;
+            warningMsg = `<br><br><span class="text-warning small fw-bold"><i class="bi bi-exclamation-triangle-fill"></i> Tiene <strong>${ventas} compra(s)</strong>: se ocultará del directorio, pero su historial se conserva.</span>`;
         } else {
             warningMsg = `<br><br><span class="text-danger small fw-bold"><i class="bi bi-exclamation-triangle-fill"></i> Esta acción borrará al cliente de la base de datos de manera irreversible.</span>`;
         }

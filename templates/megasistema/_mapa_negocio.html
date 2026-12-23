@@ -1,0 +1,26 @@
+{% load static %}
+{# F5 (S12): mapa de la ubicación del LOCAL. Reutiliza el Leaflet alojado y static/js/mapa_direccion.js de P2 (sin editarlos): #}
+{# ese script busca [data-mapa-direccion] y usa las entradas cuyos ids van en data-lat / data-lng. Textos propios del negocio. #}
+{# Si Leaflet no carga, el bloque queda oculto y las entradas de latitud y longitud siguen funcionando. #}
+{# Parámetros: id_lat, id_lng. #}
+<link rel="stylesheet" href="{% static 'vendor/leaflet-1.9.4/leaflet.css' %}">
+<style>
+    .mapa-ubicacion { margin-top: 14px; }
+    .mapa-ubicacion .mapa-lienzo { height: 320px; border: 1px solid #ccc; border-radius: 8px; z-index: 0; }
+    .mapa-ubicacion .mapa-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+    .mapa-ubicacion .mapa-estado { font-size: 0.88rem; min-height: 1.3em; }
+    .mapa-ubicacion .mapa-atribucion { font-size: 0.78rem; margin: 4px 0 0; }
+</style>
+<div class="mapa-ubicacion" data-mapa-direccion data-lat="{{ id_lat }}" data-lng="{{ id_lng }}" hidden>
+    <strong>Marca tu local en el mapa</strong>
+    <p class="text-muted small" style="margin:4px 0 8px">Toca el mapa o arrastra el pin hasta la puerta de tu local. Si estás en el local, puedes usar el GPS de este dispositivo (opcional).</p>
+    <div class="mapa-lienzo" role="application" aria-label="Mapa para marcar la ubicación del negocio"></div>
+    <div class="mapa-acciones">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-mapa-gps><i class="bi bi-crosshair me-1" aria-hidden="true"></i>Usar mi ubicación</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-mapa-quitar><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Quitar ubicación</button>
+    </div>
+    <div class="mapa-estado" role="status" aria-live="polite" data-mapa-estado></div>
+    <p class="mapa-atribucion text-muted">Mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© colaboradores de OpenStreetMap</a></p>
+</div>
+<script src="{% static 'vendor/leaflet-1.9.4/leaflet.js' %}"></script>
+<script src="{% static 'js/mapa_direccion.js' %}"></script>

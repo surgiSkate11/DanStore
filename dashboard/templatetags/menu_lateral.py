@@ -40,17 +40,23 @@ PAGINAS = {
     'lista_deudas': ('ventas', 'lista_deudas'),
     'panel_pedidos': ('ventas', 'panel_pedidos'),
     'crear_venta': ('ventas', 'crear_venta'),
+    'canjear_cupon': ('ventas', 'canjear_cupon'),  # Referidos R0b
     'configuracion_facturas': ('ventas', 'configuracion_facturas'),
     # Sorteos
     'lista_sorteos': ('sorteos', 'lista_sorteos'),
     'crear_sorteo': ('sorteos', 'crear_sorteo'),
+    # Referidos (R1a)
+    'programa_referidos': ('referidos', 'programa_referidos'),
     # Tienda en línea
+    'datos_tienda': ('tienda', 'datos_tienda'),
     'configuracion_tienda': ('tienda', 'configuracion_tienda'),
     # Tienda en línea: pantallas del módulo (Tienda T1/T3/T7)
     'diseno_tienda': ('tienda', 'diseno_tienda'),
     'entrega_tienda': ('tienda', 'entrega_tienda'),
     'horarios_tienda': ('tienda', 'horarios_tienda'),
+    'negocio_mega_ubicacion': ('tienda', 'negocio_mega_ubicacion'),  # Mega sistema F5
     'cuentas_bancarias': ('tienda', 'cuentas_bancarias'),
+    'lista_resenas': ('tienda', 'lista_resenas'),  # P3: reseñas de los clientes
     # Administración del software (superadmin)
     'dashboard_saas': ('saas', 'dashboard_saas'),
     'saas_empresas': ('saas', 'saas_empresas'),
@@ -58,6 +64,7 @@ PAGINAS = {
     'saas_pagos': ('saas', 'saas_pagos'),
     'saas_control_panel': ('saas', 'saas_control_panel'),
     'saas_configuracion': ('saas', 'saas_configuracion'),
+    'mega_lista': ('saas', 'mega_lista'),  # Mega sistema F1
 }
 
 # Subpáginas: nombre de URL -> (grupo, opción padre que se resalta).
@@ -94,6 +101,9 @@ SUBPAGINAS = {
     'gestionar_premios': ('sorteos', 'lista_sorteos'),
     'agregar_premio': ('sorteos', 'lista_sorteos'),
     'eliminar_premio': ('sorteos', 'lista_sorteos'),
+    # Referidos (R1a): las acciones del programa resaltan su pantalla
+    'guardar_programa_referidos': ('referidos', 'programa_referidos'),
+    'estado_programa_referidos': ('referidos', 'programa_referidos'),
     # Administración del software
     'toggle_estado_empresa': ('saas', 'saas_empresas'),
     'exportar_empresas_csv': ('saas', 'saas_empresas'),
@@ -105,6 +115,12 @@ SUBPAGINAS = {
     'saas_crear_registro': ('saas', 'saas_control_panel'),
     'saas_editar_registro': ('saas', 'saas_control_panel'),
     'saas_eliminar_registro': ('saas', 'saas_control_panel'),
+    # Mega sistema F1
+    'mega_ficha': ('saas', 'mega_lista'),
+    'mega_activar': ('saas', 'mega_lista'),
+    'mega_desactivar': ('saas', 'mega_lista'),
+    'mega_ficha_categoria': ('saas', 'mega_lista'),
+    'mega_historial': ('saas', 'mega_lista'),
 }
 
 SIN_ACTIVO = {'grupo': '', 'opcion': '', 'exacta': False}

@@ -1,0 +1,28 @@
+{% load static %}
+{% if tarjetas %}
+{# F5: el orden por cercanía lo calcula el navegador con el GPS, solo al tocar el botón; ningún dato del comprador llega al servidor. #}
+<div class="flex-wrap align-items-center gap-2 mb-3" data-cercania-barra hidden>
+    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill dir-tactil" data-cercania-boton><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Ordenar por cercanía</button>
+    <button type="button" class="btn btn-link btn-sm dir-tactil" data-cercania-restablecer hidden>Volver al orden por nombre</button>
+    <span class="small text-muted">{% if pagina.has_other_pages %}Ordena los negocios de esta página. {% endif %}Tu ubicación se usa solo en tu dispositivo: no se envía ni se guarda.</span>
+    <span class="small fw-semibold w-100" data-cercania-estado role="status" aria-live="polite"></span>
+</div>
+<div class="row g-3" data-cercania-lista>
+    {% for t in tarjetas %}
+    <div class="col-12 col-md-6 col-lg-4" data-cercania-item{% if t.lat %} data-lat="{{ t.lat }}" data-lng="{{ t.lng }}"{% endif %}>{% include 'megasistema/directorio/_tarjeta.html' %}</div>
+    {% endfor %}
+</div>
+{% if pagina.has_other_pages %}
+<nav class="d-flex justify-content-between align-items-center mt-4" aria-label="Páginas del directorio">
+    {% if pagina.has_previous %}<a class="btn btn-outline-secondary dir-tactil px-3" href="?{% if consulta %}{{ consulta }}&amp;{% endif %}pagina={{ pagina.previous_page_number }}">Anterior</a>{% else %}<span></span>{% endif %}
+    <span class="small text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a class="btn btn-outline-secondary dir-tactil px-3" href="?{% if consulta %}{{ consulta }}&amp;{% endif %}pagina={{ pagina.next_page_number }}">Siguiente</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}
+<script src="{% static 'megasistema/cercania.js' %}" defer></script>
+{% else %}
+<div class="text-center py-5">
+    <p class="text-muted mb-2">No encontramos negocios{% if abierto %} abiertos ahora{% endif %}{% if q %} para «{{ q }}»{% endif %}.</p>
+    {% if q or abierto %}<a class="btn btn-outline-secondary dir-tactil px-3" href="?">Quitar filtros</a>{% endif %}
+</div>
+{% endif %}

@@ -1,6 +1,9 @@
 import csv
 import json
 import logging
+import smtplib
+import socket
+import ssl
 import threading
 from decimal import Decimal
 from datetime import timedelta
@@ -36,6 +39,7 @@ from empresas.mixins import requiere_modulo
 from clientes.cuentas import cuenta_de_la_sesion
 from empresas.models import AjustesTienda, ZonaEnvio
 from empresas.modulos import empresa_tiene_modulo, tienda_abierta, modulos_del_plan
+from megasistema import visitas as visitas_tienda
 from empresas.configuracion_inicial import estado_configuracion
 from empresas.models import (
     Empresa, SuscripcionEmpresa, Plan, Ticket, MensajeTicket, ConfiguracionSaaS, ComprobantePagoSuscripcion,
@@ -396,11 +400,11 @@ def toggle_estado_empresa(request, empresa_id):
     if empresa.activa:
         # Activar administrativamente no cambia el período contratado.
         if hasattr(empresa, 'suscripcion') and empresa.suscripcion.esta_vencida:
-            messages.warning(request, f"Empresa '{empresa.nombre}' activada administrativamente, pero su suscripción está vencida y requiere renovación.")
+            messages.warning(request, f"Empresa '{empresa.nombre}' activada, pero su suscripción está vencida.")
         else:
-            messages.success(request, f"La empresa '{empresa.nombre}' ha sido activada con éxito.")
+            messages.success(request, f"Empresa '{empresa.nombre}' activada.")
     else:
-        messages.success(request, f"La empresa '{empresa.nombre}' ha sido suspendida con éxito.")
+        messages.success(request, f"Empresa '{empresa.nombre}' suspendida.")
         
     return redirect('saas_empresas')
 
@@ -496,7 +500,7 @@ def saas_configuracion(request):
             config.login_max_attempts = max(3, int(request.POST.get('login_max_attempts', 5)))
             config.login_lockout_minutes = max(1, int(request.POST.get('login_lockout_minutes', 15)))
         except (TypeError, ValueError):
-            messages.error(request, 'La política de bloqueo de login no es válida. Se conservaron sus valores anteriores.')
+            messages.error(request, 'Política de bloqueo no válida. Se conservaron los valores anteriores.')
 
         # Respaldo de sesión para superadmins sin empresa.
         session_timeout_raw = request.POST.get('session_timeout', '').strip()
@@ -508,8 +512,7 @@ def saas_configuracion(request):
         except (TypeError, ValueError):
             messages.error(
                 request,
-                "La duración de sesión no es válida: debe ser un número entero de minutos, mínimo 5. "
-                "Se mantuvo el valor anterior."
+                "Duración de sesión no válida: usa minutos enteros (mínimo 5). Se mantuvo el valor anterior."
             )
 
         config.save()
@@ -520,10 +523,37 @@ def saas_configuracion(request):
         cache.delete('saas_session_timeout')
 
         tab_activa = request.POST.get('active_tab', 'branding')
-        messages.success(request, 'Ajustes del sistema guardados correctamente.')
+        messages.success(request, 'Ajustes guardados.')
         return redirect(f"{reverse('saas_configuracion')}#{tab_activa}")
         
     return render(request, 'dashboard/saas_configuracion.html', {'config': config})
+
+
+# Mensajes en español para los errores del correo; el detalle técnico solo va al registro.
+MENSAJE_SMTP_AUTENTICACION = 'El usuario o la contraseña del correo no son correctos.'
+MENSAJE_SMTP_CONEXION = 'No se pudo conectar con el servidor de correo. Revisa el servidor y el puerto.'
+MENSAJE_SMTP_CIFRADO = 'Falló el cifrado TLS/SSL. Revisa el tipo de cifrado y el puerto.'
+MENSAJE_SMTP_REMITENTE = 'El correo del remitente no es válido o el servidor no lo acepta.'
+MENSAJE_SMTP_GENERICO = 'No se pudo enviar el correo de prueba. Revisa la configuración del servidor de correo.'
+# Avisos propios de enviar_correo_saas: ya vienen en español y son seguros de mostrar.
+PREFIJOS_SMTP_AVISO_PROPIO = ('Se alcanzó el límite diario', 'El adjunto supera el límite', 'El mensaje completo supera el límite')
+
+
+def _mensaje_error_smtp(exc):
+    """Traduce una excepción de envío de correo a un mensaje corto en español."""
+    if isinstance(exc, ValueError) and str(exc).startswith(PREFIJOS_SMTP_AVISO_PROPIO):
+        return str(exc)
+    if isinstance(exc, smtplib.SMTPAuthenticationError):
+        return MENSAJE_SMTP_AUTENTICACION
+    if isinstance(exc, smtplib.SMTPSenderRefused):
+        return MENSAJE_SMTP_REMITENTE
+    # ssl.SSLError y los errores de red son OSError: se revisa el cifrado primero.
+    if isinstance(exc, (ssl.SSLError, smtplib.SMTPNotSupportedError)):
+        return MENSAJE_SMTP_CIFRADO
+    if isinstance(exc, (ConnectionError, TimeoutError, socket.timeout, socket.gaierror,
+                        smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected)):
+        return MENSAJE_SMTP_CONEXION
+    return MENSAJE_SMTP_GENERICO
 
 
 @login_required
@@ -554,7 +584,7 @@ def saas_configuracion_test_smtp(request):
 
     recipient = overrides['smtp_test_recipient'] or request.user.email or config.support_email
     if not recipient:
-        return JsonResponse({'ok': False, 'message': 'Debes indicar un correo de prueba o tener un correo en tu usuario.'}, status=400)
+        return JsonResponse({'ok': False, 'message': 'Indica un correo de prueba.'}, status=400)
 
     subject = f"Prueba SMTP - {config.nombre_plataforma or 'Tiendita SaaS'}"
     body = (
@@ -596,7 +626,7 @@ def saas_configuracion_test_smtp(request):
             fail_silently=False,
         )
         config.smtp_last_test_status = 'success'
-        success_message = f'¡Conexión exitosa! Se envió un correo de prueba a {recipient}.'
+        success_message = f'Conexión exitosa. Correo de prueba enviado a {recipient}.'
         config.smtp_last_test_message = success_message
         config.smtp_last_test_at = timezone.now()
         config.save(update_fields=['smtp_last_test_status', 'smtp_last_test_message', 'smtp_last_test_at'])
@@ -612,11 +642,13 @@ def saas_configuracion_test_smtp(request):
 
         return JsonResponse({'ok': True, 'message': success_message, 'debug_info': debug_info})
     except Exception as exc:
+        logger.warning("Falló la prueba SMTP (%s): %s", type(exc).__name__, exc, exc_info=True)
+        mensaje = _mensaje_error_smtp(exc)
         config.smtp_last_test_status = 'error'
-        config.smtp_last_test_message = str(exc)
+        config.smtp_last_test_message = mensaje
         config.smtp_last_test_at = timezone.now()
         config.save(update_fields=['smtp_last_test_status', 'smtp_last_test_message', 'smtp_last_test_at'])
-        return JsonResponse({'ok': False, 'message': f'No se pudo enviar el correo de prueba: {exc}'}, status=400)
+        return JsonResponse({'ok': False, 'message': mensaje}, status=400)
 
 
 @login_required
@@ -778,7 +810,7 @@ def saas_crear_registro(request, app_label, model_name):
                     instancia.save()
                     if hasattr(form, 'save_m2m'):
                         form.save_m2m()
-                messages.success(request, f"¡Registro creado exitosamente en {Modelo._meta.verbose_name.title()}!")
+                messages.success(request, f"Registro creado en {Modelo._meta.verbose_name.title()}.")
                 return redirect('saas_control_panel')
             except IntegrityError:
                 # El ModelForm ya valida duplicados/campos vacíos ANTES de llegar
@@ -787,13 +819,13 @@ def saas_crear_registro(request, app_label, model_name):
                 # base de datos, o una condición de carrera con otro guardado
                 # simultáneo — para que nunca se vea una página de error técnica.
                 logger.warning("IntegrityError creando %s.%s", app_label, model_name, exc_info=True)
-                messages.error(request, "No se pudo guardar: ya existe un registro con esos mismos datos, o falta completar una relación obligatoria.")
+                messages.error(request, "No se pudo guardar: el registro está duplicado o falta una relación obligatoria.")
             except ValidationError as error:
                 # Reglas del modelo (Lote 3b): anual→mensual, pagos revisados inmutables.
                 messages.error(request, ' '.join(error.messages))
             except Exception:
                 logger.exception("Error inesperado creando %s.%s", app_label, model_name)
-                messages.error(request, "Ocurrió un error inesperado al guardar el registro. Verifica los datos e intenta nuevamente.")
+                messages.error(request, "Error inesperado al guardar. Revisa los datos e inténtalo de nuevo.")
         else:
             form_errors_to_messages(request, form)
     else:
@@ -979,7 +1011,7 @@ def saas_pagos(request):
 def _pago_ya_revisado(request, pago):
     messages.warning(
         request,
-        f"El pago de {pago.empresa.nombre} ya fue revisado ({pago.get_estado_display().lower()}): no se hizo ningún cambio.",
+        f"El pago de {pago.empresa.nombre} ya fue revisado ({pago.get_estado_display().lower()}). Sin cambios.",
     )
     return redirect('saas_pagos')
 
@@ -1116,17 +1148,17 @@ def saas_editar_registro(request, app_label, model_name, object_id):
                     instancia_guardada.save()
                     if hasattr(form, 'save_m2m'):
                         form.save_m2m()
-                messages.success(request, f"¡Registro actualizado exitosamente en {Modelo._meta.verbose_name.title()}!")
+                messages.success(request, f"Registro actualizado en {Modelo._meta.verbose_name.title()}.")
                 return redirect('saas_listar_registros', app_label=app_label, model_name=model_name)
             except IntegrityError:
                 logger.warning("IntegrityError editando %s.%s #%s", app_label, model_name, object_id, exc_info=True)
-                messages.error(request, "No se pudo guardar: ese cambio genera un dato duplicado, o falta completar una relación obligatoria.")
+                messages.error(request, "No se pudo guardar: el dato está duplicado o falta una relación obligatoria.")
             except ValidationError as error:
                 # Reglas del modelo (Lote 3b): anual→mensual, pagos revisados inmutables.
                 messages.error(request, ' '.join(error.messages))
             except Exception:
                 logger.exception("Error inesperado editando %s.%s #%s", app_label, model_name, object_id)
-                messages.error(request, "Ocurrió un error inesperado al guardar los cambios. Verifica los datos e intenta nuevamente.")
+                messages.error(request, "Error inesperado al guardar. Revisa los datos e inténtalo de nuevo.")
         else:
             form_errors_to_messages(request, form)
     else:
@@ -1192,13 +1224,13 @@ def saas_eliminar_registro(request, app_label, model_name, object_id):
             messages.error(request, "No se puede eliminar: hay otros registros del sistema que dependen de este.")
         except IntegrityError:
             logger.warning("IntegrityError eliminando %s.%s #%s", app_label, model_name, object_id, exc_info=True)
-            messages.error(request, "No se pudo eliminar el registro por una restricción de la base de datos.")
+            messages.error(request, "No se pudo eliminar: lo impide una restricción de la base de datos.")
         except ValidationError as error:
             # Reglas del modelo (Lote 3b): anual→mensual, pagos revisados inmutables.
             messages.error(request, ' '.join(error.messages))
         except Exception:
             logger.exception("Error inesperado eliminando %s.%s #%s", app_label, model_name, object_id)
-            messages.error(request, "Ocurrió un error inesperado al eliminar el registro.")
+            messages.error(request, "Error inesperado al eliminar el registro.")
 
     return redirect('saas_listar_registros', app_label=app_label, model_name=model_name)
 
@@ -1482,6 +1514,11 @@ def tienda_publica(request, slug):
     if suspendida:
         return render(request, 'dashboard/tienda_publica.html', {'empresa': empresa, 'suspendida': True})
 
+    try:  # Mega sistema F4: visita a la tienda propia (sin IP, una por sesión y día); nunca rompe la tienda
+        visitas_tienda.registrar(request, empresa, 'directo')
+    except Exception:
+        logger.exception('No se pudo contar la visita de la tienda %s', empresa.pk)
+
     # OPTIMIZACIÓN: Obtener todos los productos y ordenar para que los disponibles salgan primero
     productos = Producto.objects.filter(empresa=empresa).select_related('tipo_producto').order_by('estado', '-creado_en')
     
@@ -1533,27 +1570,27 @@ def saas_equipo(request):
                         user.is_superuser = True
                         user.save()
 
-                        messages.success(request, f"Administrador {username} añadido exitosamente al Equipo del Sistema.")
+                        messages.success(request, f"Administrador {username} añadido al equipo.")
                 except Exception:
-                    messages.error(request, "No se pudo crear el administrador: Ya existe un usuario con ese nombre o correo.")
+                    messages.error(request, "No se pudo crear el administrador: el usuario o correo ya existe.")
 
         elif action == 'eliminar':
             admin_id = request.POST.get('admin_id')
             target = get_object_or_404(User, id=admin_id, is_superuser=True)
 
             if target == request.user:
-                messages.error(request, "Por políticas de seguridad, no puedes eliminar tu propia cuenta.")
+                messages.error(request, "No puedes eliminar tu propia cuenta.")
             else:
                 username = target.username
                 target.delete()
-                messages.success(request, f"Administrador {username} eliminado del Equipo del Sistema.")
+                messages.success(request, f"Administrador {username} eliminado del equipo.")
 
         elif action == 'suspender':
             admin_id = request.POST.get('admin_id')
             target = get_object_or_404(User, id=admin_id, is_superuser=True)
 
             if target == request.user:
-                messages.error(request, "Por políticas de seguridad, no puedes suspender tu propia cuenta.")
+                messages.error(request, "No puedes suspender tu propia cuenta.")
             else:
                 target.is_active = False
                 target.save(update_fields=['is_active'])

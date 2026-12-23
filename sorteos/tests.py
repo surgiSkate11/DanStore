@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from clientes.models import Cliente
 from empresas.testing import crear_empresa_con_dueno
+from sorteos.testing import dar_consentimiento_de_sorteos
 from sorteos.models import Premio, Sorteo, SorteoPremio
 from ventas.models import Venta
 
@@ -19,6 +20,7 @@ class AislamientoSorteosTests(TestCase):
         # Cliente compartido: compró $10 en A y $100 en B.
         self.cliente = Cliente.objects.create(nombre='Cliente Compartido', ruc_cedula='3333333333')
         self.cliente.empresas.add(self.empresa_a, self.empresa_b)
+        dar_consentimiento_de_sorteos(self.cliente, self.empresa_a)  # R3: solo participa quien lo aceptó
         venta_a = Venta.objects.create(empresa=self.empresa_a, cliente=self.cliente)
         venta_b = Venta.objects.create(empresa=self.empresa_b, cliente=self.cliente)
         Venta.objects.filter(pk=venta_a.pk).update(total=Decimal('10.00'))
@@ -77,6 +79,7 @@ class XssJuegosSorteoTests(TestCase):
         self.empresa, self.dueno = crear_empresa_con_dueno('panaderia')
         self.cliente = Cliente.objects.create(nombre=self.ATAQUE, ruc_cedula='1111111111')
         self.cliente.empresas.add(self.empresa)
+        dar_consentimiento_de_sorteos(self.cliente, self.empresa)
         self.premio = Premio.objects.create(
             empresa=self.empresa, nombre=self.ATAQUE, tipo='producto_gratis',
         )

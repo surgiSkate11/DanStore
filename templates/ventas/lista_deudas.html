@@ -204,10 +204,11 @@
                                 </a>
                                 {% endif %}
                                 <!-- Botón Compartir -->
+                                {% if deuda.cliente_id %}
                                 <button type="button" 
                                    class="btn btn-outline-secondary d-flex align-items-center gap-2 shadow-sm"
                                    style="white-space: nowrap;"
-                                   data-url="{% url 'generar_comprobante_deuda_pdf' deuda.cliente %}"
+                                   data-url="{% url 'generar_comprobante_deuda_pdf' deuda.cliente_id %}"
                                    data-filename="Comprobante_Deuda.pdf"
                                    data-title="Comprobante de Deuda"
                                    data-text="{% if config.mensaje_deuda %}{{ config.mensaje_deuda }}{% else %}Hola, te adjunto el comprobante de los productos pendientes.{% endif %}"
@@ -216,7 +217,7 @@
                                     <span class="d-none d-sm-inline">Compartir</span>
                                 </button>
                                 <!-- Botón de Imprimir -->
-                                <a href="{% url 'generar_comprobante_deuda_pdf' deuda.cliente %}" 
+                                <a href="{% url 'generar_comprobante_deuda_pdf' deuda.cliente_id %}" 
                                    target="_blank"
                                    class="btn btn-outline-primary d-flex align-items-center gap-2 shadow-sm"
                                    style="white-space: nowrap;">
@@ -224,6 +225,7 @@
                                     <span class="d-none d-sm-inline">Descargar PDF</span>
                                     <span class="d-inline d-sm-none">PDF</span>
                                 </a>
+                                {% endif %}
                             </div>
                         </div>
                     </div>
@@ -298,7 +300,7 @@
 function marcarProductoPagado(btn) {
     showConfirmationModal({
         title: 'Confirmar Pago Rápido',
-        message: '¿Confirmas que este producto ya fue pagado?<br><br><small>Esto lo marcará como <strong>"vendido"</strong> y lo quitará de la deuda. Si deseas generar una factura oficial, usa el botón "Facturar Todo".</small>',
+        message: '¿Confirmas que este producto ya fue pagado?<br><br><small>Se marcará como <strong>"vendido"</strong> y saldrá de la deuda. Para factura oficial usa "Facturar Todo".</small>',
         icon: '<i class="bi bi-patch-question-fill text-primary"></i>',
         confirmText: 'Sí, fue pagado',
         onConfirm: () => {

@@ -32,6 +32,7 @@ PANTALLAS = [
     'crear_sorteo',           # requiere_modulo('sorteos', 'crear')
     'configuracion_tienda',   # requiere_modulo('tienda', 'editar')
     'cuentas_bancarias',      # requiere_modulo('tienda', 'editar')
+    'datos_tienda',           # requiere_modulo('tienda', 'editar')
     'tenant_reportes',        # requiere_modulo('reportes')
     'configuracion_inicial',  # requiere_rol_dueño
     'lista_roles',            # requiere_rol_dueño

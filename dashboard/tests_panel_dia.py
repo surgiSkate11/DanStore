@@ -5,6 +5,7 @@ empresas, quién ve el tablero y el umbral que elige cada negocio.
 """
 from datetime import datetime, timedelta
 from decimal import Decimal
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import User
@@ -24,6 +25,11 @@ CLAVE = 'Clave-prueba-123'
 
 class PanelDiaBase(TestCase):
     def setUp(self):
+        # «Hoy» fijo a mediodía: con la hora real, entre 00:00 y 00:30 un pedido de «hace 30 min» cae en el día anterior.
+        mediodia = timezone.localtime(timezone.now()).replace(hour=12, minute=0, second=0, microsecond=0)
+        reloj = mock.patch('django.utils.timezone.now', return_value=mediodia)
+        reloj.start()
+        self.addCleanup(reloj.stop)
         self.empresa, self.dueno = crear_empresa_con_dueno('tienda-a')
         self.otra, self.dueno_otra = crear_empresa_con_dueno('tienda-b')
         self.cliente = Cliente.objects.create(nombre='Ana Pérez', ruc_cedula='1111111111')

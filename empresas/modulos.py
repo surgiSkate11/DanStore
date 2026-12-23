@@ -11,7 +11,7 @@ from django.shortcuts import redirect
 MODULO_TIENDA = 'tienda'
 
 # Códigos que protegen las vistas con `requiere_modulo` (deben existir como ModuloSaaS en un plan).
-CODIGOS_MODULOS = ('ventas', 'productos', 'catalogos', 'clientes', 'sorteos', 'tienda', 'reportes')
+CODIGOS_MODULOS = ('ventas', 'productos', 'catalogos', 'clientes', 'sorteos', 'tienda', 'reportes', 'referidos')
 
 
 def modulos_del_plan(empresa):

@@ -31,6 +31,7 @@ PAGINAS = (
     ('lista_ventas', 'ventas'),
     ('lista_deudas', 'ventas'),
     ('lista_clientes', 'clientes'),
+    ('datos_tienda', 'tienda'),
     ('diseno_tienda', 'tienda'),
     ('horarios_tienda', 'tienda'),
 )

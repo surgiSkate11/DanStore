@@ -546,10 +546,10 @@ class ComprobantePagoSuscripcion(InmutableAlCerrarse, models.Model):
 
 class ConfiguracionSaaS(models.Model):
     """Configuración global del sistema SaaS (Pasarelas de pago, APIs)"""
-    stripe_secret_key = EncryptedTextField(blank=True, verbose_name="Stripe Secret Key")
-    paypal_client_id = models.CharField(max_length=255, blank=True, verbose_name="PayPal Client ID")
-    paypal_secret_key = EncryptedTextField(blank=True, verbose_name="PayPal Secret Key")
-    payphone_token = EncryptedTextField(blank=True, verbose_name="PayPhone Bearer Token")
+    stripe_secret_key = EncryptedTextField(blank=True, verbose_name="Clave secreta de Stripe")
+    paypal_client_id = models.CharField(max_length=255, blank=True, verbose_name="ID de cliente de PayPal")
+    paypal_secret_key = EncryptedTextField(blank=True, verbose_name="Clave secreta de PayPal")
+    payphone_token = EncryptedTextField(blank=True, verbose_name="Token de acceso de PayPhone")
     support_email = models.EmailField(blank=True, null=True, verbose_name="Email de Soporte", help_text="Correo para recibir y enviar notificaciones de tickets")
     nombre_plataforma = models.CharField(max_length=100, default="Tiendita SaaS", verbose_name="Nombre de la Plataforma")
 
@@ -643,7 +643,7 @@ class ConfiguracionSaaS(models.Model):
     # (publishable key), que NO es secreta y por eso no usa
     # EncryptedTextField — igual que paypal_client_id y razorpay_key_id.
     stripe_active = models.BooleanField(default=False, verbose_name="Activar Stripe")
-    stripe_public_key = models.CharField(max_length=255, blank=True, verbose_name="Stripe Publishable Key")
+    stripe_public_key = models.CharField(max_length=255, blank=True, verbose_name="Clave pública de Stripe")
 
     # PayPal: le faltaba el toggle de activación (ya tenía client_id y
     # secret_key).
@@ -653,14 +653,14 @@ class ConfiguracionSaaS(models.Model):
     payphone_active = models.BooleanField(default=False, verbose_name="Activar PayPhone")
 
     mercadopago_active = models.BooleanField(default=False, verbose_name="Activar MercadoPago")
-    mercadopago_token = EncryptedTextField(blank=True, verbose_name="MercadoPago Access Token")
+    mercadopago_token = EncryptedTextField(blank=True, verbose_name="Token de acceso de MercadoPago")
 
     coinbase_active = models.BooleanField(default=False, verbose_name="Activar Coinbase Commerce")
-    coinbase_api_key = EncryptedTextField(blank=True, verbose_name="Coinbase API Key")
+    coinbase_api_key = EncryptedTextField(blank=True, verbose_name="Clave de API de Coinbase")
 
     razorpay_active = models.BooleanField(default=False, verbose_name="Activar Razorpay")
-    razorpay_key_id = models.CharField(max_length=255, blank=True, verbose_name="Razorpay Key ID")
-    razorpay_key_secret = EncryptedTextField(blank=True, verbose_name="Razorpay Key Secret")
+    razorpay_key_id = models.CharField(max_length=255, blank=True, verbose_name="ID de clave de Razorpay")
+    razorpay_key_secret = EncryptedTextField(blank=True, verbose_name="Clave secreta de Razorpay")
     # -----------------------------------------
 
     class Meta:
@@ -910,7 +910,7 @@ class AjustesTienda(models.Model):
     empresa = models.OneToOneField('empresas.Empresa', on_delete=models.CASCADE, related_name='ajustes_tienda')
     retiro_activo = models.BooleanField('Retiro en el local', default=True)
     domicilio_activo = models.BooleanField('Envío a domicilio', default=True)
-    exige_cuenta = models.BooleanField('Pedir cuenta para comprar', default=True)
+    exige_cuenta = models.BooleanField('Pedir cuenta para comprar', default=False)  # T3: invitado primero
 
     # Tienda T7 (S10): diseño propio de cada tienda, con temas base y variantes (sin duplicar plantillas).
     TEMA_CHOICES = [('clasico', 'Clásico'), ('moderno', 'Moderno'), ('minimal', 'Minimal'), ('calido', 'Cálido')]
@@ -927,6 +927,12 @@ class AjustesTienda(models.Model):
     dominio_personalizado = models.CharField(
         'Dominio propio (todavía no activo)', max_length=253, null=True, blank=True, unique=True,
         validators=[validar_dominio], error_messages={'unique': 'Ese dominio ya lo usa otra tienda.'})
+    # Pulido T1 (S1): el paso «Horario» de la guía solo cuenta cuando el dueño GUARDA los horarios;
+    # abrir la pantalla crea las 7 filas con el valor inicial pero no confirma nada.
+    horario_confirmado_en = models.DateTimeField('Horario confirmado', null=True, blank=True)
+
+    # Compra robusta T1e (S1): QR de pago gratuito del negocio (Deuna, banco); la imagen la sube el dueño.
+    qr_pago = models.ImageField('QR de pago', upload_to='tienda/qr/', null=True, blank=True)
     actualizado_en = models.DateTimeField(auto_now=True)
 
     MENSAJE_SIN_ENTREGA = 'Deja activo al menos el retiro en el local o el envío a domicilio.'
@@ -946,6 +952,11 @@ class AjustesTienda(models.Model):
     def save(self, *args, **kwargs):
         self.dominio_personalizado = (self.dominio_personalizado or '').strip().lower() or None
         super().save(*args, **kwargs)
+
+    def confirmar_horario(self):
+        """Marca que el dueño guardó sus horarios (paso «Horario» de la guía)."""
+        self.horario_confirmado_en = timezone.now()
+        self.save(update_fields=['horario_confirmado_en', 'actualizado_en'])
 
     @classmethod
     def de(cls, empresa):
@@ -976,3 +987,30 @@ class ZonaEnvio(models.Model):
     @classmethod
     def activas_de(cls, empresa):
         return cls.objects.filter(empresa=empresa, activa=True)
+
+
+class PlantillaCorreo(models.Model):
+    """Referidos R0a (S10): textos de los correos transaccionales, administrados por el superadmin.
+
+    El cuerpo es texto con variables entre llaves ({nombre}, {tienda}, {codigo}, {premio}, {vence},
+    {formas_canje}). No admite HTML ni etiquetas de plantilla: el sistema lo escapa y lo pone en un diseño
+    fijo, sin imágenes, con un botón opcional. Sin plantilla guardada se usa la de fábrica.
+    """
+    CLAVE_CHOICES = [
+        ('verificacion_correo', 'Verificación del correo'),
+        ('premio_ganado', 'Premio ganado'),
+        ('recordatorio_premio', 'Recordatorio de premio sin canjear'),
+    ]
+    clave = models.CharField('Correo', max_length=40, choices=CLAVE_CHOICES, unique=True)
+    asunto = models.CharField('Asunto', max_length=150)
+    cuerpo = models.TextField('Texto del correo', max_length=4000)
+    texto_boton = models.CharField('Texto del botón', max_length=40, blank=True, default='')
+    color = models.CharField('Color del botón', max_length=7, default='#4F46E5', validators=[validar_color_hex])
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'plantilla de correo'
+        verbose_name_plural = 'plantillas de correo'
+
+    def __str__(self):
+        return self.get_clave_display()

@@ -135,7 +135,7 @@
                     <p class="mb-0 opacity-90">Gestión general, ranking de compras y control de deudas en un solo lugar.</p>
                 </div>
                 <div class="col-auto d-flex gap-2">
-                    <a href="{% url 'crear_cliente' %}" class="btn btn-light btn-lg shadow-sm">
+                    <a href="{% url 'crear_cliente' %}" class="btn btn-light btn-lg shadow-sm" data-modal-crear="cliente">
                         <i class="bi bi-plus-circle"></i> Crear Cliente
                     </a>
                     <a href="{% url 'exportar_clientes_csv' %}" class="btn btn-outline-light btn-lg shadow-sm">
@@ -153,7 +153,7 @@
             <i class="bi bi-exclamation-triangle-fill fs-3 text-warning me-3"></i>
             <div>
                 <h5 class="mb-1 fw-bold" style="color: #b45309;">{{ clientes_incompletos|length }} cliente{{ clientes_incompletos|length|pluralize }} sin cédula real</h5>
-                <p class="mb-0" style="color: #d97706;">Estos clientes importados tienen una cédula temporal. Edítalos para formalizar su registro.</p>
+                <p class="mb-0" style="color: #d97706;">Tienen una cédula temporal. Edítalos para completar su registro.</p>
             </div>
         </div>
         <div class="d-flex flex-wrap gap-2 mt-2 ms-5">
@@ -270,4 +270,6 @@
     </div>
     {% endif %}
 </div>
+{% url 'crear_cliente' as url_crear_cliente %}
+{% include 'productos/_modal_crear.html' with recurso='cliente' url_formulario=url_crear_cliente titulo_modal='Nuevo cliente' %}
 {% endblock %}

@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% load static l10n %}
+
+{% block title %}Programa de referidos - {{ empresa.nombre|default:app_name }}{% endblock %}
+
+{% block content %}
+{% localize off %}
+<div class="container-fluid px-4" style="max-width: 980px;">
+    <h1 class="h3 mb-1"><i class="bi bi-people" aria-hidden="true"></i> Programa de referidos</h1>
+    <p class="text-muted">Tus clientes invitan amigos y ganan premios por niveles.</p>
+    {% include 'referidos/_navegacion.html' with activa='programa' %}
+
+    <div class="card mb-4">
+        <div class="card-body d-flex flex-wrap align-items-center gap-3">
+            <div class="flex-grow-1">
+                <span class="fw-semibold">Estado del programa:</span>
+                <span class="badge {% if programa.estado == 'activo' %}text-bg-success{% elif programa.estado == 'pausado' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ programa.get_estado_display }}</span>
+                <div class="form-text">Pausar o terminar no afecta los premios ya ganados.</div>
+            </div>
+            {% if 'editar' in permisos.referidos %}
+            <form method="post" action="{% url 'estado_programa_referidos' %}" class="d-flex flex-wrap gap-2">
+                {% csrf_token %}
+                {% if programa.estado != 'activo' %}
+                <button type="submit" name="accion" value="activar" class="btn btn-success">Activar</button>
+                {% endif %}
+                {% if programa.estado == 'activo' %}
+                <button type="submit" name="accion" value="pausar" class="btn btn-outline-warning">Pausar</button>
+                {% endif %}
+                {% if programa.estado != 'terminado' %}
+                <button type="submit" name="accion" value="terminar" class="btn btn-outline-danger"
+                        data-confirmar="¿Terminar el programa? Dejarán de acumularse referidos; los premios ganados se conservan.">Terminar</button>
+                {% endif %}
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <form method="post" action="{% url 'guardar_programa_referidos' %}" id="form-programa" novalidate
+          data-max="{{ max_niveles }}" data-url-buscar="{% url 'buscar_productos_referidos' %}">
+        {% csrf_token %}
+        <fieldset{% if not 'editar' in permisos.referidos %} disabled{% endif %}>
+            <h2 class="h5">Niveles de premio</h2>
+            <p class="text-muted small">Hasta {{ max_niveles }} niveles. Los niveles ganados se conservan al cambiar las reglas.</p>
+            <div id="niveles">
+                {% for nivel in niveles %}{% include 'referidos/_nivel.html' with indice=forloop.counter0 numero=forloop.counter %}{% endfor %}
+            </div>
+            <button type="button" class="btn btn-outline-primary mb-4" id="agregar-nivel">
+                <i class="bi bi-plus-circle" aria-hidden="true"></i> Agregar nivel
+            </button>
+            <span class="text-muted small ms-2" id="contador-niveles" aria-live="polite"></span>
+
+            <h2 class="h5">Cuidados contra el abuso</h2>
+            <div class="row g-3 mb-4">
+                <label class="col-12 col-md-4">
+                    <span class="form-label small fw-semibold">Referidos por día (por referidor)</span>
+                    <input type="number" class="form-control" name="referidos_por_dia" value="{{ programa.referidos_por_dia }}" min="1" max="1000">
+                </label>
+                <label class="col-12 col-md-4">
+                    <span class="form-label small fw-semibold">Tope de premios al mes (0 = sin tope)</span>
+                    <input type="number" class="form-control" name="premios_por_mes" value="{{ programa.premios_por_mes }}" min="0" max="100000">
+                </label>
+                <label class="col-12 col-md-4">
+                    <span class="form-label small fw-semibold">Días de espera antes de liberar un premio</span>
+                    <input type="number" class="form-control" name="dias_liberacion" value="{{ programa.dias_liberacion }}" min="0" max="30">
+                </label>
+            </div>
+            {% if 'editar' in permisos.referidos %}
+            <button type="submit" class="btn btn-primary btn-lg">Guardar programa</button>
+            {% endif %}
+        </fieldset>
+    </form>
+
+    <template id="plantilla-nivel">{% include 'referidos/_nivel.html' with nivel=nivel_vacio indice='__i__' %}</template>
+</div>
+{% endlocalize %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'referidos/programa.js' %}"></script>
+{% endblock %}

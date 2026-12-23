@@ -1,0 +1,28 @@
+{% extends 'megasistema/comprador/_base.html' %}
+
+{% block titulo %}Vincular mi cuenta de {{ empresa.nombre }}{% endblock %}
+
+{% block cuerpo %}
+<div class="dir-tarjeta">
+    <h1 class="h4 fw-bold texto-largo">Vincular mi cuenta de {{ empresa.nombre }}</h1>
+    <p class="text-muted">Si ya compraste en <strong class="texto-largo">{{ empresa.nombre }}</strong> con una cuenta de ese negocio, ingresa con los mismos datos que usas allí para ver sus pedidos en tu cuenta de comprador.</p>
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="mb-3">
+            <label for="id_usuario" class="form-label fw-semibold">Cédula o correo de ese negocio</label>
+            <input type="text" class="form-control" id="id_usuario" name="usuario" autocomplete="username" maxlength="254" required autofocus>
+        </div>
+        <div class="mb-3">
+            <label for="id_password" class="form-label fw-semibold">Contraseña de ese negocio</label>
+            <input type="password" class="form-control" id="id_password" name="password" autocomplete="current-password" maxlength="128" required>
+        </div>
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="acepto_enlace" id="id_acepto_enlace">
+            <label class="form-check-label" for="id_acepto_enlace">Quiero vincular mi cuenta de {{ empresa.nombre }} con mi cuenta de comprador para ver mis pedidos de ese negocio en un solo lugar. No se comparten datos nuevos con el negocio.</label>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 rounded-pill">Vincular mi cuenta</button>
+    </form>
+    <p class="text-center small mt-3 mb-0"><a href="{% url 'comprador_cuenta' %}">Volver a mi cuenta</a></p>
+</div>
+{% endblock %}

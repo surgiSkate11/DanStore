@@ -1,0 +1,10 @@
+<article class="dir-tarjeta" data-negocio="{{ t.empresa.slug }}">
+    <h2 class="h5 fw-bold mb-1 texto-largo"><a class="text-decoration-none text-dark" href="{% url 'explorar_negocio' t.empresa.slug %}">{{ t.empresa.nombre }}</a></h2>
+    {% if t.categoria %}<span class="badge text-bg-light border mb-2">{{ t.categoria.nombre }}</span>{% endif %}
+    {% if t.descripcion %}<p class="text-muted small mb-2 texto-largo">{{ t.descripcion }}</p>{% endif %}
+    {% include 'megasistema/directorio/_insignias.html' with insignias=t.insignias %}
+    <p class="mb-1 small">{% include 'megasistema/directorio/_estado.html' with estado=t.estado_horario %}</p>
+    <p class="mb-1 small">{% include 'megasistema/directorio/_resumen.html' with resumen=t.resumen %}</p>
+    <p class="mb-3 small text-primary" data-cercania-distancia hidden></p>
+    <a class="btn btn-outline-primary btn-sm rounded-pill dir-tactil px-3" href="{% url 'explorar_negocio' t.empresa.slug %}">Ver negocio</a>
+</article>

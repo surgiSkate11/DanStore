@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block title %}Reseñas de clientes | {{ empresa.nombre }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .resenas-card { background: #fff; border-radius: 16px; padding: 1.25rem; box-shadow: 0 4px 16px rgba(0,0,0,0.05); border: 1px solid #e5e7eb; }
+    .resena-estrellas { color: #f59e0b; letter-spacing: .1rem; white-space: nowrap; }
+    .resena-comentario { white-space: pre-line; word-break: break-word; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-3 py-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h4 fw-bold mb-0"><i class="bi bi-star text-primary me-2"></i>Reseñas de clientes</h1>
+        <a href="{% url 'tienda_publica' empresa.slug %}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="bi bi-box-arrow-up-right me-1"></i> Ver tienda pública<span class="visually-hidden"> (se abre en otra pestaña)</span></a>
+    </div>
+    <p class="text-muted small">Opinan los clientes con pedido recibido, una vez por pedido. Si una no corresponde, ocúltala: no se ve ni cuenta en el promedio, pero no se borra.</p>
+
+    <div class="resenas-card mb-3">
+        {% if resumen.cantidad %}
+        <span class="fs-4 fw-bold">{{ resumen.promedio|floatformat:1 }}</span>
+        <span class="text-muted">de 5 · {{ resumen.cantidad }} reseña{{ resumen.cantidad|pluralize:"s" }} visible{{ resumen.cantidad|pluralize:"s" }}</span>
+        {% else %}
+        <span class="text-muted">Todavía no hay reseñas visibles en tu tienda.</span>
+        {% endif %}
+        {% if ocultas %}<span class="badge text-bg-secondary ms-2">{{ ocultas }} oculta{{ ocultas|pluralize:"s" }}</span>{% endif %}
+    </div>
+
+    <div class="resenas-card">
+        {% if pagina.object_list %}
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr><th>Cliente</th><th>Opinión</th><th>Estado</th><th class="text-end">Acción</th></tr>
+                </thead>
+                <tbody>
+                {% for r in pagina.object_list %}
+                    <tr>
+                        <td>
+                            <div class="fw-bold">{{ r.cuenta.nombre }}</div>
+                            <div class="small text-muted">Pedido {{ r.venta.numero_factura }} · {{ r.creada|date:"d/m/Y" }}</div>
+                        </td>
+                        <td>
+                            <div class="resena-estrellas" role="img" aria-label="{{ r.estrellas }} de 5 estrellas">{% for n in "12345" %}<i class="bi {% if forloop.counter <= r.estrellas %}bi-star-fill{% else %}bi-star{% endif %}" aria-hidden="true"></i>{% endfor %}</div>
+                            {% if r.comentario %}<div class="resena-comentario">{{ r.comentario }}</div>{% else %}<div class="small text-muted">Sin comentario</div>{% endif %}
+                        </td>
+                        <td>{% if r.visible %}<span class="badge text-bg-success">Visible</span>{% else %}<span class="badge text-bg-secondary">Oculta</span>{% endif %}</td>
+                        <td class="text-end">
+                            <form method="post" action="{% url 'resena_alternar' r.pk %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm {% if r.visible %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}">{% if r.visible %}Ocultar{% else %}Mostrar{% endif %}</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if pagina.has_other_pages %}
+        <nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Páginas de reseñas">
+            {% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?pagina={{ pagina.previous_page_number }}">Anteriores</a>{% else %}<span></span>{% endif %}
+            <span class="small text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+            {% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?pagina={{ pagina.next_page_number }}">Siguientes</a>{% else %}<span></span>{% endif %}
+        </nav>
+        {% endif %}
+        {% else %}
+        <p class="text-muted mb-0">Aún no hay reseñas. Aparecerán cuando tus clientes califiquen sus pedidos.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

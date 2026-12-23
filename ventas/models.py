@@ -29,6 +29,7 @@ MENSAJE_EFECTIVO_SOLO_RETIRO = (
 )
 MENSAJE_ENTREGA_OBLIGATORIA = 'Elige la fecha y hora de entrega.'
 MENSAJE_ENTREGA_PASADA = 'La fecha y hora de entrega ya pasó.'
+MENSAJE_CERRADO_AHORA = 'El negocio está cerrado ahora. Programa tu entrega para cuando abra.'
 # Canales cuyo pedido se entrega más tarde y por eso exige fecha y hora (S15); el mostrador vende en el momento.
 CANALES_PEDIDO = ('tienda', 'whatsapp')
 
@@ -199,6 +200,11 @@ class Venta(models.Model):
         null=True, blank=True, verbose_name="Fecha y hora de entrega",
         help_text="Obligatoria en pedidos (tienda y WhatsApp); la venta de mostrador no la usa.",
     )
+    # P2 T2 (S3): el cliente con cuenta puede pedir «Lo antes posible» (sin fecha) en vez de programar la entrega.
+    entrega_lo_antes_posible = models.BooleanField(
+        default=False, verbose_name="Entrega lo antes posible",
+        help_text="Si está marcada, el pedido no tiene fecha y hora programadas: se entrega apenas esté listo.",
+    )
     telefono_contacto = models.CharField(max_length=30, blank=True, default='', verbose_name="Teléfono de contacto")
     direccion_entrega = models.TextField(
         blank=True, default='', verbose_name="Dirección de entrega",
@@ -248,6 +254,8 @@ class Venta(models.Model):
 
         Mismo día y días futuros se aceptan; la regla del horario vive en HorarioAtencion.
         """
+        if self.entrega_lo_antes_posible:  # P2 T2: sin fecha; solo vale si el negocio atiende ahora
+            return None if HorarioAtencion.esta_abierto(self.empresa, timezone.now()) else MENSAJE_CERRADO_AHORA
         entrega = self.fecha_hora_entrega
         if entrega is None:
             return MENSAJE_ENTREGA_OBLIGATORIA
@@ -428,6 +436,44 @@ class ComprobantePago(models.Model):
 
     def __str__(self):
         return f'Comprobante {self.get_estado_display()} de {self.venta.numero_factura} (${self.monto_declarado})'
+
+    @property
+    def monto_no_coincide(self):
+        """True si el monto que declaró el cliente no es el total del pedido (T1b). Solo avisa: no cambia el estado."""
+        return redondear_dinero(self.monto_declarado) != redondear_dinero(self.venta.total)
+
+
+MAX_TEXTO_RECLAMO = 1000
+
+
+class ReclamoPedido(models.Model):
+    """Reclamo simple del cliente sobre un pedido entregado o cancelado (T1d, S3).
+
+    Se crea solo desde la página del pedido (token UUID). Un pedido tiene a lo sumo un reclamo abierto
+    (`atendido=False`); cuando el dueño lo marca atendido el cliente puede enviar otro.
+    """
+    venta = models.ForeignKey(Venta, on_delete=models.CASCADE, related_name='reclamos', verbose_name='Pedido')
+    texto = models.TextField(max_length=MAX_TEXTO_RECLAMO, verbose_name='Reclamo')
+    atendido = models.BooleanField(default=False, verbose_name='Atendido')
+    atendido_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reclamos_atendidos', verbose_name='Atendido por',
+    )
+    atendido_en = models.DateTimeField(null=True, blank=True, verbose_name='Atendido en')
+    creado_en = models.DateTimeField(auto_now_add=True, verbose_name='Enviado en')
+
+    class Meta:
+        verbose_name = 'Reclamo de pedido'
+        verbose_name_plural = 'Reclamos de pedidos'
+        ordering = ['-creado_en', '-id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['venta'], condition=models.Q(atendido=False), name='reclamo_abierto_unico_por_pedido',
+            ),
+        ]
+
+    def __str__(self):
+        return f'Reclamo {"atendido" if self.atendido else "abierto"} de {self.venta.numero_factura}'
 
 
 class ConfiguracionFactura(models.Model):

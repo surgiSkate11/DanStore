@@ -15,6 +15,7 @@ from clientes.models import Cliente
 from usuarios.models import RolEmpresa
 from empresas.testing import crear_empresa_con_dueno
 from sorteos.models import Premio, Sorteo, SorteoPremio
+from sorteos.testing import dar_consentimiento_de_sorteos
 
 MARCA = 'Marca de Prueba'
 
@@ -48,6 +49,8 @@ class TextosDeSorteosTests(MarcaConfiguradaMixin, TestCase):
         cls.empresa, cls.dueno = crear_empresa_con_dueno('tienda-textos')
         cls.cliente = Cliente.objects.create(nombre='Ana Textos', ruc_cedula='1700000001')
         cls.cliente.empresas.add(cls.empresa)
+        # Los sorteos automáticos solo incluyen a clientes con consentimiento (Referidos R3).
+        dar_consentimiento_de_sorteos(cls.cliente, cls.empresa)
 
     def setUp(self):
         self.fijar_marca()
@@ -230,7 +233,7 @@ class TextosDeEmpresaYPerfilTests(MarcaConfiguradaMixin, TestCase):
         for viejo in ('Soft Premium', 'Dark Premium', 'Warm Premium', 'del Dashboard'):
             self.assertNotContains(respuesta, viejo)
         for nuevo in ('>Tecnológico<', '>Rosa<', '>Esmeralda<', '>Minimalista<', '>Coral<',
-                      'barra superior, fondo', 'Título de la Tienda (portada)'):
+                      'Cada tarjeta muestra el resultado', 'Título de la Tienda (portada)'):
             self.assertContains(respuesta, nuevo)
         for viejo in ('Luxury Tech', 'Rose Elegance', 'Emerald Fresh', 'Minimal Mono', 'Sunset Coral',
                       'se verá: barra de header', '(Hero)'):

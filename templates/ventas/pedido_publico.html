@@ -31,6 +31,12 @@
         form.comprobante label { font-size: 0.9rem; font-weight: 600; display: grid; gap: 4px; }
         form.comprobante input { font: inherit; padding: 8px; border: 1px solid var(--border); border-radius: 8px; width: 100%; }
         form.comprobante button { font: inherit; font-weight: 600; padding: 10px 14px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; cursor: pointer; }
+        details.accion { margin-top: 12px; }
+        details.accion summary { cursor: pointer; font-weight: 600; color: var(--brand); }
+        form.accion { margin-top: 10px; display: grid; gap: 10px; }
+        form.accion label { font-size: 0.9rem; font-weight: 600; display: grid; gap: 4px; }
+        form.accion input, form.accion textarea { font: inherit; padding: 8px; border: 1px solid var(--border); border-radius: 8px; width: 100%; }
+        form.accion button { font: inherit; font-weight: 600; padding: 10px 14px; border: 0; border-radius: 8px; background: #b91c1c; color: #fff; cursor: pointer; }
         a.whatsapp { display: inline-block; margin-top: 12px; padding: 10px 14px; border-radius: 8px; background: #25D366; color: #fff; font-weight: 600; text-decoration: none; }
         a.volver { display: inline-block; margin-top: 20px; color: var(--brand); }
     </style>
@@ -39,7 +45,10 @@
 <main>
     <h1>Pedido {{ venta.numero_factura }}</h1>
     <p class="muted">{{ empresa.nombre }}</p>
-    <p><span class="estado">{{ estado_cliente }}</span></p>
+    <p><span class="estado" data-estado-pedido data-estado-codigo="{{ venta.estado }}" data-url-estado="{% url 'pedido_estado' empresa.slug venta.token %}" data-intervalo-ms="20000" role="status" aria-live="polite">{{ estado_cliente }}</span></p>
+    {% for mensaje in messages %}
+    <p class="{% if mensaje.tags == 'error' %}error-subida{% else %}recibido{% endif %}" role="status">{{ mensaje }}</p>
+    {% endfor %}
 
     <section class="card" aria-labelledby="titulo-detalle">
         <h2 id="titulo-detalle">Detalle</h2>
@@ -54,6 +63,9 @@
             {% if venta.descuento %}
             <tr class="desglose"><td>Descuento</td><td>-${{ venta.descuento|floatformat:"2u" }}</td></tr>
             {% endif %}
+            {% for cupon in venta.cupones_canjeados.all %}
+            <tr class="desglose"><td colspan="2">Cupón aplicado: {{ cupon.descripcion }}</td></tr>
+            {% endfor %}
             <tr class="desglose"><td>IVA ({{ venta.porcentaje_iva|floatformat:"-2u" }}%)</td><td>${{ venta.iva|floatformat:"2u" }}</td></tr>
             {% if venta.envio %}
             <tr class="desglose"><td>Envío</td><td>${{ venta.envio|floatformat:"2u" }}</td></tr>
@@ -64,8 +76,8 @@
 
     <section class="card" aria-labelledby="titulo-entrega">
         <h2 id="titulo-entrega">Entrega</h2>
-        <p style="margin:0">{{ venta.get_tipo_entrega_display }}{% if venta.fecha_hora_entrega %} · {{ venta.fecha_hora_entrega|date:"d/m/Y H:i" }}{% endif %}</p>
-        {% if venta.tipo_entrega == 'domicilio' %}<p class="muted" style="margin:6px 0 0">{{ venta.direccion_entrega }}</p>{% endif %}
+        <p style="margin:0">{{ venta.get_tipo_entrega_display }}{% if venta.entrega_lo_antes_posible %} · Lo antes posible{% elif venta.fecha_hora_entrega %} · {{ venta.fecha_hora_entrega|date:"d/m/Y H:i" }}{% endif %}</p>
+        {% if venta.tipo_entrega == 'domicilio' %}<p class="muted" style="margin:6px 0 0">{{ venta.direccion_entrega|linebreaksbr }}</p>{% endif %}
     </section>
 
     <section class="card" aria-labelledby="titulo-pago">
@@ -79,23 +91,30 @@
             <p class="recibido rechazado" role="status"><strong>Comprobante rechazado.</strong> El negocio no pudo confirmar tu pago con esa foto.{% if puede_subir %} Sube otro comprobante.{% endif %}</p>
             {% endif %}
         {% endif %}
+        {% if comprobante and comprobante.estado != 'aprobado' and comprobante.monto_no_coincide %}
+        <p class="aviso" role="alert" style="margin:0 0 12px"><strong>El monto que declaraste no coincide con el total.</strong> Declaraste ${{ comprobante.monto_declarado|floatformat:"2u" }} y el total es ${{ venta.total|floatformat:"2u" }}. El negocio revisará tu pago; si te equivocaste, sube otro comprobante con el monto correcto.</p>
+        {% endif %}
         {% if errores_subida %}
         <div class="error-subida" role="alert">{% for error in errores_subida %}<div>{{ error }}</div>{% endfor %}</div>
         {% endif %}
         {% if not recibe_pagos %}
-            <p class="aviso" style="margin:0">Este negocio no está recibiendo pedidos por ahora. Contáctalo antes de pagar.</p>
+            <p class="aviso" style="margin:0">Este negocio no recibe pedidos por ahora. Contáctalo antes de pagar.</p>
         {% elif paga_al_retirar %}
-            <p style="margin:0"><strong>Pagas al retirar.</strong> Paga en efectivo cuando recojas tu pedido.</p>
+            <p style="margin:0"><strong>Pagas al retirar</strong>, en efectivo.</p>
         {% else %}
-            <p class="muted" style="margin-top:0">Transfiere ${{ venta.total|floatformat:"2u" }} a una de estas cuentas:</p>
+            <p class="muted" style="margin-top:0">{% if cuentas or not qr_pago %}Transfiere ${{ venta.total|floatformat:"2u" }} a una de estas cuentas:{% else %}Total a pagar: ${{ venta.total|floatformat:"2u" }}{% endif %}</p>
             {% if cuentas %}
             <ul class="cuentas">
                 {% for cuenta in cuentas %}
                 <li><strong>{{ cuenta.banco }}</strong> · {{ cuenta.get_tipo_display }}<br>N.º {{ cuenta.numero }}<br>Titular: {{ cuenta.titular }}</li>
                 {% endfor %}
             </ul>
-            {% else %}
+            {% elif not qr_pago %}
             <p class="aviso" style="margin:0">El negocio aún no ha publicado sus cuentas. Contáctalo para coordinar el pago.</p>
+            {% endif %}
+            {% if qr_pago %}
+            <p class="muted" style="margin:14px 0 6px"><strong>Paga con el QR</strong> de {{ empresa.nombre }} (Deuna o tu banco) y sube tu comprobante:</p>
+            <img src="{{ qr_pago.url }}" alt="Código QR para pagar a {{ empresa.nombre }}" style="max-width:220px; width:100%; height:auto; border:1px solid var(--border); border-radius:8px; background:#fff; padding:6px">
             {% endif %}
             {% if puede_subir %}
             <form class="comprobante" method="post" enctype="multipart/form-data" action="{% url 'comprobante_subir' empresa.slug venta.token %}">
@@ -113,6 +132,44 @@
         {% endif %}
     </section>
 
+    {% if puede_cancelar %}
+    <details class="accion">
+        <summary>Cancelar mi pedido</summary>
+        <form class="accion" method="post" action="{% url 'pedido_cancelar_cliente' empresa.slug venta.token %}">
+            {% csrf_token %}
+            <p class="muted" style="margin:0">Solo puedes cancelar mientras el negocio no confirme tu pedido. Esto no se puede deshacer.</p>
+            <label>¿Por qué cancelas? (opcional)
+                <input type="text" name="motivo" maxlength="300">
+            </label>
+            <button type="submit">Sí, cancelar mi pedido</button>
+        </form>
+    </details>
+    {% endif %}
+
+    {% if reclamo %}
+    <section class="card" aria-labelledby="titulo-reclamo">
+        <h2 id="titulo-reclamo">Tu reclamo</h2>
+        {% if reclamo.atendido %}
+        <p class="recibido" role="status" style="margin:0 0 8px"><strong>El negocio marcó tu reclamo como atendido.</strong></p>
+        {% else %}
+        <p class="aviso" role="status" style="margin:0 0 8px"><strong>Tu reclamo está en revisión.</strong> El negocio lo atenderá lo antes posible.</p>
+        {% endif %}
+        <p class="muted" style="margin:0">{{ reclamo.texto|linebreaksbr }}</p>
+    </section>
+    {% endif %}
+    {% if puede_reclamar %}
+    <details class="accion">
+        <summary>Tengo un problema con mi pedido</summary>
+        <form class="accion reclamo" method="post" action="{% url 'pedido_reclamo_enviar' empresa.slug venta.token %}">
+            {% csrf_token %}
+            <label>Cuéntanos qué pasó (máximo 1000 caracteres)
+                <textarea name="texto" rows="4" maxlength="1000" required></textarea>
+            </label>
+            <button type="submit" style="background: var(--brand)">Enviar reclamo</button>
+        </form>
+    </details>
+    {% endif %}
+
     {% if whatsapp_url %}
     <p class="muted" style="margin:16px 0 0">Tu pedido ya está guardado. Si quieres, avisa al negocio por WhatsApp.</p>
     <a class="whatsapp" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Avisar por WhatsApp</a>
@@ -120,5 +177,49 @@
     {% endif %}
     <a class="volver" href="{% url 'tienda_publica' empresa.slug %}">Volver a la tienda</a>
 </main>
+<script>
+// Actualiza el estado cada 20 s sin recargar la página; se detiene al llegar a un estado final.
+(function () {
+    var etiqueta = document.querySelector('[data-estado-pedido]');
+    if (!etiqueta || !window.fetch) { return; }
+    var url = etiqueta.getAttribute('data-url-estado');
+    var intervalo = parseInt(etiqueta.getAttribute('data-intervalo-ms'), 10) || 20000;
+    var temporizador = null;
+    var enCurso = false;
+
+    function detener() {
+        if (temporizador !== null) { clearInterval(temporizador); temporizador = null; }
+    }
+
+    function consultar() {
+        if (enCurso || document.hidden) { return; }
+        enCurso = true;
+        fetch(url, { headers: { 'Accept': 'application/json' }, cache: 'no-store', credentials: 'same-origin' })
+            .then(function (respuesta) {
+                if (respuesta.status === 404) { detener(); return null; }
+                return respuesta.ok ? respuesta.json() : null;
+            })
+            .then(function (datos) {
+                if (!datos || !datos.ok) { return; }
+                var cambio = etiqueta.getAttribute('data-estado-codigo') !== datos.estado;
+                etiqueta.textContent = datos.estado_texto;
+                etiqueta.setAttribute('data-estado-codigo', datos.estado);
+                if (cambio) {
+                    // Lo que depende del pago ya no aplica cuando el pedido sale de «pendiente de pago».
+                    var formulario = document.querySelector('form.comprobante');
+                    if (formulario && datos.estado !== 'pendiente_pago') { formulario.hidden = true; }
+                }
+                if (datos.final) { detener(); }
+            })
+            .catch(function () { /* sin red: se vuelve a intentar en el próximo ciclo */ })
+            .then(function () { enCurso = false; });
+    }
+
+    temporizador = setInterval(consultar, intervalo);
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && temporizador !== null) { consultar(); }
+    });
+})();
+</script>
 </body>
 </html>

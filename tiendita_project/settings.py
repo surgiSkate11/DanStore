@@ -203,10 +203,14 @@ INSTALLED_APPS = [
     'productos',
     'catalogos',
     'clientes',
+    'cupones',
+    'referidos',
     'ventas',
     'sorteos',
     'empresas',
     'asistente',
+    'resenas',  # P3: reseñas de la tienda online
+    'megasistema',  # Mega sistema F1: activador con registro
 ]
 
 
@@ -576,13 +580,17 @@ SECURE_REFERRER_POLICY = 'same-origin'
 # Stripe, PayPal, PayPhone, MercadoPago, Coinbase y Razorpay son redirecciones
 # de página completa, no usan la Payment Request API ni iframes; la cámara de
 # "subir foto" es un <input type=file capture> (selector nativo).
-PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=()'
+# geolocation=(self) (P2 T5, S8): solo nuestras páginas pueden pedir el GPS, para el botón
+# «Usar mi ubicación» de las direcciones de entrega; ningún iframe ni sitio externo.
+PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(self), payment=()'
 
 # Content-Security-Policy. Se arma con lo que las plantillas cargan hoy:
 #   - jsDelivr: Bootstrap, Bootstrap Icons, ApexCharts, Select2, Shepherd (JS/CSS/fuentes)
 #   - code.jquery.com: jQuery
 #   - Google Fonts: CSS en fonts.googleapis.com, archivos en fonts.gstatic.com
 #   - Cloudinary: imágenes de productos y logos (res.cloudinary.com)
+#   - OpenStreetMap: solo los mosaicos del mapa de la dirección (*.tile.openstreetmap.org, img-src);
+#     Leaflet y sus imágenes salen de /static/vendor/leaflet-1.9.4/ (mismo origen)
 #   - data: y blob: en img-src (fondos SVG en línea y vista previa de la foto
 #     de un producto con URL.createObjectURL)
 # Todos los fetch() de las plantillas son del mismo origen. Stripe, PayPal y el
@@ -605,7 +613,10 @@ CSP_POLITICA = {
         'font-src': [
             "'self'", 'https://fonts.gstatic.com', 'https://cdn.jsdelivr.net',
         ],
-        'img-src': ["'self'", 'data:', 'blob:', 'https://res.cloudinary.com'],
+        'img-src': [
+            "'self'", 'data:', 'blob:', 'https://res.cloudinary.com',
+            'https://*.tile.openstreetmap.org',
+        ],
         'connect-src': ["'self'"],
         'frame-src': ["'self'"],
         'object-src': ["'none'"],

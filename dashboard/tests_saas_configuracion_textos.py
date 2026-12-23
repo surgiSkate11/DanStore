@@ -46,7 +46,7 @@ class ConfiguracionSaasStripePublicaYTextosTests(TestCase):
 
     def test_etiquetas_en_espanol(self):
         html = self.html()
-        for nuevo in ('el envío por SMTP reintenta', 'ID de cliente (Client ID)', 'Clave secreta (Secret Key)',
+        for nuevo in ('los errores temporales se reintentan', 'ID de cliente (Client ID)', 'Clave secreta (Secret Key)',
                       'Token de acceso (Access Token)', 'ID de la clave (Key ID)',
                       'Clave de API (API Key)', 'Clave secreta (Key Secret)'):
             self.assertIn(nuevo, html)

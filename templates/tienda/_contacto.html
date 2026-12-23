@@ -1,0 +1,1 @@
+{% if empresa.telefono_whatsapp %}por WhatsApp en <a href="https://wa.me/{{ empresa.telefono_whatsapp }}" target="_blank" rel="noopener">+{{ empresa.telefono_whatsapp }}</a>{% else %}por los medios de contacto publicados en <a href="{% url 'tienda_publica' empresa.slug %}">la tienda</a>{% endif %}

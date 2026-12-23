@@ -3,7 +3,9 @@
 
 from django.urls import path
 
+from clientes import views_datos, views_politicas, views_registro
 from clientes import views_tienda as views_tienda_clientes
+from referidos import views_tienda as views_referidos_tienda
 from . import views
 from ventas import views_pedidos
 
@@ -35,6 +37,16 @@ urlpatterns = [
     path('tienda/<slug:slug>/ingresar/', views_tienda_clientes.tienda_ingresar, name='tienda_ingresar'),
     path('tienda/<slug:slug>/salir/', views_tienda_clientes.tienda_salir, name='tienda_salir'),
     path('tienda/<slug:slug>/activar/', views_tienda_clientes.tienda_activar, name='tienda_activar'),
+    path('tienda/<slug:slug>/registro/', views_registro.tienda_registro, name='tienda_registro'),
+    path('tienda/<slug:slug>/registro/verificar/', views_registro.tienda_registro_verificar, name='tienda_registro_verificar'),
+    path('tienda/<slug:slug>/mi-cuenta/', views_tienda_clientes.tienda_mi_cuenta, name='tienda_mi_cuenta'),
+    path('tienda/<slug:slug>/mi-cuenta/datos/', views_datos.tienda_mis_datos, name='tienda_mis_datos'),
+    # Tienda T4c: política de privacidad y términos de la tienda (públicas).
+    path('tienda/<slug:slug>/privacidad/', views_politicas.tienda_privacidad, name='tienda_privacidad'),
+    path('tienda/<slug:slug>/terminos/', views_politicas.tienda_terminos, name='tienda_terminos'),
+    # Referidos R1b: enlace de invitación (guarda el código en la sesión) y registro SOLO por invitación.
+    path('tienda/<slug:slug>/r/<str:codigo>/', views_referidos_tienda.referido_enlace, name='referido_enlace'),
+    path('tienda/<slug:slug>/invitacion/', views_referidos_tienda.referido_invitacion, name='referido_invitacion'),
     # Pedidos de la tienda pública (Sprint 1, T3): crear (POST) y página del pedido por token UUID.
     path('tienda/<slug:slug>/pedido/', views_pedidos.pedido_crear, name='pedido_crear'),
     path('tienda/<slug:slug>/pedido/<uuid:token>/', views_pedidos.pedido_publico, name='pedido_publico'),

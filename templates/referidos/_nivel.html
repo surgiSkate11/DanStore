@@ -1,0 +1,91 @@
+{% load l10n %}{% localize off %}{# Tarjeta de un nivel. `indice` es el número del campo (o __i__ en la plantilla); el JS renumera los campos al agregar o quitar. #}
+<div class="card mb-3" data-nivel>
+    <div class="card-header d-flex align-items-center justify-content-between">
+        <strong>Nivel <span data-numero>{{ numero }}</span></strong>
+        <button type="button" class="btn btn-sm btn-outline-danger" data-quitar-nivel>
+            <i class="bi bi-trash" aria-hidden="true"></i> Quitar nivel
+        </button>
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <label class="col-12 col-md-6">
+                <span class="form-label small fw-semibold">Nombre del nivel</span>
+                <input type="text" class="form-control" name="nivel-{{ indice }}-nombre" data-campo="nombre"
+                       value="{{ nivel.nombre }}" maxlength="80" required placeholder="Ej: Cliente amigo">
+            </label>
+            <label class="col-12 col-md-6">
+                <span class="form-label small fw-semibold">¿Cuándo se gana?</span>
+                <select class="form-select" name="nivel-{{ indice }}-evento" data-campo="evento">
+                    {% for codigo, texto in eventos %}
+                    <option value="{{ codigo }}"{% if nivel.evento == codigo %} selected{% endif %}>{{ texto }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label class="col-6 col-md-3">
+                <span class="form-label small fw-semibold">Cantidad de referidos</span>
+                <input type="number" class="form-control" name="nivel-{{ indice }}-cantidad" data-campo="cantidad"
+                       value="{{ nivel.cantidad }}" min="1" max="1000" required>
+            </label>
+            <label class="col-6 col-md-3">
+                <span class="form-label small fw-semibold">Vigencia del premio (días)</span>
+                <input type="number" class="form-control" name="nivel-{{ indice }}-vigencia_dias" data-campo="vigencia_dias"
+                       value="{{ nivel.vigencia_dias }}" min="1" max="365" required>
+            </label>
+            <label class="col-6 col-md-3">
+                <span class="form-label small fw-semibold">Límite de premios al mes</span>
+                <input type="number" class="form-control" name="nivel-{{ indice }}-limite_mes" data-campo="limite_mes"
+                       value="{{ nivel.limite_mes }}" min="0" max="100000">
+                <span class="form-text">0 = sin límite.</span>
+            </label>
+            <div class="col-6 col-md-3 d-flex align-items-center">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" name="nivel-{{ indice }}-repetible"
+                           data-campo="repetible"{% if nivel.repetible %} checked{% endif %}>
+                    <label class="form-check-label small">Se repite (cada N referidos)</label>
+                </div>
+            </div>
+            <label class="col-12 col-md-6">
+                <span class="form-label small fw-semibold">Premio</span>
+                <select class="form-select" name="nivel-{{ indice }}-tipo_premio" data-campo="tipo_premio">
+                    {% for codigo, texto in tipos_premio %}
+                    <option value="{{ codigo }}"{% if nivel.tipo_premio == codigo %} selected{% endif %}>{{ texto }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label class="col-12 col-md-6" data-seccion="descuento">
+                <span class="form-label small fw-semibold">Valor del descuento (<span data-unidad>$</span>)</span>
+                <input type="number" class="form-control" name="nivel-{{ indice }}-valor" data-campo="valor"
+                       value="{{ nivel.valor }}" min="0" step="0.01" inputmode="decimal">
+            </label>
+        </div>
+
+        <div class="mt-3" data-seccion="productos">
+            <span class="form-label small fw-semibold d-block">Productos del premio (combo)</span>
+            <ul class="list-group mb-2" data-productos>
+                {% for p in nivel.productos %}
+                <li class="list-group-item d-flex align-items-center gap-2" data-fila-producto data-nombre="{{ p.nombre }}">
+                    {% if p.eliminado %}
+                    <span class="flex-grow-1 text-danger small">Este producto ya no existe: quítalo y elige otro.</span>
+                    {% else %}
+                    <input type="hidden" name="nivel-{{ indice }}-producto" value="{{ p.id }}" data-campo="producto">
+                    <span class="flex-grow-1">{{ p.nombre }}{% if p.sin_stock %} <span class="badge text-bg-warning">Sin stock</span>{% endif %}</span>
+                    <input type="number" class="form-control form-control-sm" style="width: 5.5rem;"
+                           name="nivel-{{ indice }}-cantidad-producto" data-campo="cantidad-producto"
+                           value="{{ p.cantidad }}" min="1" max="999" aria-label="Cantidad de {{ p.nombre }}">
+                    {% endif %}
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-quitar-producto
+                            aria-label="Quitar {{ p.nombre|default:'producto' }}">&times;</button>
+                </li>
+                {% endfor %}
+            </ul>
+            <input type="search" class="form-control" data-buscar maxlength="80" autocomplete="off"
+                   placeholder="Busca un producto para agregarlo" aria-label="Buscar producto">
+            <div class="list-group mt-1" data-resultados role="listbox" aria-label="Resultados de la búsqueda"></div>
+        </div>
+
+        <p class="alert alert-light border small mt-3 mb-0" data-vista-previa>
+            <i class="bi bi-eye" aria-hidden="true"></i> <span data-texto-previo>{{ nivel.vista_previa }}</span>
+        </p>
+    </div>
+</div>
+{% endlocalize %}

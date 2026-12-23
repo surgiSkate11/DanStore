@@ -99,58 +99,7 @@
                 <h5 style="font-weight: 700; font-size: 1.25rem; color: #1f2937; margin-bottom: 1.5rem; padding-bottom: 0.75rem; border-bottom: 2px solid #e5e7eb;">
                     <i class="bi bi-person-lines-fill" style="color: #667eea; margin-right: 0.5rem; vertical-align: middle;"></i> Información del Cliente
                 </h5>
-            <form method="post" novalidate>
-                {% csrf_token %}
-
-                <div class="row g-4">
-                    <div class="col-md-6">
-                            <label for="{{ form.nombre.id_for_label }}" class="form-label fw-semibold">{{ form.nombre.label }} <span class="text-danger">*</span></label>
-                        {{ form.nombre }}
-                        
-                    </div>
-                    <div class="col-md-6">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <label for="{{ form.ruc_cedula.id_for_label }}" class="form-label fw-semibold mb-0" id="labelDocumento">Cédula / RUC <span class="text-danger">*</span></label>
-                            <div class="d-flex gap-2">
-                                {% for radio in form.tipo_identificacion %}
-                                <div class="form-check form-check-inline m-0">
-                                    {{ radio.tag }}
-                                    <label class="form-check-label small fw-medium" for="{{ radio.id_for_label }}" style="cursor: pointer;">{{ radio.choice_label }}</label>
-                                </div>
-                                {% endfor %}
-                            </div>
-                        </div>
-                        {{ form.ruc_cedula }}
-                        
-                    </div>
-                    <div class="col-md-6">
-                            <label for="{{ form.email.id_for_label }}" class="form-label fw-semibold">{{ form.email.label }}</label>
-                        {{ form.email }}
-                        
-                    </div>
-                    <div class="col-md-6">
-                            <label for="{{ form.telefono.id_for_label }}" class="form-label fw-semibold">{{ form.telefono.label }}</label>
-                        {{ form.telefono }}
-                        
-                    </div>
-                    <div class="col-12">
-                            <label for="{{ form.direccion.id_for_label }}" class="form-label fw-semibold">{{ form.direccion.label }}</label>
-                        {{ form.direccion }}
-                        
-                    </div>
-                    <div class="col-12">
-                            <label for="{{ form.notas.id_for_label }}" class="form-label fw-semibold">{{ form.notas.label }}</label>
-                        {{ form.notas }}
-                        
-                    </div>
-                </div>
-
-                    <div class="text-center mb-5 mt-5">
-                        <button type="submit" class="btn btn-primary btn-save text-uppercase">
-                            <i class="bi bi-check-circle-fill me-2"></i> Guardar Cliente
-                        </button>
-                    </div>
-            </form>
+            {% include 'clientes/_form_cliente.html' %}
         </div>
     </div>
 </div>
@@ -173,7 +122,7 @@
         
         if (seleccion === 'cedula') {
             inputDocumento.setAttribute('maxlength', '10');
-            inputDocumento.setAttribute('title', 'Solo se permiten números. 10 para cédula.');
+            inputDocumento.setAttribute('title', 'Solo números: 10 dígitos para cédula.');
             inputDocumento.setAttribute('placeholder', 'Ej: 0999999999');
             labelDocumento.innerHTML = 'Número de Cédula <span class="text-danger">*</span>';
             if (inputDocumento.value.length > 10) {
@@ -181,7 +130,7 @@
             }
         } else {
             inputDocumento.setAttribute('maxlength', '13');
-            inputDocumento.setAttribute('title', 'Solo se permiten números. 13 para RUC.');
+            inputDocumento.setAttribute('title', 'Solo números: 13 dígitos para RUC.');
             inputDocumento.setAttribute('placeholder', 'Ej: 0999999999001');
             labelDocumento.innerHTML = 'Número de RUC <span class="text-danger">*</span>';
         }
@@ -215,7 +164,7 @@
                             }, { once: true });
                         }
                     });
-                    showDjangoToast('Por favor, completa todos los campos obligatorios correctamente.', 'warning');
+                    showDjangoToast('Completa los campos obligatorios.', 'warning');
                     if (primerError) primerError.focus();
                 }
             });

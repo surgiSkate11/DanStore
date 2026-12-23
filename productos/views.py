@@ -101,14 +101,27 @@ def lista_productos(request):
     return render(request, 'productos/lista_productos.html', context)
 
 
+def _es_modal(request):
+    """Pulido T3: el modal de la lista pide esta misma vista por AJAX (cabecera o ?modal=1)."""
+    return request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.GET.get('modal') == '1'
+
+
 @login_required
 @requiere_modulo('productos', accion='crear')
 def crear_producto(request):
-    """Crea un nuevo producto — genérico para cualquier negocio"""
+    """Crea un nuevo producto — genérico para cualquier negocio.
+
+    Modo modal (AJAX): GET devuelve solo el formulario y POST responde JSON ({ok, id, mensaje} o
+    {ok: False, errores} con 400). Sin AJAX sigue siendo la página completa.
+    """
+    modal = _es_modal(request)
     if request.method == 'POST':
         if not getattr(request, 'empresa', None):
             logger.warning('Intento de crear producto sin empresa asignada. Usuario: %s', request.user.id)
-            messages.error(request, 'No se encontró una empresa asociada a tu cuenta. Contacta al administrador.')
+            mensaje = 'No se encontró una empresa asociada a tu cuenta. Contacta al administrador.'
+            if modal:
+                return JsonResponse({'ok': False, 'error': mensaje}, status=400)
+            messages.error(request, mensaje)
             return redirect('lista_productos')
             
         form = ProductoForm(request.POST, request.FILES, empresa=request.empresa)
@@ -119,17 +132,29 @@ def crear_producto(request):
                 instancia.save()
             except Exception:
                 logger.exception('Error creando producto (empresa %s, usuario %s)', request.empresa.id, request.user.id)
-                messages.error(request, 'No se pudo guardar el producto. Intenta nuevamente en unos minutos; si el problema persiste, contacta a soporte.')
+                mensaje = 'No se pudo guardar el producto. Intenta nuevamente en unos minutos; si el problema persiste, contacta a soporte.'
+                if modal:
+                    return JsonResponse({'ok': False, 'error': mensaje}, status=500)
+                messages.error(request, mensaje)
                 return render(request, 'productos/form_producto.html', {
                     'form': form,
                     'titulo': 'Crear Nuevo Producto',
                 })
             messages.success(request, '¡Producto creado exitosamente!')
+            if modal:
+                # El aviso queda en la sesión: la lista lo muestra como toast al recargarse.
+                return JsonResponse({'ok': True, 'id': instancia.pk, 'mensaje': '¡Producto creado exitosamente!'})
             return redirect('lista_productos')
+        elif modal:
+            errores = {campo: [str(e) for e in lista] for campo, lista in form.errors.items()}
+            return JsonResponse({'ok': False, 'errores': errores}, status=400)
         else:
             form_errors_to_messages(request, form)
     else:
         form = ProductoForm(empresa=request.empresa)
+
+    if modal:
+        return render(request, 'productos/_form_producto.html', {'form': form, 'en_modal': True})
 
     return render(request, 'productos/form_producto.html', {
         'form': form,

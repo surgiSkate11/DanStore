@@ -17,7 +17,7 @@
             <p class="prod-subtitle">Gestiona tu catálogo de productos</p>
         </div>
         <div class="prod-actions">
-            <a href="{% url 'crear_producto' %}" class="btn btn-primary prod-cta">
+            <a href="{% url 'crear_producto' %}" class="btn btn-primary prod-cta" data-modal-crear="producto">
                 <i class="bi bi-plus-circle" aria-hidden="true"></i> Nuevo producto
             </a>
             <a href="{% url 'importar_excel' %}" class="btn btn-outline-secondary prod-secondary">
@@ -198,13 +198,16 @@
     <section class="prod-empty" aria-labelledby="prod-empty-titulo">
         <i class="bi bi-inbox" aria-hidden="true"></i>
         <h2 id="prod-empty-titulo">No hay productos</h2>
-        <p>Tu inventario está vacío. ¡Agrega tu primer producto!</p>
-        <a href="{% url 'crear_producto' %}" class="btn btn-primary prod-cta">
+        <p>Tu inventario está vacío. Agrega tu primer producto.</p>
+        <a href="{% url 'crear_producto' %}" class="btn btn-primary prod-cta" data-modal-crear="producto">
             <i class="bi bi-plus-circle" aria-hidden="true"></i> Agregar Producto
         </a>
     </section>
     {% endif %}
 </div>
+
+{% url 'crear_producto' as url_crear_producto %}
+{% include 'productos/_modal_crear.html' with recurso='producto' url_formulario=url_crear_producto titulo_modal='Nuevo producto' %}
 
 <!-- Modal para subir/tomar foto -->
 <div class="modal fade" id="modalFoto" tabindex="-1" aria-labelledby="modalFotoLabel" aria-hidden="true">
@@ -316,7 +319,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     .then(function(data) {
                         if (!data.success) throw new Error('No se pudo eliminar el producto' + productName);
                         productCard.remove();
-                        showDjangoToast('¡Producto ' + productName + ' eliminado exitosamente!', 'success');
+                        showDjangoToast('Producto ' + productName + ' eliminado.', 'success');
                     })
                     .catch(function(error) {
                         button.disabled = false;
@@ -358,7 +361,7 @@ document.addEventListener('DOMContentLoaded', function() {
     } else {
         document.getElementById('btnContainerCamara').style.display = 'none';
         textoBtnSubir.textContent = 'Subir/Pegar imagen';
-        textoDropZone.textContent = 'Arrastra una imagen, pégala con Ctrl+V o haz clic para seleccionarla';
+        textoDropZone.textContent = 'Arrastra una imagen, pégala con Ctrl+V o haz clic';
     }
 
     inicializarDropZone();

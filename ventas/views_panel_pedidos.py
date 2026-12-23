@@ -8,16 +8,19 @@ from collections import Counter
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count
+from django.db.models import Count, Prefetch
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from cupones.models import Cupon
 from empresas.mixins import requiere_modulo
 
 from .models import CANALES_PEDIDO, Venta
-from .pedidos import AccionRechazada, TRANSICIONES_PEDIDO, acciones_disponibles, aplicar_accion_pedido
+from .pedidos import (
+    AccionRechazada, ReclamoRechazado, TRANSICIONES_PEDIDO, acciones_disponibles, alternar_reclamo, aplicar_accion_pedido,
+)
 
 # Etiqueta, estilo de Bootstrap y confirmación previa (acciones que no se pueden deshacer con un toque).
 ETIQUETAS_ACCION = {
@@ -35,7 +38,7 @@ ETIQUETA_AVANCE = {
     'en_camino': 'Marcar como entregado',
 }
 ESTADOS_ACTIVOS = ('pendiente_pago', 'pagado', 'en_preparacion', 'listo', 'en_camino')
-FILTROS = ESTADOS_ACTIVOS + ('completada', 'anulada')
+FILTROS = ESTADOS_ACTIVOS + ('completada', 'anulada', 'reclamos')
 MAX_PEDIDOS_EN_PANEL = 100
 
 
@@ -56,11 +59,18 @@ def panel_pedidos(request):
     consulta = base
     if filtro == 'activos':
         consulta = base.filter(estado__in=ESTADOS_ACTIVOS)
+    elif filtro == 'reclamos':  # T1d: pedidos con un reclamo sin atender, sea cual sea su estado
+        consulta = base.filter(reclamos__atendido=False)
     elif filtro != 'todos':
         consulta = base.filter(estado=filtro)
     pedidos = list(
         consulta.select_related('cliente')
-        .prefetch_related('comprobantes', 'detalles__producto')
+        .prefetch_related(
+            'comprobantes', 'detalles__producto', 'reclamos',
+            # El cupón canjeado en línea: solo los de ESTA empresa, aunque otro apuntara al pedido.
+            Prefetch('cupones_canjeados', queryset=Cupon.objects.filter(empresa=empresa).prefetch_related('productos'),
+                     to_attr='cupones_aplicados'),
+        )
         .order_by('-creado_en', '-id')[:MAX_PEDIDOS_EN_PANEL]
     )
 
@@ -69,6 +79,7 @@ def panel_pedidos(request):
         comprobantes = list(venta.comprobantes.all())
         venta.comprobante = comprobantes[0] if comprobantes else None
         unidades = Counter(d.producto.nombre for d in venta.detalles.all())
+        venta.reclamos_lista = list(venta.reclamos.all())
         venta.productos_resumen = [{'nombre': n, 'cantidad': c} for n, c in sorted(unidades.items())]
         venta.acciones = []
         for codigo in acciones_disponibles(venta, venta.comprobante):
@@ -83,8 +94,11 @@ def panel_pedidos(request):
 
     cuentas = dict(base.values_list('estado').annotate(n=Count('id')))
     nombres = dict(Venta.ESTADO_CHOICES)
+    con_reclamo = base.filter(reclamos__atendido=False).count()
     pestanas = [('activos', 'Activos', sum(cuentas.get(e, 0) for e in ESTADOS_ACTIVOS))]
-    pestanas += [(e, nombres[e], cuentas.get(e, 0)) for e in FILTROS]
+    pestanas += [(e, nombres[e], cuentas.get(e, 0)) for e in FILTROS if e != 'reclamos']
+    if con_reclamo or filtro == 'reclamos':
+        pestanas.append(('reclamos', 'Reclamos', con_reclamo))
     pestanas.append(('todos', 'Todos', sum(cuentas.values())))
 
     return render(request, 'ventas/panel_pedidos.html', {
@@ -112,6 +126,22 @@ def panel_pedido_accion(request, venta_id, accion):
     else:
         messages.success(request, mensaje)
     # El filtro que el dueño tenía abierto vuelve a mostrarse; un valor desconocido se ignora.
+    filtro = request.POST.get('filtro')
+    if filtro in FILTROS + ('todos',):
+        return redirect(f"{reverse('panel_pedidos')}?estado={filtro}")
+    return redirect('panel_pedidos')
+
+
+@login_required
+@requiere_modulo('ventas', accion='editar')
+@require_POST
+def panel_reclamo_alternar(request, reclamo_id):
+    """Marca como atendido (o reabre) un reclamo de ESTA empresa (404 si es de otra) (T1d)."""
+    empresa = getattr(request, 'empresa', None)
+    try:
+        messages.success(request, alternar_reclamo(empresa, reclamo_id, request.user))
+    except ReclamoRechazado as rechazo:
+        messages.error(request, rechazo.mensaje)
     filtro = request.POST.get('filtro')
     if filtro in FILTROS + ('todos',):
         return redirect(f"{reverse('panel_pedidos')}?estado={filtro}")

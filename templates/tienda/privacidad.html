@@ -1,0 +1,43 @@
+{% extends 'tienda/legal_base.html' %}
+{% block titulo %}Política de privacidad{% endblock %}
+{% block encabezado %}Política de privacidad{% endblock %}
+{% block contenido %}
+<h2>Responsable de tus datos</h2>
+<p>El responsable del tratamiento de tus datos personales en esta tienda es <strong>{{ empresa.nombre }}</strong>
+(«el negocio»). Puedes escribirle {% include 'tienda/_contacto.html' %}.</p>
+
+<h2>Qué datos recogemos</h2>
+<ul>
+    <li>Para comprar: nombre, teléfono y, si pides envío, la dirección de entrega.</li>
+    <li>Para tu cuenta: correo electrónico, contraseña (protegida con cifrado irreversible) y, de forma opcional, cédula.</li>
+    <li>Tus pedidos y su estado.</li>
+    <li>Tu aceptación de estos textos y de las promociones: versión, fecha y dirección IP.</li>
+</ul>
+<p>No pedimos ni guardamos datos de tarjetas.</p>
+
+<h2>Para qué usamos tus datos</h2>
+<ul>
+    <li>Gestionar tus pedidos, entregas y reclamos.</li>
+    <li>Crear y proteger tu cuenta, y verificar tu correo con un código.</li>
+    <li>Emitir comprobantes y facturas cuando corresponda.</li>
+    <li>Enviarte promociones y participar en sorteos o rankings de clientes, <strong>solo si lo aceptas aparte</strong>
+        con una casilla que nunca viene marcada.</li>
+</ul>
+
+<h2>Con quién compartimos datos</h2>
+<p>No vendemos tus datos. Para que la tienda funcione usamos proveedores que los procesan por nuestra cuenta:</p>
+<ul>
+    <li><strong>Hosting</strong> y red de entrega: donde corre la tienda y se guardan los datos.</li>
+    <li><strong>Cloudinary</strong>: almacenamiento de imágenes de productos y comprobantes.</li>
+    <li>Servicio de <strong>correo</strong>: envío de códigos de verificación y avisos de tu pedido.</li>
+</ul>
+
+<h2>Cuánto tiempo los conservamos</h2>
+<p>Mientras tengas tu cuenta. Los pedidos y comprobantes se conservan el tiempo que exige la ley contable y
+tributaria, aunque elimines tu cuenta; en ese caso tu nombre, correo, teléfono y cédula se borran de la cuenta.</p>
+
+<h2>Tus derechos</h2>
+<p>Tienes derecho de acceso, rectificación, eliminación, oposición y a revocar tu consentimiento en cualquier momento.
+Desde <a href="{% url 'tienda_mi_cuenta' empresa.slug %}">Mi cuenta</a> puedes corregir tus datos, activar o revocar
+las promociones, descargar tus datos y eliminar tu cuenta. También puedes pedirlo {% include 'tienda/_contacto.html' %}.</p>
+{% endblock %}

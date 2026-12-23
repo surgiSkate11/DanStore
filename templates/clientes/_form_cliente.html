@@ -1,0 +1,67 @@
+{% comment %}Formulario de cliente: lo comparten la página completa (crear_cliente.html) y el modal de Clientes (en_modal).{% endcomment %}
+<form method="post" novalidate>
+    {% csrf_token %}
+
+    <div class="row g-4">
+        <div class="col-md-6">
+                <label for="{{ form.nombre.id_for_label }}" class="form-label fw-semibold">{{ form.nombre.label }} <span class="text-danger">*</span></label>
+            {{ form.nombre }}
+
+        </div>
+        <div class="col-md-6">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <label for="{{ form.ruc_cedula.id_for_label }}" class="form-label fw-semibold mb-0" id="labelDocumento">Cédula / RUC <span class="text-danger">*</span></label>
+                <div class="d-flex gap-2">
+                    {% for radio in form.tipo_identificacion %}
+                    <div class="form-check form-check-inline m-0">
+                        {{ radio.tag }}
+                        <label class="form-check-label small fw-medium" for="{{ radio.id_for_label }}" style="cursor: pointer;">{{ radio.choice_label }}</label>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {{ form.ruc_cedula }}
+
+        </div>
+        <div class="col-md-6">
+                <label for="{{ form.email.id_for_label }}" class="form-label fw-semibold">{{ form.email.label }}</label>
+            {{ form.email }}
+
+        </div>
+        <div class="col-md-6">
+                <label for="{{ form.telefono.id_for_label }}" class="form-label fw-semibold">{{ form.telefono.label }}</label>
+            {{ form.telefono }}
+
+        </div>
+        <div class="col-12">
+                <label for="{{ form.direccion.id_for_label }}" class="form-label fw-semibold">{{ form.direccion.label }}</label>
+            {{ form.direccion }}
+
+        </div>
+        <div class="col-12">
+                <label for="{{ form.notas.id_for_label }}" class="form-label fw-semibold">{{ form.notas.label }}</label>
+            {{ form.notas }}
+
+        </div>
+        {% if pedir_codigo_referido %}
+        <div class="col-12">
+            <label for="id_codigo_referido" class="form-label fw-semibold">Código de quien lo recomendó <span class="text-muted fw-normal">(opcional)</span></label>
+            <input type="text" name="codigo_referido" id="id_codigo_referido" class="form-control" maxlength="40" autocomplete="off" placeholder="Ej: K7QMX2PA" value="{{ request.POST.codigo_referido }}">
+            <div class="form-text">Solo aplica a clientes nuevos.</div>
+        </div>
+        {% endif %}
+    </div>
+
+        {% if en_modal %}
+        <div class="d-flex gap-2 justify-content-end mt-4 mb-2">
+            <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-primary fw-semibold"><i class="bi bi-check-circle-fill me-1"></i> Guardar cliente</button>
+        </div>
+        {% else %}
+        <div class="text-center mb-5 mt-5">
+            <button type="submit" class="btn btn-primary btn-save text-uppercase">
+                <i class="bi bi-check-circle-fill me-2"></i> Guardar Cliente
+            </button>
+        </div>
+        {% endif %}
+</form>

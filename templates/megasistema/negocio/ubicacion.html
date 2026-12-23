@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+
+{% block title %}Ubicación del negocio | {{ empresa.nombre }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3" style="max-width: 860px;">
+    <form method="POST" id="ubicacion-negocio" novalidate>
+        {% csrf_token %}
+        <div class="section-card">
+            <h4 class="fw-bold mb-1" style="color: #1f2937;"><i class="bi bi-geo-alt-fill text-primary me-2" aria-hidden="true"></i>Ubicación del negocio</h4>
+            <p class="text-muted small mb-3">Es la ubicación de tu local. Se publica en el directorio «Explorar» para que los compradores te encuentren por cercanía y es necesaria para que el administrador pueda activar tu negocio. Guardarla no te activa ni te desactiva en el directorio.</p>
+
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger py-2 small" role="alert">
+                {% for error in form.non_field_errors %}<div><i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ error }}</div>{% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label fw-semibold" for="id_latitud">Latitud</label>
+                    <input type="text" inputmode="decimal" autocomplete="off" class="form-control{% if form.latitud.errors %} is-invalid{% endif %}" id="id_latitud" name="latitud" value="{{ form.latitud.value|default_if_none:'' }}" placeholder="Ej.: -2.170998" aria-describedby="error-latitud">
+                    {% for error in form.latitud.errors %}<div class="text-danger small" id="error-latitud"><i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label fw-semibold" for="id_longitud">Longitud</label>
+                    <input type="text" inputmode="decimal" autocomplete="off" class="form-control{% if form.longitud.errors %} is-invalid{% endif %}" id="id_longitud" name="longitud" value="{{ form.longitud.value|default_if_none:'' }}" placeholder="Ej.: -79.922359" aria-describedby="error-longitud">
+                    {% for error in form.longitud.errors %}<div class="text-danger small" id="error-longitud"><i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ error }}</div>{% endfor %}
+                </div>
+            </div>
+            <p class="text-muted small mt-2 mb-0">Déjalas vacías para quitar la ubicación (el negocio volverá a mostrar la alerta «Sin ubicación»).</p>
+
+            {% include 'megasistema/_mapa_negocio.html' with id_lat='id_latitud' id_lng='id_longitud' %}
+
+            <div class="text-end mt-4">
+                <button type="submit" class="btn btn-primary px-4 fw-bold shadow-sm w-100 w-md-auto" style="border-radius: 12px;">
+                    <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i> Guardar ubicación
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}

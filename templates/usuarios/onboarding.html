@@ -270,7 +270,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     pasos.push({
         title: '¡Bienvenido, {{ nombre_usuario|escapejs }}!',
-        text: 'Te muestro rápido dónde está todo. Podés saltarlo cuando quieras.'
+        text: 'Te muestro dónde está todo. Puedes saltarlo cuando quieras.'
     });
 
     pasos.push({
@@ -288,7 +288,7 @@ document.addEventListener('DOMContentLoaded', function () {
     {% if modulos %}
     pasos.push({
         title: 'Tus módulos',
-        text: 'Estas son las funciones habilitadas para tu empresa según tu plan.',
+        text: 'Funciones habilitadas según tu plan.',
         attachTo: { element: '#onb-modulos', on: 'top' }
     });
     {% endif %}

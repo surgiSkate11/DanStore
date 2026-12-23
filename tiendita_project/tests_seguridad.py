@@ -136,7 +136,8 @@ class CabecerasSeguridadTests(TestCase):
             self.assertEqual(respuesta['Referrer-Policy'], 'same-origin')
 
     def test_permissions_policy(self):
-        esperado = 'camera=(), microphone=(), geolocation=(), payment=()'
+        # geolocation=(self): solo el propio sitio puede pedir el GPS (pin del mapa de entrega, P2); terceros no.
+        esperado = 'camera=(), microphone=(), geolocation=(self), payment=()'
         respuestas = list(self.paginas().values()) + [self.pagina_con_sesion()]
         respuestas.append(self.client.get(f'/tienda/{self.empresa.slug}/'))
         for respuesta in respuestas:

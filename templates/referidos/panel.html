@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% load l10n %}
+
+{% block title %}Resultados de referidos - {{ empresa.nombre|default:app_name }}{% endblock %}
+
+{% block content %}
+{% localize off %}
+<div class="container-fluid px-4" style="max-width: 980px;">
+    <h1 class="h3 mb-1"><i class="bi bi-graph-up" aria-hidden="true"></i> Resultados de referidos</h1>
+    <p class="text-muted">Programa <strong>{{ programa.get_estado_display|lower }}</strong>. Los números son solo de tu tienda.</p>
+    {% include 'referidos/_navegacion.html' with activa='panel' %}
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Referidos este mes</div><div class="h3 mb-0">{{ datos.referidos_mes }}</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Por revisar</div><div class="h3 mb-0">{{ datos.en_revision }}</div>
+            {% if 'editar' in permisos.referidos and datos.en_revision %}<a class="small" href="{% url 'revision_referidos' %}">Revisar ahora</a>{% endif %}</div></div></div>
+        <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Premios emitidos</div><div class="h3 mb-0">{{ datos.premios_emitidos }}</div>
+            <div class="small text-muted">{{ datos.premios_disponibles }} disponibles</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Premios canjeados</div><div class="h3 mb-0">{{ datos.premios_canjeados }}</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Premios vencidos</div><div class="h3 mb-0">{{ datos.premios_vencidos }}</div></div></div></div>
+        <div class="col-12 col-md-9"><div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Costo estimado de los premios canjeados</div>
+            <div class="h3 mb-0">${{ datos.costo_estimado|floatformat:2 }}</div>
+            <div class="form-text">Descuentos fijos y productos a su precio de venta, según las reglas que tenía cada premio al ganarse.
+                {% if datos.canjeados_porcentaje %}Hay {{ datos.canjeados_porcentaje }} canje{{ datos.canjeados_porcentaje|pluralize }} con descuento en porcentaje que no se suma{{ datos.canjeados_porcentaje|pluralize }}: depende de lo que compró el cliente.{% endif %}</div>
+        </div></div></div>
+    </div>
+
+    <h2 class="h5">Quienes más invitan</h2>
+    <div class="card mb-4"><div class="card-body">
+        {% if datos.top %}
+        <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+            <thead><tr><th>#</th><th>Cliente</th><th class="text-end">Referidos válidos</th><th class="text-end">Premios ganados</th></tr></thead>
+            <tbody>{% for fila in datos.top %}
+                <tr><td>{{ forloop.counter }}</td><td>{{ fila.nombre }}</td><td class="text-end">{{ fila.validos }}</td><td class="text-end">{{ fila.premios }}</td></tr>
+            {% endfor %}</tbody>
+        </table></div>
+        <p class="form-text mb-0">Solo se muestra el nombre de quienes aceptaron aparecer en sorteos y rankings.</p>
+        {% else %}
+        <p class="text-muted mb-0">Todavía no hay referidos válidos.</p>
+        {% endif %}
+    </div></div>
+</div>
+{% endlocalize %}
+{% endblock %}

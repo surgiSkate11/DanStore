@@ -415,9 +415,16 @@
                         {% if venta.descuento > 0 %}
                         <div class="total-row">
                             <span class="text-danger fw-semibold"><i class="bi bi-percent"></i> Descuento:</span>
-                            <span class="fw-bold text-danger" style="font-family: 'Courier New', monospace;">-${{ venta.descuento|floatformat:2 }}</span>
+                            <span class="fw-bold text-danger" style="font-family: 'Courier New', monospace;">−${{ venta.descuento|floatformat:2 }}</span>
                         </div>
                         {% endif %}
+
+                        {% for cupon in cupones_aplicados %}
+                        <div class="total-row pedido-cupon">
+                            <span class="text-success fw-semibold"><i class="bi bi-ticket-perforated"></i> Cupón aplicado:</span>
+                            <span class="fw-bold text-success text-end">{% include 'ventas/_cupon_aplicado.html' with sin_monto=True %}</span>
+                        </div>
+                        {% endfor %}
                         
                         <div class="total-row">
                             <span class="fw-semibold" style="color: #f59e0b;"><i class="bi bi-percent"></i> IVA{% if venta.porcentaje_iva is not None %} ({{ venta.porcentaje_iva|floatformat:"-2" }}%){% endif %}:</span>
