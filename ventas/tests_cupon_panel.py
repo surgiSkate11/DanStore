@@ -48,7 +48,8 @@ class CuponEnElPedidoTests(CanjeBase):
         pagina = self.detalle(venta)
         self.assertContains(pagina, 'Cupón aplicado')
         self.assertContains(pagina, 'Diez por ciento')
-        self.assertContains(pagina, '−$2.00')
+        # El importe sale una sola vez: en la fila «Descuento», no repetido en la línea del cupón.
+        self.assertContains(pagina, '−$2.00', count=1)
         self.assertContains(pagina, f'código {cupon.codigo_enmascarado}')
         self.assertNotContains(pagina, cupon.codigo_corto)
         self.assertNotContains(pagina, cupon.token)
