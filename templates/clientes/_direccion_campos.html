@@ -1,0 +1,13 @@
+{% if form.non_field_errors %}<div class="aviso" role="alert">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
+{% for campo in form %}
+    {% if campo.name == 'predeterminada' %}
+    <label class="check" for="{{ campo.id_for_label }}">{{ campo }} {{ campo.label }}</label>
+    {% else %}
+    <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+    {{ campo }}
+    {% if campo.help_text %}<div class="muted">{{ campo.help_text }}</div>{% endif %}
+    {% endif %}
+    {% for e in campo.errors %}<div class="error">{{ e }}</div>{% endfor %}
+{% endfor %}
+{# P2 T5 (S8): mapa con pin movible y GPS; escribe en los campos de latitud y longitud de arriba #}
+{% include 'clientes/_mapa_ubicacion.html' with id_lat=form.latitud.id_for_label id_lng=form.longitud.id_for_label %}

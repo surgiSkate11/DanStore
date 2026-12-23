@@ -5,7 +5,7 @@
 """
 import uuid
 
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.contrib import messages
 from django.db.models import Count, Sum
 from django.http import JsonResponse
@@ -18,6 +18,7 @@ from django_ratelimit.decorators import ratelimit
 from decimal import Decimal
 
 from clientes.cuentas import cuenta_de_la_sesion
+from clientes.direcciones import MaximoDirecciones, crear_direccion
 from clientes.registro import recordar_pedido_invitado
 from empresas.models import AjustesTienda, CuentaBancaria, Empresa, ZonaEnvio
 from empresas.modulos import tienda_abierta
@@ -30,7 +31,8 @@ from .pedidos import (
     AccionRechazada, MAX_MOTIVO_CANCELACION, MENSAJE_RECLAMO_RECIBIDO, MENSAJE_MOTIVO_LARGO, ReclamoRechazado,
     aplicar_accion_pedido, cliente_puede_cancelar, cliente_puede_reclamar, crear_reclamo,
     MENSAJE_TIENDA_SUSPENDIDA, MENSAJE_TIENDA_SUSPENDIDA_COMPROBANTE, ComprobanteRechazado, PedidoRechazado,
-    crear_pedido_tienda, estado_para_cliente, leer_cantidades, motivo_sin_comprobante, registrar_comprobante, ultimo_comprobante,
+    crear_pedido_tienda, error_de_anticipacion, estado_para_cliente, leer_cantidades, motivo_sin_comprobante,
+    preparar_datos_de_cuenta, registrar_comprobante, ultimo_comprobante,
 )
 
 # S10: mismo límite (10 por minuto por IP) y misma caché `ratelimit` que las rutas públicas del Sprint 0.
@@ -86,6 +88,15 @@ def _respuesta_pedido(request, venta, status):
     return JsonResponse(respuesta, status=status)
 
 
+def _guardar_direccion(cuenta, limpio):
+    """Guarda en la cuenta la dirección que el cliente escribió en el checkout (P2 T2, S2)."""
+    try:
+        crear_direccion(cuenta, limpio['alias'], limpio['direccion'], limpio['zona'], limpio['referencia'],
+                        predeterminada=limpio['predeterminada'], latitud=limpio['latitud'], longitud=limpio['longitud'])
+    except MaximoDirecciones:
+        pass  # otra pestaña llenó el cupo justo ahora: el pedido sale igual, solo no se guarda la dirección
+
+
 def _validar_entrega(empresa, ajustes, datos, zona_id):
     """Tienda T4a (S6): la entrega tiene que estar activa en la tienda; el domicilio cobra la tarifa de su zona.
 
@@ -132,23 +143,35 @@ def pedido_crear(request, slug):
     if repetido is not None:
         return _respuesta_pedido(request, repetido, 200)
 
-    formulario = PedidoPublicoForm(request.POST)
+    # P2 T2 (S1-S3): con la cuenta de ESTA tienda no se piden nombre ni teléfono y la dirección y el horario se eligen.
+    post, extra, errores_cuenta, nueva_direccion = (
+        preparar_datos_de_cuenta(request.POST, cuenta, empresa) if cuenta is not None else (request.POST, {}, {}, None)
+    )
+    formulario = PedidoPublicoForm(post)
     cantidades, errores_carrito = leer_cantidades(request.POST)
-    if not formulario.is_valid() or errores_carrito:
+    if not formulario.is_valid() or errores_carrito or errores_cuenta:
         errores = {campo: list(lista) for campo, lista in formulario.errors.items()}
+        errores.update(errores_cuenta)
         if errores_carrito:
             errores['productos'] = errores_carrito
         return _rechazo(errores)
 
-    datos = dict(formulario.cleaned_data, cuenta_cliente=cuenta)
+    datos = dict(formulario.cleaned_data, cuenta_cliente=cuenta, **extra)
+    if cuenta is not None:
+        anticipacion = error_de_anticipacion(datos.get('fecha_hora_entrega'))
+        if anticipacion:
+            return _rechazo({'fecha_hora_entrega': [anticipacion]})
     if cuenta is not None and not datos.get('cedula') and cuenta.cedula:
         datos['cedula'] = cuenta.cedula  # Tienda T8: la cédula de su cuenta de ESTA tienda
-    errores_entrega = _validar_entrega(empresa, ajustes, datos, request.POST.get('zona', ''))
+    errores_entrega = _validar_entrega(empresa, ajustes, datos, post.get('zona', ''))
     if errores_entrega:
         return _rechazo(errores_entrega)
 
     try:
-        venta = crear_pedido_tienda(empresa, datos, cantidades, clave_envio=clave)
+        with transaction.atomic():  # si el pedido se rechaza, la dirección tampoco queda guardada
+            venta = crear_pedido_tienda(empresa, datos, cantidades, clave_envio=clave)
+            if nueva_direccion is not None:
+                _guardar_direccion(cuenta, nueva_direccion)
     except PedidoRechazado as rechazo:
         return _rechazo(rechazo.errores)
     except IntegrityError:

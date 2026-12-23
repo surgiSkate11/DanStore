@@ -9,6 +9,7 @@ Reglas que este módulo no reescribe y reutiliza:
 - reglas de domicilio, efectivo y fecha/hora de entrega: `Venta.clean()` vía `full_clean()`.
 """
 from collections import Counter, namedtuple
+from datetime import timedelta
 from decimal import Decimal
 from urllib.parse import quote
 
@@ -21,7 +22,10 @@ from asistente.avisos import programar_aviso_pedido_pagado
 from referidos import servicio as referidos_servicio
 
 from .auditoria import auditar
-from clientes.models import Cliente
+from clientes.direcciones import MENSAJE_MAXIMO, direccion_de_la_cuenta
+from clientes.forms_tienda import DireccionEntregaForm
+from clientes.models import Cliente, DireccionEntrega
+from empresas.models import ZonaEnvio
 from productos.models import Producto
 from ventas.models import (
     CANALES_PEDIDO, CONSUMIDOR_FINAL_SRI, MAX_TEXTO_RECLAMO, ComprobantePago, ConfiguracionFactura, DetalleVenta,
@@ -174,6 +178,105 @@ def _errores_de_validacion(error):
     return {'__all__': list(error.messages)}
 
 
+# ── Checkout con la cuenta de la tienda (P2 T2: S1, S2, S3) ──────────────────────────────────────────
+MAX_DIAS_PROGRAMADA = 14
+MENSAJE_ENTREGA_LEJANA = f'Solo puedes programar la entrega con hasta {MAX_DIAS_PROGRAMADA} días de anticipación.'
+MENSAJE_ELEGIR_CUANDO = 'Elige «Lo antes posible» o programa tu entrega.'
+MENSAJE_DIRECCION_AJENA = 'Elige una de tus direcciones guardadas o escribe una nueva.'
+MENSAJE_ZONA_DE_LA_DIRECCION = 'La zona de esa dirección ya no está disponible. Edítala en «Mis direcciones» o elige otra.'
+VALORES_SI = ('1', 'on', 'true', 'True')
+
+DatosDeCuenta = namedtuple('DatosDeCuenta', 'post extra errores nueva_direccion')
+
+
+def _es_id(valor):
+    """Solo dígitos ASCII y un largo razonable: '²' o un número gigante no llegan a int() ni a la base."""
+    return valor.isascii() and valor.isdecimal() and len(valor) <= MAX_DIGITOS
+
+
+def texto_de_entrega(direccion, referencia='', latitud=None, longitud=None):
+    """Texto que se guarda en `Venta.direccion_entrega`: la dirección y, si las hay, la referencia y la ubicación."""
+    lineas = [(direccion or '').strip()]
+    if (referencia or '').strip():
+        lineas.append(f'Referencia: {referencia.strip()}')
+    if latitud is not None and longitud is not None:
+        lineas.append(f'Ubicación: {latitud}, {longitud}')
+    return '\n'.join(lineas)
+
+
+def error_de_anticipacion(fecha):
+    """Mensaje si la entrega programada está más allá de `MAX_DIAS_PROGRAMADA` días desde hoy; None si no."""
+    if fecha is not None and timezone.localtime(fecha).date() > timezone.localdate() + timedelta(days=MAX_DIAS_PROGRAMADA):
+        return MENSAJE_ENTREGA_LEJANA
+    return None
+
+
+def preparar_datos_de_cuenta(post, cuenta, empresa):
+    """Completa el envío del checkout de quien ingresó con su cuenta de ESTA tienda.
+
+    - nombre y teléfono salen de la cuenta (solo se acepta un teléfono escrito si la cuenta no tiene);
+    - entrega: `entrega_cuando` = `ahora` (por defecto, o `programada` si llegó una fecha) o `programada`;
+    - domicilio: `direccion_id` elige una dirección de la cuenta; sin ella, la dirección escrita se valida con
+      `DireccionEntregaForm` y, con `guardar_direccion`, se guarda en la cuenta al crear el pedido.
+    Devuelve `DatosDeCuenta(post, extra, errores, nueva_direccion)`: el POST ya completo, los datos extra del
+    pedido, los errores propios ({campo: [mensajes]}) y la dirección por guardar (o None).
+    """
+    datos, extra, errores, nueva = post.copy(), {}, {}, None
+    datos['nombre'] = cuenta.nombre
+    if cuenta.telefono:
+        datos['telefono'] = cuenta.telefono
+
+    fecha = (datos.get('fecha_hora_entrega') or '').strip()
+    cuando = (datos.get('entrega_cuando') or ('programada' if fecha else 'ahora')).strip()
+    if cuando == 'ahora':
+        datos['fecha_hora_entrega'] = ''
+        extra['entrega_lo_antes_posible'] = True
+    elif cuando != 'programada':
+        errores['entrega_cuando'] = [MENSAJE_ELEGIR_CUANDO]
+
+    if datos.get('tipo_entrega') != 'domicilio':
+        return DatosDeCuenta(datos, extra, errores, None)
+
+    direccion_id = (datos.get('direccion_id') or '').strip()
+    if direccion_id and direccion_id != 'nueva':
+        direccion = direccion_de_la_cuenta(cuenta, int(direccion_id)) if _es_id(direccion_id) else None
+        if direccion is None:
+            errores['direccion_id'] = [MENSAJE_DIRECCION_AJENA]
+        elif direccion.zona_id is None or not ZonaEnvio.activas_de(empresa).filter(pk=direccion.zona_id).exists():
+            errores['direccion_id'] = [MENSAJE_ZONA_DE_LA_DIRECCION]
+        else:
+            datos['zona'] = str(direccion.zona_id)
+            datos['direccion_entrega'] = texto_de_entrega(
+                direccion.direccion, direccion.referencia, direccion.latitud, direccion.longitud)
+        return DatosDeCuenta(datos, extra, errores, None)
+
+    guardar = datos.get('guardar_direccion') in VALORES_SI
+    zona = (datos.get('zona') or '').strip()
+    formulario = DireccionEntregaForm({
+        'alias': (datos.get('alias') or '').strip() or ('' if guardar else 'Entrega'),
+        'direccion': datos.get('direccion_entrega', ''),
+        'zona': zona if _es_id(zona) else '',
+        'referencia': datos.get('referencia', ''),
+        'latitud': datos.get('latitud', ''),
+        'longitud': datos.get('longitud', ''),
+        'predeterminada': datos.get('predeterminada'),
+    }, empresa=empresa)
+    if not formulario.is_valid():
+        for campo, lista in formulario.errors.items():
+            errores[{'direccion': 'direccion_entrega'}.get(campo, campo)] = list(lista)
+        return DatosDeCuenta(datos, extra, errores, None)
+    limpio = formulario.cleaned_data
+    datos['zona'] = str(limpio['zona'].pk) if limpio['zona'] else ''
+    datos['direccion_entrega'] = texto_de_entrega(
+        limpio['direccion'], limpio['referencia'], limpio['latitud'], limpio['longitud'])
+    if guardar:
+        if cuenta.direcciones.count() >= DireccionEntrega.MAXIMO_POR_CUENTA:
+            errores['guardar_direccion'] = [MENSAJE_MAXIMO]
+        else:
+            nueva = limpio
+    return DatosDeCuenta(datos, extra, errores, nueva)
+
+
 @transaction.atomic
 def crear_pedido_tienda(empresa, datos, cantidades, clave_envio=None):
     """Crea el pedido de la tienda pública y devuelve la `Venta` (estado `pendiente_pago`, canal `tienda`).
@@ -198,6 +301,7 @@ def crear_pedido_tienda(empresa, datos, cantidades, clave_envio=None):
         tipo_entrega=datos['tipo_entrega'],
         direccion_entrega=datos.get('direccion_entrega', ''),
         fecha_hora_entrega=datos.get('fecha_hora_entrega'),
+        entrega_lo_antes_posible=datos.get('entrega_lo_antes_posible', False),
         nombre_cliente=datos['nombre'],
         telefono_contacto=datos['telefono'],
         ruc_cliente=cedula or (config.id_consumidor_final or CONSUMIDOR_FINAL_SRI),

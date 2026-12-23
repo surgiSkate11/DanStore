@@ -1,0 +1,40 @@
+{% extends 'clientes/tienda_base.html' %}
+{% block titulo %}Mis direcciones{% endblock %}
+{% block contenido %}
+<h1>Mis direcciones</h1>
+<p class="muted">{{ cuenta.nombre }}{% if cuenta.email %} · {{ cuenta.email }}{% endif %} · <a href="{% url 'tienda_mi_cuenta' empresa.slug %}">Volver a Mi cuenta</a></p>
+
+<section class="card" aria-labelledby="titulo-direcciones">
+    <h2 id="titulo-direcciones">Direcciones de entrega guardadas</h2>
+    {% if direcciones %}
+    <ul class="lista">
+        {% for d in direcciones %}
+        <li>
+            <strong>{{ d.alias }}</strong>{% if d.predeterminada %}<span class="etiqueta">Predeterminada</span>{% endif %}
+            <div>{{ d.direccion }}</div>
+            {% if d.zona %}<div class="muted">Zona: {{ d.zona.nombre }}</div>{% endif %}
+            {% if d.referencia %}<div class="muted">Referencia: {{ d.referencia }}</div>{% endif %}
+            <div class="acciones">
+                <a class="boton suave" href="{% url 'tienda_direccion_editar' empresa.slug d.pk %}">Editar</a>
+                {% if not d.predeterminada %}
+                <form method="post" action="{% url 'tienda_direccion_predeterminada' empresa.slug d.pk %}">{% csrf_token %}<button type="submit" class="suave">Usar como predeterminada</button></form>
+                {% endif %}
+                <form method="post" action="{% url 'tienda_direccion_eliminar' empresa.slug d.pk %}" onsubmit="return confirm('¿Borrar esta dirección?');">{% csrf_token %}<button type="submit" class="peligro">Borrar</button></form>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">Aún no tienes direcciones guardadas.</p>
+    {% endif %}
+</section>
+
+<section class="card" aria-labelledby="titulo-nueva">
+    <h2 id="titulo-nueva">Agregar una dirección</h2>
+    <form method="post" action="{% url 'tienda_direccion_nueva' empresa.slug %}" novalidate>
+        {% csrf_token %}
+        {% include 'clientes/_direccion_campos.html' %}
+        <div class="acciones"><button type="submit">Guardar dirección</button></div>
+    </form>
+</section>
+{% endblock %}
