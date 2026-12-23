@@ -41,6 +41,26 @@
         </div>
     </section>
 
+    <section class="mega-header" aria-labelledby="mega-registro-titulo">
+        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+            <div>
+                <h2 class="fs-5 fw-bold mb-1" id="mega-registro-titulo">
+                    <span class="badge rounded-pill {% if registro_abierto %}text-bg-success{% else %}text-bg-secondary{% endif %}">{% if registro_abierto %}Registro de compradores abierto{% else %}Registro de compradores cerrado{% endif %}</span>
+                </h2>
+                <p class="text-muted small mb-0">{% if registro_abierto %}Cualquier persona puede crear su cuenta de comprador en /explorar/cuenta/registro/. Cerrarlo solo frena el alta de cuentas nuevas: quienes ya tienen cuenta siguen ingresando y ejerciendo sus derechos (ver sus pedidos, descargar sus datos, desvincular negocios y eliminar su cuenta).{% else %}El alta de cuentas nuevas está apagada: solo el superadmin ve el registro, como vista previa, hasta que lo abras. Es un cierre solo del alta: quienes ya tienen cuenta siguen ingresando y ejerciendo sus derechos.{% endif %} Cada cambio queda en el historial con quién, cuándo y motivo.</p>
+            </div>
+            <form method="post" action="{% url 'mega_registro' %}" class="d-flex flex-column flex-sm-row gap-2 align-items-sm-end">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="{% if registro_abierto %}cerrar{% else %}abrir{% endif %}">
+                <div>
+                    <label for="mega-registro-motivo" class="form-label small text-muted mb-1">Motivo (obligatorio)</label>
+                    <input id="mega-registro-motivo" type="text" name="motivo" class="form-control" required maxlength="500" placeholder="Por qué lo {% if registro_abierto %}cierras{% else %}abres{% endif %}">
+                </div>
+                <button type="submit" class="btn {% if registro_abierto %}btn-outline-danger{% else %}btn-primary{% endif %} rounded-pill">{% if registro_abierto %}Cerrar registro{% else %}Abrir registro{% endif %}</button>
+            </form>
+        </div>
+    </section>
+
     <form method="get" action="{% url 'mega_lista' %}" class="mega-header row g-2 align-items-end" role="search">
         <div class="col-12 col-md-4">
             <label for="mega-q" class="form-label small text-muted mb-1">Buscar negocio</label>

@@ -1,0 +1,60 @@
+{% extends 'megasistema/comprador/_base.html' %}
+
+{% block titulo %}Política de privacidad{% endblock %}
+{% block ancho %}760px{% endblock %}
+
+{% block cuerpo %}
+<article class="dir-tarjeta texto-largo">
+    <h1 class="h3 fw-bold">Política de privacidad</h1>
+    <p class="text-muted small">Versión {{ version }}</p>
+    <p class="fw-semibold" data-responsable>Responsable del tratamiento: pendiente de designar</p>
+    <p>Esta política explica qué datos guarda la cuenta de comprador de la plataforma, para qué y qué puedes hacer con ellos, según la Ley Orgánica de Protección de Datos Personales de Ecuador.</p>
+
+    <h2 class="h5 mt-4">1. Qué datos guardamos</h2>
+    <ul>
+        <li>Tu <strong>nombre</strong> y tu <strong>correo</strong> electrónico.</li>
+        <li>Tu <strong>teléfono</strong>, solo si decides escribirlo.</li>
+        <li>Tu <strong>contraseña</strong>, guardada de forma protegida (no podemos leerla).</li>
+        <li>Las fechas de creación, de confirmación del correo y de tu último ingreso.</li>
+        <li>La versión de estos textos que aceptaste y la fecha en que lo hiciste, y las fechas en que vinculaste o desvinculaste un negocio.</li>
+        <li>El código de confirmación del correo, solo mientras está vigente y protegido.</li>
+    </ul>
+    <p><strong>No guardamos tu cédula</strong> ni tu dirección IP en tu perfil, y la ubicación de tu dispositivo, si algún día la usas para ordenar negocios por cercanía, no se envía ni se guarda en el servidor. Para frenar abusos, el sistema cuenta los intentos de ingreso por dirección IP durante unos minutos; ese conteo no se asocia a tu perfil.</p>
+
+    <h2 class="h5 mt-4">2. Para qué los usamos</h2>
+    <ul>
+        <li>Crear y mantener tu cuenta, y confirmar que el correo es tuyo.</li>
+        <li>Permitirte ingresar y ver tus propios datos y tus pedidos.</li>
+        <li>Nada más: no vendemos tus datos ni los usamos para publicidad.</li>
+    </ul>
+
+    <h2 class="h5 mt-4">3. Qué se comparte con un negocio</h2>
+    <p>Tu cuenta no comparte nada con un negocio por sí sola. Solo si tú lo autorizas, por cada negocio y con una casilla que nunca viene marcada, el negocio recibe tu <strong>nombre, correo y teléfono</strong> para tu pedido y se crea tu cuenta en ese negocio. Si ya tenías una cuenta en el negocio, solo se vincula cuando ingresas con tus datos de ese negocio. Nunca compartimos tu contraseña ni nada más de tu cuenta. Desde ese momento el negocio trata sus propios datos (tus pedidos y tu cuenta en su tienda) bajo su responsabilidad.</p>
+
+    <h2 class="h5 mt-4">4. Base legal</h2>
+    <p>Tu consentimiento: el de los términos y esta política, que das marcando la casilla al crear la cuenta, y el de compartir tus datos con cada negocio. Ninguna casilla viene marcada de antemano.</p>
+
+    <h2 class="h5 mt-4">5. Cuánto tiempo</h2>
+    <p>Mientras tu cuenta exista. Si la eliminas, tu nombre, correo y teléfono de tu cuenta de comprador se reemplazan por valores que no te identifican y tu contraseña deja de servir. La plataforma conserva el historial de tus consentimientos (finalidad, versión y fechas) y el de tus vínculos con negocios (qué negocio y cuándo); esos registros ya no llevan tu nombre ni tu correo.</p>
+    <p>Cada negocio al que vinculaste tu cuenta conserva su propia cuenta de cliente y sus pedidos, con el nombre, correo y teléfono que le compartiste, porque son suyos y la ley le obliga a guardar sus ventas. Eliminar tu cuenta de comprador no borra esos datos del negocio: para corregirlos o borrarlos en un negocio debes pedírselo a ese negocio.</p>
+
+    <h2 class="h5 mt-4">6. Tus derechos</h2>
+    <p>Puedes pedir acceso, rectificación, eliminación u oposición, y retirar tu consentimiento. Desde «Mi cuenta» puedes hacerlo tú mismo:</p>
+    <ul>
+        <li><strong>Descargar</strong> una copia de tus datos (archivo JSON con tu perfil, consentimientos, negocios vinculados y un resumen de tus pedidos).</li>
+        <li><strong>Corregir</strong> tu nombre y tu teléfono.</li>
+        <li><strong>Desvincular</strong> un negocio: dejas de ver sus pedidos en tu cuenta y se retiran también tus promociones y sorteos de ese negocio.</li>
+        <li><strong>Revocar</strong> las promociones y sorteos que aceptaste en un negocio vinculado, sin desvincularlo.</li>
+        <li><strong>Eliminar</strong> tu cuenta: antes de anonimizarla se retiran tus promociones y sorteos de todos los negocios vinculados.</li>
+    </ul>
+    <p>Para cualquier otro derecho, escríbenos por el canal de soporte de la plataforma y te respondemos dentro de los plazos de la ley.</p>
+
+    <h2 class="h5 mt-4">7. Cookies</h2>
+    <p>Usamos una cookie técnica de sesión, necesaria para que sigas dentro de tu cuenta. No usamos cookies de publicidad.</p>
+
+    <h2 class="h5 mt-4">8. Cambios</h2>
+    <p>Si esta política cambia, publicaremos una nueva versión aquí y pediremos tu aceptación cuando corresponda.</p>
+
+    <p class="mt-4 mb-0"><a href="{% url 'explorar_terminos' %}">Ver los términos de uso</a></p>
+</article>
+{% endblock %}

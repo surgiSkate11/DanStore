@@ -16,7 +16,7 @@
                 <tr>
                     <td class="ps-4 text-nowrap">{{ cambio.creado|date:"d/m/Y H:i" }}</td>
                     {% if mostrar_negocio %}<td class="texto-largo"><span class="fw-semibold">{{ cambio.empresa_nombre }}</span>{% if cambio.empresa_slug %}<div class="small text-muted">{{ cambio.empresa_slug }}</div>{% endif %}</td>{% endif %}
-                    <td>{% if cambio.accion == 'activar' %}<span class="badge text-bg-success">Activó</span>{% elif cambio.accion == 'desactivar' %}<span class="badge text-bg-secondary">Desactivó</span>{% elif cambio.accion == 'abrir_directorio' %}<span class="badge text-bg-success">Abrió el directorio</span>{% elif cambio.accion == 'cerrar_directorio' %}<span class="badge text-bg-secondary">Cerró el directorio</span>{% endif %}</td>
+                    <td>{% if cambio.accion == 'activar' %}<span class="badge text-bg-success">Activó</span>{% elif cambio.accion == 'desactivar' %}<span class="badge text-bg-secondary">Desactivó</span>{% elif cambio.accion == 'abrir_directorio' %}<span class="badge text-bg-success">Abrió el directorio</span>{% elif cambio.accion == 'cerrar_directorio' %}<span class="badge text-bg-secondary">Cerró el directorio</span>{% elif cambio.accion == 'abrir_registro' %}<span class="badge text-bg-success">Abrió el registro de compradores</span>{% elif cambio.accion == 'cerrar_registro' %}<span class="badge text-bg-secondary">Cerró el registro de compradores</span>{% endif %}</td>
                     <td class="texto-largo">{{ cambio.usuario_nombre|default:"—" }}</td>
                     <td class="texto-largo">{{ cambio.plan_nombre|default:"—" }}</td>
                     <td class="pe-4 texto-largo">{{ cambio.motivo }}</td>
