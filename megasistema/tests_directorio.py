@@ -232,8 +232,8 @@ class InicioYBuscadorTests(BaseDirectorio):
             AjustesTienda.de(Empresa.objects.get(slug=f'tienda{i:02d}')).confirmar_horario()
         with CaptureQueriesContext(connection) as consultas:
             self.ver('explorar_inicio')
-        # Por negocio de la página: una de horario y una de reseñas; el resto es fijo y no crece con el total.
-        self.assertLessEqual(len(consultas), 2 * directorio.POR_PAGINA + 15)
+        # F9: horario, reseñas e insignias vienen anotados en la consulta de la página: el total es fijo.
+        self.assertLessEqual(len(consultas), 8)
 
     def test_el_buscador_y_los_datos_van_escapados(self):
         respuesta = self.ver('explorar_inicio', q='<script>alert(1)</script>')

@@ -11,6 +11,13 @@
         .dir-tarjeta { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 1.25rem; height: 100%; }
         .dir-estrellas { color: #f59e0b; white-space: nowrap; }
         .texto-largo { overflow-wrap: anywhere; }
+        /* Móvil primero: áreas táctiles de al menos 44 px (botones, enlaces tipo botón, campo y casilla). */
+        .dir-tactil { min-height: 44px; }
+        .btn.dir-tactil { display: inline-flex; align-items: center; justify-content: center; }
+        .dir-check { width: 1.5rem; height: 1.5rem; flex: none; }
+        .dir-insignias { list-style: none; padding: 0; margin: 0; }
+        .dir-insignia { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; border-radius: 999px;
+                        font-size: .8rem; padding: .2rem .6rem; overflow-wrap: anywhere; }
     </style>
 </head>
 <body>
@@ -22,7 +29,7 @@
 {% endif %}
 <header class="bg-white border-bottom">
     <div class="container py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <a href="{% url 'explorar_inicio' %}" class="fs-5 fw-bold text-decoration-none text-dark"><i class="bi bi-compass me-2" aria-hidden="true"></i>Explorar negocios</a>
+        <a href="{% url 'explorar_inicio' %}" class="fs-5 fw-bold text-decoration-none text-dark d-inline-flex align-items-center dir-tactil"><i class="bi bi-compass me-2" aria-hidden="true"></i>Explorar negocios</a>
     </div>
 </header>
 <main class="container py-4">
