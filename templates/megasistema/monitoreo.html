@@ -22,7 +22,7 @@
     <section class="mega-card p-4 mb-4" aria-labelledby="mega-total-titulo">
         <h2 class="fs-5 fw-bold" id="mega-total-titulo">Total de todos los negocios</h2>
         <dl class="row g-3 mb-0">
-            <div class="col-6 col-md-3"><dt class="small text-muted">Visitas del directorio</dt><dd class="fs-4 fw-bold mb-0" data-total="visitas">{{ total.visitas }}</dd></div>
+            <div class="col-6 col-md-3"><dt class="small text-muted">Visitas</dt><dd class="fs-4 fw-bold mb-0" data-total="visitas">{{ total.visitas }}</dd></div>
             <div class="col-6 col-md-3"><dt class="small text-muted">Pedidos en línea</dt><dd class="fs-4 fw-bold mb-0" data-total="pedidos">{{ total.pedidos }}</dd></div>
             <div class="col-6 col-md-3"><dt class="small text-muted">Pedidos cancelados</dt><dd class="fs-4 fw-bold mb-0" data-total="cancelados">{{ total.cancelados }}</dd></div>
             <div class="col-6 col-md-3"><dt class="small text-muted">Comprobantes rechazados</dt><dd class="fs-4 fw-bold mb-0" data-total="rechazados">{{ total.rechazados }}</dd></div>
@@ -31,7 +31,7 @@
             <div class="col-6 col-md-3"><dt class="small text-muted">Reseñas visibles</dt><dd class="fs-4 fw-bold mb-0" data-total="resenas">{{ total.resenas }}</dd></div>
             <div class="col-6 col-md-3"><dt class="small text-muted">Promedio de reseñas</dt><dd class="fs-4 fw-bold mb-0" data-total="promedio_resenas">{% if total.promedio_resenas is not None %}{{ total.promedio_resenas|floatformat:1 }}{% else %}sin datos{% endif %}</dd></div>
         </dl>
-        <p class="text-muted small mt-3 mb-0">Las visitas cuentan solo las páginas del directorio (/explorar/n/…); las visitas directas a la tienda aún no se cuentan, y quien llega sin sesión no suma (no se crea una sesión solo para contar).</p>
+        <p class="text-muted small mt-3 mb-0">Las visitas suman el directorio (/explorar/n/…) y la tienda propia (/tienda/…), una por sesión y día; quien llega sin sesión no suma (no se crea una sesión solo para contar).</p>
     </section>
 
     <div class="mega-card mb-3">
