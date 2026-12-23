@@ -6,6 +6,14 @@ from django.utils import timezone
 from django.utils.html import strip_tags
 
 
+def sin_nul(texto):
+    """Quita el carácter NUL (0x00) de un texto que llega por GET.
+
+    PostgreSQL lo rechaza como parámetro (ValueError → 500); SQLite no, por eso los tests locales no lo ven.
+    """
+    return (texto or '').replace('\x00', '')
+
+
 def form_errors_to_messages(request, form):
     """
     Itera sobre los errores de un formulario (field y non_field) 

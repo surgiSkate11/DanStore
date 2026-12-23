@@ -20,6 +20,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from productos.models import Producto, normalizar_busqueda
+from tiendita_project.utils import sin_nul
 from .forms import PorcentajeIvaForm, leer_gastos
 from .auditoria import auditar
 from referidos import servicio as referidos_servicio
@@ -498,7 +499,7 @@ def api_buscar_productos(request):
     productos = Producto.objects.filter(
         empresa=request.empresa, estado='disponible', stock__gt=0,
     )
-    for termino in normalizar_busqueda(request.GET.get('q', '')).split():
+    for termino in normalizar_busqueda(sin_nul(request.GET.get('q', ''))).split():
         productos = productos.filter(texto_busqueda__icontains=termino)
 
     return JsonResponse([
