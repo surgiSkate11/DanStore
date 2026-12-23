@@ -31,6 +31,7 @@ from productos.models import Producto
 from ventas.auditoria import auditar
 from ventas.models import RegistroAuditoria
 
+from . import avisos
 from .models import ProgramaReferidos, Referido
 from .textos import texto_premio
 
@@ -397,6 +398,8 @@ def _emitir(empresa, programa, referidor, nivel, filas, ciclo, contados, origen_
             if creado:
                 auditar(empresa, None, 'referido_premio', cupon, f'Premio de referidos emitido: nivel {nivel.orden}',
                         {'nivel': nivel.orden, 'ciclo': ciclo, 'tipo': nivel.tipo_premio, 'cuenta': referidor.pk})
+                # R2a (S10): el correo sale una sola vez, al confirmar la transacción y solo con el cupón recién creado.
+                avisos.programar_correo_de_premio(cupon)
     except CuponError as error:  # p. ej. el producto del premio ya no existe: queda pendiente y se avisa al dueño
         _avisar_pendiente(empresa, referidor, nivel, ciclo, str(error))
         return None

@@ -36,6 +36,8 @@ class Cupon(models.Model):
     anulado_motivo = models.CharField(max_length=200, blank=True, default='')
     recordatorios_enviados = models.PositiveSmallIntegerField(default=0)
     ultimo_recordatorio_en = models.DateTimeField(null=True, blank=True)
+    # R2a (S10): cuándo vio el cliente el aviso «Ganaste un premio» en Mi cuenta (se muestra una sola vez).
+    aviso_visto_en = models.DateTimeField(null=True, blank=True)
     # Clave externa genérica para emitir una sola vez, p. ej. «referido:<nivel>:<ciclo>». Vacía en los manuales.
     origen_id = models.CharField(max_length=120, blank=True, default='')
     token = EncryptedTextField()
