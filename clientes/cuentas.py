@@ -4,6 +4,7 @@ Cada tienda guarda su propia clave de sesión (`tienda_cliente_<empresa_id>`): i
 tienda A no abre la B. La cuenta se busca SIEMPRE junto con la empresa, así un id copiado de
 otra tienda no sirve. No toca `request.user`: un cliente nunca queda logueado en el panel.
 """
+import logging
 import secrets
 from datetime import timedelta
 
@@ -12,6 +13,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from .models import CuentaCliente, normalizar_cedula
+
+logger = logging.getLogger(__name__)
 
 # Hash con el que se compara cuando el correo no existe: el tiempo de respuesta no delata cuentas.
 _HASH_FALSO = make_password('cuenta-que-no-existe')
@@ -22,9 +25,19 @@ def clave_sesion(empresa):
 
 
 def cuenta_de_la_sesion(request, empresa):
+    """La cuenta que ingresó en ESTA tienda; sin sesión de la tienda, la que el comprador global tiene vinculada aquí.
+
+    Referidos R2e (decisión del dueño: «Sí, si ya está vinculado a ese negocio»): el vínculo lo crea el comprador con su
+    consentimiento; aquí solo se lee. Sin vínculo vigente con ESTA empresa (o sin sesión global) es un invitado.
+    """
     cuenta_id = request.session.get(clave_sesion(empresa))
     if not cuenta_id:
-        return None
+        from megasistema import enlace  # aquí dentro: `megasistema` importa `clientes`
+        try:
+            return enlace.cuenta_vinculada(request, empresa)
+        except Exception:  # un fallo del mega sistema nunca tumba la tienda: se trata como invitado
+            logger.exception('No se pudo leer el vínculo del comprador (empresa %s)', empresa.pk)
+            return None
     return CuentaCliente.objects.filter(pk=cuenta_id, empresa=empresa, activa=True).first()
 
 
