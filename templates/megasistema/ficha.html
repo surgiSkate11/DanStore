@@ -28,7 +28,7 @@
                     {% for faltante in faltantes %}<li>{{ faltante.texto }}</li>{% endfor %}
                 </ul>
                 {% else %}
-                <p class="mb-0 text-success"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>El negocio tiene horario y productos disponibles.</p>
+                <p class="mb-0 text-success"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>El negocio tiene horario, productos y ubicación.</p>
                 {% endif %}
                 {% if not acceso_tienda %}
                 <p class="mt-3 mb-0 text-danger small">El negocio no tiene acceso activo o su plan no incluye la tienda en línea.</p>

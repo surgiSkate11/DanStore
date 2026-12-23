@@ -5,6 +5,8 @@ from django import forms
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
+from . import ubicacion
+
 MENSAJE_OBLIGATORIO = 'Este dato es obligatorio.'
 MENSAJE_TERMINOS = 'Debes aceptar los términos y la política de privacidad para crear tu cuenta.'
 MENSAJE_CORREO = 'Ingresa un correo válido.'
@@ -81,3 +83,26 @@ class EnlazarNegocioForm(forms.Form):
     usuario = forms.CharField(max_length=254, strip=True, required=False)
     password = forms.CharField(max_length=128, required=False, widget=forms.PasswordInput, strip=False)
     acepto_enlace = forms.BooleanField(required=False)
+
+
+class UbicacionNegocioForm(forms.Form):
+    """Ubicación del local (F5). Solo latitud y longitud; ambas vacías quitan la ubicación.
+
+    Las dos entradas son texto: `ubicacion.leer` es la única regla de rango y de formato (coma o punto decimal).
+    """
+    latitud = forms.CharField(label='Latitud', required=False, strip=True)
+    longitud = forms.CharField(label='Longitud', required=False, strip=True)
+
+    def clean(self):
+        datos = super().clean()
+        valores = {}
+        for campo, limite in (('latitud', ubicacion.LATITUD_MAX), ('longitud', ubicacion.LONGITUD_MAX)):
+            try:
+                valores[campo] = ubicacion.leer(datos.get(campo), limite, campo)
+            except ValidationError as error:
+                self.add_error(campo, error)
+        if len(valores) == 2:
+            if (valores['latitud'] is None) != (valores['longitud'] is None):
+                raise ValidationError(ubicacion.MENSAJE_PAR)
+            datos.update(valores)
+        return datos

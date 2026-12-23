@@ -3,13 +3,19 @@
 {% block titulo %}{{ empresa.nombre }}{% endblock %}
 
 {% block contenido %}
-<p class="mb-3"><a href="{% url 'explorar_inicio' %}" class="text-decoration-none"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a Explorar</a></p>
+<p class="mb-3"><a href="{% url 'explorar_inicio' %}" class="text-decoration-none d-inline-flex align-items-center dir-tactil"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a Explorar</a></p>
 <section class="dir-tarjeta" data-negocio="{{ empresa.slug }}">
     <h1 class="h3 fw-bold texto-largo">{{ empresa.nombre }}</h1>
     {% if tarjeta.categoria %}<p><span class="badge text-bg-light border">{{ tarjeta.categoria.nombre }}</span></p>{% endif %}
     {% if tarjeta.descripcion %}<p class="texto-largo">{{ tarjeta.descripcion }}</p>{% endif %}
+    {% include 'megasistema/directorio/_insignias.html' with insignias=tarjeta.insignias %}
     <p class="mb-2">{% include 'megasistema/directorio/_estado.html' with estado=estado_horario %}</p>
     <p class="mb-4">{% include 'megasistema/directorio/_resumen.html' with resumen=resumen %}</p>
-    <a class="btn btn-primary rounded-pill" href="{% url 'tienda_publica' empresa.slug %}"><i class="bi bi-bag me-1" aria-hidden="true"></i>Ir a la tienda</a>
+    <h2 class="h6 fw-bold">Qué significa</h2>
+    <dl class="small mb-4">
+        {% for i in tarjeta.insignias %}<dt class="fw-semibold">{{ i.texto }}</dt><dd class="text-muted texto-largo">{{ i.ayuda }}</dd>
+        {% endfor %}
+    </dl>
+    <a class="btn btn-primary rounded-pill dir-tactil px-4" href="{% url 'tienda_publica' empresa.slug %}"><i class="bi bi-bag me-1" aria-hidden="true"></i>Ir a la tienda</a>
 </section>
 {% endblock %}

@@ -4,17 +4,23 @@
   `empresas.modulos.tienda_abierta` (los negocios que pierden acceso desaparecen solos, sin escribir nada).
 - `estado_horario()`: abierto / cerrado / horario no disponible, sin crear filas ni usar el horario por defecto.
 - `categorias()` y `buscar()`: lo que muestran el inicio y las páginas de categoría.
+- F9: `con_datos()` anota (en la misma consulta de la página, sin consultas por negocio) el estado del horario, el
+  resumen de reseñas y los datos de las insignias; `buscar(abierto_ahora=True)` filtra por «abierto ahora» en SQL.
 """
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db import models
+from django.db.models import Avg, Count, Exists, IntegerField, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from empresas.models import Empresa, HorarioAtencion
+from empresas.models import AjustesTienda, Empresa, HorarioAtencion
 from empresas.modulos import MODULO_TIENDA
+from resenas.models import Resena
 from usuarios.models import ModuloSaaS
 
+from . import insignias
 from .models import CategoriaMega
 
-POR_PAGINA = 12      # el horario y el resumen de reseñas se consultan por negocio: se acota la página
+POR_PAGINA = 12      # tope de negocios por página (el costo de cada página no crece con el total de negocios)
 MAX_BUSQUEDA = 60
 
 ABIERTO = 'abierto'
@@ -45,6 +51,49 @@ def estado_horario(empresa, ahora=None):
     return ABIERTO if HorarioAtencion.esta_abierto(empresa, ahora or timezone.now()) else CERRADO
 
 
+def _abierto_ahora(ahora):
+    """Expresión SQL (por negocio): el horario confirmado dice que atiende en `ahora`.
+
+    Misma regla que `HorarioAtencion.esta_abierto` (apertura <= hora < cierre, día abierto, hora local) y que
+    `estado_horario`: sin horario confirmado nunca es verdadera, y un día sin fila usa el horario inicial del
+    modelo, como `HorarioAtencion.semana(crear=False)`. Una prueba de paridad las compara.
+    """
+    local = timezone.localtime(ahora)
+    hora = local.time()
+    hoy = HorarioAtencion.objects.filter(empresa=OuterRef('pk'), dia_semana=local.weekday())
+    abierto = Q(Exists(hoy.filter(abierto=True, apertura__lte=hora, cierre__gt=hora)))
+    if HorarioAtencion.APERTURA_DEFECTO <= hora < HorarioAtencion.CIERRE_DEFECTO:
+        abierto |= ~Q(Exists(hoy))
+    confirmado = Q(Exists(AjustesTienda.objects.filter(empresa=OuterRef('pk'), horario_confirmado_en__isnull=False)))
+    return models.ExpressionWrapper(confirmado & abierto, output_field=models.BooleanField())
+
+
+def con_datos(negocios, ahora=None):
+    """Anota en un queryset de `Empresa` lo que muestra cada tarjeta, todo en la MISMA consulta de la página.
+
+    `horario_confirmado` y `abierto_ahora` (estado del horario), `resenas_cantidad` y `resenas_promedio`
+    (reseñas visibles, igual que `resenas.servicio.resumen`) y los datos de las insignias (`insignias.anotar`).
+    """
+    ahora = ahora or timezone.now()
+    visibles_de_la_empresa = Resena.objects.filter(empresa=OuterRef('pk'), visible=True).order_by().values('empresa')
+    return insignias.anotar(negocios).annotate(
+        horario_confirmado=Exists(AjustesTienda.objects.filter(
+            empresa=OuterRef('pk'), horario_confirmado_en__isnull=False)),
+        abierto_ahora=_abierto_ahora(ahora),
+        resenas_cantidad=Coalesce(
+            Subquery(visibles_de_la_empresa.annotate(n=Count('id')).values('n'), output_field=IntegerField()), 0),
+        resenas_promedio=Subquery(visibles_de_la_empresa.annotate(p=Avg('estrellas')).values('p'),
+                                  output_field=models.FloatField()),
+    )
+
+
+def estado_anotado(empresa):
+    """ABIERTO, CERRADO o NO_DISPONIBLE de una empresa ya anotada con `con_datos()` (sin consultas)."""
+    if not empresa.horario_confirmado:
+        return NO_DISPONIBLE
+    return ABIERTO if empresa.abierto_ahora else CERRADO
+
+
 def limpiar_busqueda(texto):
     """Texto del buscador sin espacios sobrantes ni caracteres de control, y de largo acotado."""
     texto = ''.join(c for c in (texto or '') if c.isprintable())
@@ -61,9 +110,15 @@ def categorias():
     return lista
 
 
-def buscar(texto='', categoria=None):
-    """Negocios visibles (con ficha, categoría y ajustes ya cargados), por nombre, filtrados por texto y categoría."""
-    negocios = visibles().select_related('ficha_mega__categoria', 'ajustes_tienda').order_by('nombre', 'id')
+def buscar(texto='', categoria=None, abierto_ahora=False, ahora=None):
+    """Negocios visibles (con ficha y categoría ya cargadas y los datos de `con_datos()`), por nombre.
+
+    Se filtran por texto, categoría y, con `abierto_ahora`, solo los que atienden en este momento según su
+    horario confirmado (los cerrados y los sin horario confirmado quedan fuera).
+    """
+    negocios = con_datos(visibles().select_related('ficha_mega__categoria'), ahora).order_by('nombre', 'id')
+    if abierto_ahora:
+        negocios = negocios.filter(horario_confirmado=True, abierto_ahora=True)
     if categoria is not None:
         negocios = negocios.filter(ficha_mega__categoria=categoria)
     texto = limpiar_busqueda(texto)

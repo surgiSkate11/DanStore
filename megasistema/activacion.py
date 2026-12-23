@@ -6,7 +6,7 @@
 - `cambiar_directorio(usuario, publico, motivo)`: único camino que modifica `AjustesMega.publico`.
 - `cambiar_registro(usuario, abierto, motivo)`: único camino que modifica `AjustesMega.registro_abierto` (F6).
 
-Faltantes en F1: horario y productos. La ubicación del local queda para F5.
+Faltantes: horario, productos y (F5) ubicación del local en el mapa. Los tres bloquean la activación.
 """
 from dataclasses import dataclass, field
 
@@ -35,6 +35,7 @@ MENSAJE_SIMULTANEO = ('Otro cambio simultáneo en este negocio impidió completa
 TEXTOS_FALTANTES = (
     ('horario', 'Falta confirmar el horario de atención'),
     ('productos', 'Falta al menos un producto disponible con existencias'),
+    ('ubicacion', 'Falta cargar la ubicación del negocio en el mapa'),
 )
 
 
@@ -48,21 +49,28 @@ def _tiene_productos():
     return Exists(Producto.objects.filter(empresa=OuterRef('pk'), estado='disponible', stock__gte=1))
 
 
+def _tiene_ubicacion():
+    # F5: la ficha guarda el par completo (latitud y longitud) o nada; sin ficha tampoco hay ubicación.
+    return Exists(FichaMega.objects.filter(
+        empresa=OuterRef('pk'), latitud__isnull=False, longitud__isnull=False))
+
+
 def con_faltantes(empresas):
-    """Anota `tiene_horario` y `tiene_productos` en un queryset de Empresa (única definición SQL de la regla)."""
-    return empresas.annotate(tiene_horario=_tiene_horario(), tiene_productos=_tiene_productos())
+    """Anota `tiene_horario`, `tiene_productos` y `tiene_ubicacion` en un queryset de Empresa (única definición SQL)."""
+    return empresas.annotate(tiene_horario=_tiene_horario(), tiene_productos=_tiene_productos(),
+                             tiene_ubicacion=_tiene_ubicacion())
 
 
-def lista_de_faltantes(tiene_horario, tiene_productos):
-    presentes = {'horario': tiene_horario, 'productos': tiene_productos}
+def lista_de_faltantes(tiene_horario, tiene_productos, tiene_ubicacion):
+    presentes = {'horario': tiene_horario, 'productos': tiene_productos, 'ubicacion': tiene_ubicacion}
     return [{'codigo': codigo, 'texto': texto} for codigo, texto in TEXTOS_FALTANTES if not presentes[codigo]]
 
 
 def faltantes(empresa):
     """Lista de {'codigo', 'texto'} de lo que falta a `empresa` (y solo a ella); vacía si está completa."""
     fila = (con_faltantes(Empresa.objects.filter(pk=empresa.pk))
-            .values('tiene_horario', 'tiene_productos').get())
-    return lista_de_faltantes(fila['tiene_horario'], fila['tiene_productos'])
+            .values('tiene_horario', 'tiene_productos', 'tiene_ubicacion').get())
+    return lista_de_faltantes(fila['tiene_horario'], fila['tiene_productos'], fila['tiene_ubicacion'])
 
 
 @dataclass

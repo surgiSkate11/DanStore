@@ -58,9 +58,9 @@ def _filtrar(params):
     else:
         categoria = ''
     if faltantes == '1':
-        empresas = empresas.filter(Q(tiene_horario=False) | Q(tiene_productos=False))
+        empresas = empresas.filter(Q(tiene_horario=False) | Q(tiene_productos=False) | Q(tiene_ubicacion=False))
     elif faltantes == '0':
-        empresas = empresas.filter(tiene_horario=True, tiene_productos=True)
+        empresas = empresas.filter(tiene_horario=True, tiene_productos=True, tiene_ubicacion=True)
     else:
         faltantes = ''
     return empresas, {'q': q, 'estado': estado, 'categoria': categoria, 'faltantes': faltantes}
@@ -79,7 +79,8 @@ def lista(request):
             'activo': bool(ficha and ficha.activo),
             'categoria': ficha.categoria if ficha else None,
             'plan': suscripcion.plan.nombre if suscripcion and suscripcion.plan else '',
-            'faltantes': activacion.lista_de_faltantes(empresa.tiene_horario, empresa.tiene_productos),
+            'faltantes': activacion.lista_de_faltantes(
+                empresa.tiene_horario, empresa.tiene_productos, empresa.tiene_ubicacion),
         })
     return render(request, 'megasistema/lista.html', {
         'filas': filas, 'pagina': pagina, 'filtros': filtros,
