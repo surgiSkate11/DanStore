@@ -1,0 +1,25 @@
+{% extends 'megasistema/comprador/_base.html' %}
+
+{% block titulo %}Crear cuenta{% endblock %}
+
+{% block cuerpo %}
+<div class="dir-tarjeta">
+    <h1 class="h4 fw-bold">Crea tu cuenta</h1>
+    <p class="text-muted">Una sola cuenta para comprar en los negocios de Explorar. Te enviaremos un código a tu correo para confirmarlo.</p>
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include 'megasistema/comprador/_campo.html' with campo=form.nombre conservar=True autocompletar='name' enfocar=True %}
+        {% include 'megasistema/comprador/_campo.html' with campo=form.email tipo='email' conservar=True autocompletar='email' %}
+        {% include 'megasistema/comprador/_campo.html' with campo=form.telefono tipo='tel' conservar=True autocompletar='tel' %}
+        {% include 'megasistema/comprador/_campo.html' with campo=form.password tipo='password' autocompletar='new-password' %}
+        {% include 'megasistema/comprador/_campo.html' with campo=form.password2 tipo='password' autocompletar='new-password' %}
+        <div class="form-check mb-3">
+            <input class="form-check-input{% if form.acepta_terminos.errors %} is-invalid{% endif %}" type="checkbox" name="acepta_terminos" id="id_acepta_terminos" required>
+            <label class="form-check-label" for="id_acepta_terminos">Leí y acepto los <a href="{% url 'explorar_terminos' %}" target="_blank" rel="noopener">términos de uso</a> y la <a href="{% url 'explorar_privacidad' %}" target="_blank" rel="noopener">política de privacidad</a> de la plataforma.</label>
+            {% for error in form.acepta_terminos.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+        <button type="submit" class="btn btn-primary w-100 rounded-pill">Crear mi cuenta</button>
+    </form>
+    <p class="text-center small mt-3 mb-0">¿Ya tienes cuenta? <a href="{% url 'comprador_ingresar' %}">Ingresar</a></p>
+</div>
+{% endblock %}

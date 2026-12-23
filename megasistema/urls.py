@@ -7,6 +7,7 @@ urlpatterns = [
     path('', views.lista, name='mega_lista'),
     path('historial/', views.historial, name='mega_historial'),
     path('directorio/', views.directorio, name='mega_directorio'),
+    path('registro/', views.registro_compradores, name='mega_registro'),
     path('vista-cliente/', views_cliente.vista_cliente, name='mega_vista_cliente'),
     path('vista-cliente/<int:empresa_id>/', views_cliente.vista_cliente, name='mega_vista_cliente'),
     path('monitoreo/', views_monitoreo.monitoreo, name='mega_monitoreo'),

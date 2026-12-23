@@ -1,0 +1,15 @@
+{% extends 'megasistema/directorio/_base.html' %}
+
+{% block aviso_vista_previa %}<div class="alert alert-warning rounded-0 mb-0 text-center" role="status">
+    <i class="bi bi-eye me-1" aria-hidden="true"></i><strong>Vista previa: el registro de compradores está cerrado al público</strong>
+    <span class="d-block small">Solo tú, como administrador, ves esta página.</span>
+</div>{% endblock %}
+
+{% block contenido %}
+<div class="mx-auto" style="max-width: {% block ancho %}440px{% endblock %}">
+    {% for mensaje in messages %}
+    <div class="alert alert-{% if mensaje.level >= 40 %}danger{% elif mensaje.level >= 30 %}warning{% else %}success{% endif %}" role="{% if mensaje.level >= 40 %}alert{% else %}status{% endif %}">{{ mensaje }}</div>
+    {% endfor %}
+    {% block cuerpo %}{% endblock %}
+</div>
+{% endblock %}
