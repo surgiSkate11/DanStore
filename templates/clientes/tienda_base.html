@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+{% load color_marca %}
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>{% block titulo %}Mi cuenta{% endblock %} | {{ empresa.nombre }}</title>
+    <style>
+        :root {
+            --brand: {{ empresa.color_primario|color_marca_seguro }};
+            --ink: {{ empresa.color_texto|color_seguro:'#1A1611' }};
+            --surface: {{ empresa.color_fondo|color_seguro:'#FAF9F7' }};
+            --muted: color-mix(in srgb, var(--ink) 65%, transparent);
+            --border: color-mix(in srgb, var(--ink) 14%, transparent);
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--surface); }
+        main { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
+        h1 { font-size: 1.35rem; margin: 0 0 4px; }
+        h2 { font-size: 1.05rem; margin: 0 0 10px; }
+        .muted { color: var(--muted); font-size: 0.9rem; }
+        nav.menu { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 16px; font-size: 0.95rem; }
+        nav.menu a { color: var(--brand); font-weight: 600; text-decoration: none; }
+        nav.menu .logo { width: 28px; height: 28px; border-radius: 8px; object-fit: cover; vertical-align: middle; margin-right: 6px; }
+        nav.menu form { margin: 0 0 0 auto; }
+        .card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-top: 16px; }
+        label { display: block; font-weight: 600; font-size: 0.88rem; margin: 12px 0 4px; }
+        label.check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+        input[type=text], select { width: 100%; font: inherit; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; }
+        .error { color: #b42318; font-size: 0.85rem; margin-top: 4px; }
+        .aviso { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; margin: 12px 0; }
+        button, a.boton { font: inherit; font-weight: 600; padding: 9px 14px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; cursor: pointer; text-decoration: none; display: inline-block; }
+        button.suave, a.suave { background: transparent; color: var(--brand); border: 1px solid var(--border); }
+        button.peligro { background: transparent; color: #b42318; border: 1px solid #fecaca; }
+        ul.lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+        ul.lista li { border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+        .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        .acciones form { margin: 0; }
+        .etiqueta { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--brand); color: #fff; margin-left: 6px; }
+    </style>
+</head>
+<body>
+<main>
+    <nav class="menu" aria-label="Mi cuenta">
+        <a href="{% url 'tienda_publica' empresa.slug %}">{% if empresa.logo %}<img src="{{ empresa.logo.url }}" alt="" class="logo">{% endif %}{{ empresa.nombre }}</a>
+        <a href="{% url 'tienda_mi_cuenta' empresa.slug %}">Mi cuenta</a>
+        <a href="{% url 'tienda_mis_pedidos' empresa.slug %}">Mis pedidos</a>
+        <form method="post" action="{% url 'tienda_salir' empresa.slug %}">{% csrf_token %}<button type="submit" class="suave">Salir</button></form>
+    </nav>
+    {% block contenido %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{% extends 'clientes/tienda_base.html' %}
+{% block titulo %}Editar dirección{% endblock %}
+{% block contenido %}
+<h1>Editar dirección</h1>
+<section class="card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% include 'clientes/_direccion_campos.html' %}
+        <div class="acciones">
+            <button type="submit">Guardar cambios</button>
+            <a class="boton suave" href="{% url 'tienda_mis_direcciones' empresa.slug %}">Cancelar</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

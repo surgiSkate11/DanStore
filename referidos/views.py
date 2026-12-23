@@ -18,6 +18,8 @@ from productos.models import Producto
 from .configuracion import (ConfiguracionError, cambiar_estado, guardar_configuracion, niveles_desde_post,
                             parametros_desde_post)
 from .models import EVENTOS, MAX_NIVELES, TIPOS_PREMIO, NivelProductoPremio, ProgramaReferidos
+from . import panel as estadisticas_panel, premios
+from .servicio import RevisionError, referidos_en_revision, referidos_revisados, resolver_revision
 
 RESULTADOS_BUSQUEDA = 20
 LIMITE_BUSQUEDAS_POR_MINUTO = '120/m'
@@ -81,6 +83,7 @@ def _pagina(request, programa, niveles):
 @requiere_modulo('referidos', accion='ver')
 @require_GET
 def programa(request):
+    premios.procesar_si_toca(request.empresa)  # respaldo perezoso mientras no haya cron (R3): una vez por hora
     programa = ProgramaReferidos.de(request.empresa)
     return _pagina(request, programa, _niveles_guardados(programa))
 
@@ -132,3 +135,38 @@ def buscar_productos(request):
         {'id': p.pk, 'nombre': p.nombre, 'stock': p.stock, 'precio': str(p.precio),
          'disponible': p.estado == 'disponible' and p.stock > 0}
         for p in productos.order_by('nombre', 'pk')[:RESULTADOS_BUSQUEDA]]})
+
+
+@login_required
+@requiere_modulo('referidos', accion='editar')
+@require_GET
+def revision(request):
+    """Cola de referidos que el antifraude dejó `en_revision` (R3, S8): el dueño aprueba o rechaza cada uno."""
+    return render(request, 'referidos/revision.html', {
+        'empresa': request.empresa, 'pendientes': list(referidos_en_revision(request.empresa)),
+        'revisados': list(referidos_revisados(request.empresa))})
+
+
+@login_required
+@requiere_modulo('referidos', accion='editar')
+@require_POST
+def resolver(request, referido_id):
+    try:
+        referido = resolver_revision(request.empresa, referido_id, request.POST.get('accion', ''), request.user)
+    except RevisionError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, 'Referido aprobado: ya cuenta para los premios.' if referido.estado == 'valido'
+                         else 'Referido rechazado. Queda en el historial.')
+    return redirect('revision_referidos')
+
+
+@login_required
+@requiere_modulo('referidos', accion='ver')
+@require_GET
+def panel(request):
+    """Resultados y costos del programa de la empresa (R3, S4): referidos, premios, costo estimado y ranking."""
+    premios.procesar_si_toca(request.empresa)  # respaldo perezoso mientras no haya cron
+    return render(request, 'referidos/panel.html', {
+        'empresa': request.empresa, 'programa': ProgramaReferidos.de(request.empresa),
+        'datos': estadisticas_panel.estadisticas(request.empresa)})

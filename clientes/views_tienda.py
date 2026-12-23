@@ -16,6 +16,8 @@ from empresas.modulos import tienda_abierta
 from resenas.forms import ResenaForm
 from resenas.servicio import ResenaRechazada, crear_resena
 from ventas.models import Venta
+from ventas.pedidos import estado_para_cliente
+from ventas.views_seguimiento_estado import ESTADOS_FINALES
 
 from .cuentas import (
     autenticar, cerrar_sesion, cuenta_de_la_sesion, cuenta_en_primer_acceso, descartar_clave_temporal,
@@ -155,8 +157,12 @@ def tienda_mis_pedidos(request, slug):
     cuenta = cuenta_de_la_sesion(request, empresa)
     if cuenta is None:
         return redirect('tienda_ingresar', slug=empresa.slug)
-    pedidos = (Venta.objects.filter(empresa=empresa, cuenta_cliente=cuenta)
-               .select_related('resena').order_by('-fecha', '-id'))
+    pedidos = list(Venta.objects.filter(empresa=empresa, cuenta_cliente=cuenta)
+                   .select_related('resena').order_by('-fecha', '-id'))
+    for pedido in pedidos:
+        # Mismo texto que la página de seguimiento y que el refresco automático (P2 T4: «Volver a pedir» y estado).
+        pedido.estado_cliente = estado_para_cliente(pedido)
+        pedido.estado_final = pedido.estado in ESTADOS_FINALES
     return render(request, 'tienda/mis_pedidos.html', {'empresa': empresa, 'cuenta': cuenta, 'pedidos': pedidos})
 
 

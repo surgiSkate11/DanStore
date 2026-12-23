@@ -103,6 +103,9 @@ class Referido(models.Model):
     estado = models.CharField(max_length=12, choices=ESTADOS, default='valido', db_index=True)
     motivo = models.CharField(max_length=200, blank=True, default='')
     huella = models.CharField(max_length=64, blank=True, default='')  # hash de IP + navegador, nunca el dato crudo
+    # R3: quién y cuándo resolvió la revisión manual (el motivo original se conserva como historial).
+    revisado_en = models.DateTimeField(null=True, blank=True)
+    revisado_por = models.ForeignKey('auth.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 
     class Meta:
         verbose_name = 'referido'

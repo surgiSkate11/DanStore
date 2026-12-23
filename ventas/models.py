@@ -29,6 +29,7 @@ MENSAJE_EFECTIVO_SOLO_RETIRO = (
 )
 MENSAJE_ENTREGA_OBLIGATORIA = 'Elige la fecha y hora de entrega.'
 MENSAJE_ENTREGA_PASADA = 'La fecha y hora de entrega ya pasó.'
+MENSAJE_CERRADO_AHORA = 'El negocio está cerrado ahora. Programa tu entrega para cuando abra.'
 # Canales cuyo pedido se entrega más tarde y por eso exige fecha y hora (S15); el mostrador vende en el momento.
 CANALES_PEDIDO = ('tienda', 'whatsapp')
 
@@ -199,6 +200,11 @@ class Venta(models.Model):
         null=True, blank=True, verbose_name="Fecha y hora de entrega",
         help_text="Obligatoria en pedidos (tienda y WhatsApp); la venta de mostrador no la usa.",
     )
+    # P2 T2 (S3): el cliente con cuenta puede pedir «Lo antes posible» (sin fecha) en vez de programar la entrega.
+    entrega_lo_antes_posible = models.BooleanField(
+        default=False, verbose_name="Entrega lo antes posible",
+        help_text="Si está marcada, el pedido no tiene fecha y hora programadas: se entrega apenas esté listo.",
+    )
     telefono_contacto = models.CharField(max_length=30, blank=True, default='', verbose_name="Teléfono de contacto")
     direccion_entrega = models.TextField(
         blank=True, default='', verbose_name="Dirección de entrega",
@@ -248,6 +254,8 @@ class Venta(models.Model):
 
         Mismo día y días futuros se aceptan; la regla del horario vive en HorarioAtencion.
         """
+        if self.entrega_lo_antes_posible:  # P2 T2: sin fecha; solo vale si el negocio atiende ahora
+            return None if HorarioAtencion.esta_abierto(self.empresa, timezone.now()) else MENSAJE_CERRADO_AHORA
         entrega = self.fecha_hora_entrega
         if entrega is None:
             return MENSAJE_ENTREGA_OBLIGATORIA

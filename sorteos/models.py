@@ -82,7 +82,33 @@ class Sorteo(models.Model):
         su nombre no es de esta empresa y no es una persona que pueda ganar.
         """
         from ventas.models import RUCS_CONSUMIDOR_FINAL
-        return self._participantes_por_criterio().exclude(ruc_cedula__in=RUCS_CONSUMIDOR_FINAL)
+        participantes = self._participantes_por_criterio()
+        if self._elige_clientes_automaticamente():
+            participantes = self._con_consentimiento(participantes)
+        return participantes.exclude(ruc_cedula__in=RUCS_CONSUMIDOR_FINAL)
+
+    def _elige_clientes_automaticamente(self):
+        """True si el criterio saca a los participantes de los clientes de la empresa (no de la lista manual).
+
+        Refleja las ramas de `_participantes_por_criterio`: un criterio con su dato sin configurar cae en la lista manual.
+        """
+        return (self.criterio in ('todos', 'compras_hoy', 'top_compradores')
+                or (self.criterio == 'monto_minimo' and bool(self.monto_minimo))
+                or (self.criterio == 'cantidad_productos' and bool(self.cantidad_minima)))
+
+    def _con_consentimiento(self, clientes):
+        """Solo los clientes con cuenta de la tienda de ESTA empresa y el consentimiento vigente de «Sorteos y ranking».
+
+        Referidos R3 (S11, LOPDP): sorteos y rankings usan solo a quienes lo aceptaron. La cuenta se liga al cliente por
+        su vínculo o por la cédula (una cédula vacía nunca coincide). La lista manual no pasa por aquí: el dueño elige.
+        """
+        from django.db.models import Exists, OuterRef, Q
+        from clientes.models import ConsentimientoCliente
+        consentimiento = ConsentimientoCliente.objects.filter(
+            empresa=self.empresa_id, cuenta__empresa=self.empresa_id, finalidad=ConsentimientoCliente.SORTEOS,
+            revocado_en__isnull=True,
+        ).filter(Q(cuenta__cliente=OuterRef('pk')) | (Q(cuenta__cedula=OuterRef('ruc_cedula')) & ~Q(cuenta__cedula='')))
+        return clientes.filter(Exists(consentimiento))
 
     def _participantes_por_criterio(self):
         """Obtiene la lista de clientes que cumplen el criterio"""

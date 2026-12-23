@@ -51,10 +51,10 @@
                 <dt>Teléfono</dt>
                 <dd>{{ venta.telefono_contacto|default:"—" }}</dd>
                 <dt>Entrega</dt>
-                <dd>{{ venta.get_tipo_entrega_display }}{% if venta.fecha_hora_entrega %} · {{ venta.fecha_hora_entrega|date:"d/m/Y" }} {{ venta.fecha_hora_entrega|time:"H:i" }}{% endif %}</dd>
+                <dd>{{ venta.get_tipo_entrega_display }}{% if venta.entrega_lo_antes_posible %} · <strong>Lo antes posible</strong>{% elif venta.fecha_hora_entrega %} · {{ venta.fecha_hora_entrega|date:"d/m/Y" }} {{ venta.fecha_hora_entrega|time:"H:i" }}{% endif %}</dd>
                 {% if venta.tipo_entrega == 'domicilio' %}
                 <dt>Dirección</dt>
-                <dd>{{ venta.direccion_entrega }}</dd>
+                <dd>{{ venta.direccion_entrega|linebreaksbr }}</dd>
                 {% endif %}
                 {% if venta.notas %}
                 <dt>Notas</dt>

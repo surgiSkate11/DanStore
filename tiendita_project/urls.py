@@ -20,9 +20,11 @@ from django.contrib.auth import views as auth_views
 from django.conf import settings
 from django.conf.urls.static import static
 from usuarios import views as usuarios_views
+from ventas.urls import urlpatterns_tienda as ventas_urls_tienda
 
 urlpatterns = [
     path('', include('dashboard.urls')),  # Ruta para el dashboard
+    path('', include(ventas_urls_tienda)),  # Tienda pública: «Mis pedidos» y seguimiento (P2)
     path(settings.ADMIN_URL, admin.site.urls),
     # Trampas: rutas que solo prueban los robots. Responden 404 y registran el intento.
     re_path(r'^admin/', usuarios_views.ruta_trampa),
@@ -50,7 +52,7 @@ urlpatterns = [
     path('sorteos/', include('sorteos.urls')),
     path('empresa/', include('empresas.urls')),
     path('resenas/', include('resenas.urls')),  # P3: moderación de reseñas del dueño
-    path('tienda/<slug:slug>/', include('clientes.urls_tienda')),  # P3: «Mis pedidos» y reseñas del cliente
+    path('tienda/<slug:slug>/', include('clientes.urls_tienda')),  # P3: «Mis pedidos» y reseñas; P2: direcciones de entrega
     path('asistente/', include('asistente.urls')),  # Fase 2: el webhook da 404 sin ASISTENTE_ACTIVO
     path('cupones/', include('cupones.urls')),  # Referidos R0b: canje y cupones manuales
     path('referidos/', include('referidos.urls')),  # Referidos R1a: programa y niveles

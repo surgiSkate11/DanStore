@@ -3,7 +3,6 @@ import logging
 import re
 import uuid
 from decimal import Decimal
-from datetime import datetime
 from collections import defaultdict
 
 from django.shortcuts import render, redirect, get_object_or_404
@@ -14,6 +13,7 @@ from django.db.models import Sum, Count, Q
 from django.http import HttpResponse, JsonResponse
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 from django.template.loader import render_to_string
 from weasyprint import HTML
 from django.urls import reverse
@@ -27,8 +27,10 @@ from .models import (
     CONSUMIDOR_FINAL_SRI, ESTADOS_COBRADOS, ConfiguracionFactura, DetalleVenta, Venta, es_consumidor_final,
     validar_tope_consumidor_final,
 )
-from .pedidos import _bloquear_productos, _devolver_stock, _unidades_del_pedido
+from .pedidos import _bloquear_productos, _consumidor_final, _devolver_stock, _unidades_del_pedido
+from clientes.forms import MENSAJE_CEDULA_YA_REGISTRADA
 from clientes.models import Cliente
+from clientes.validadores import MENSAJE_CEDULA_RUC_INVALIDO, es_identificacion_valida, limpiar_identificacion
 from empresas.mixins import requiere_modulo
 
 from .models import RUC_CONSUMIDOR_FINAL, RUCS_CONSUMIDOR_FINAL  # noqa: E402,F401 - se reexportan
@@ -97,8 +99,13 @@ def lista_deudas(request):
         deudas_por_cliente[nombre]['total'] += producto.precio or 0
         deudas_por_cliente[nombre]['cantidad'] += 1
 
+    # Los productos separados guardan solo el nombre: el comprobante necesita el id del cliente DE ESTA empresa.
+    ids_por_nombre = {}
+    if empresa:
+        for pk, nombre in Cliente.objects.filter(empresas=empresa, nombre__in=list(deudas_por_cliente)).order_by('-pk').values_list('pk', 'nombre'):
+            ids_por_nombre[nombre] = pk  # con nombres repetidos queda el más antiguo
     deudas_list = [
-        {'cliente': cliente, 'productos': info['productos'],
+        {'cliente': cliente, 'cliente_id': ids_por_nombre.get(cliente), 'productos': info['productos'],
          'total': info['total'], 'cantidad': info['cantidad']}
         for cliente, info in deudas_por_cliente.items()
     ]
@@ -150,6 +157,8 @@ def _registrar_venta(request, empresa, config, token):
     factura_sin_datos = request.POST.get('factura_sin_datos') == '1'
     cliente_id_o_nombre = request.POST.get('cliente_id', '').strip()
     nombre_cliente = request.POST.get('nombre_cliente', '').strip()
+    # Nombre escrito sin identificación: la factura lo conserva, pero el cliente es el consumidor final.
+    nombre_sin_identificar = ''
 
     if factura_sin_datos:
         cliente_nombre = (config.texto_consumidor_final or 'CONSUMIDOR FINAL').strip() or 'CONSUMIDOR FINAL'
@@ -167,7 +176,7 @@ def _registrar_venta(request, empresa, config, token):
             elif es_consumidor_final(cliente_ruc):
                 cliente = existente
             else:
-                raise VentaRechazada('Ya existe un cliente con ese RUC/Cédula en otra empresa y sus datos no están disponibles.')
+                raise VentaRechazada(MENSAJE_CEDULA_YA_REGISTRADA)
         # El consumidor final es una sola fila para todas las empresas: nunca se renombra,
         # cada venta guarda su propio nombre. Los demás clientes solo se renombran si son
         # exclusivos de esta empresa.
@@ -193,14 +202,17 @@ def _registrar_venta(request, empresa, config, token):
                 empresas=empresa,
             ).first()
             if not cliente:
-                cliente = Cliente.objects.create(nombre=cliente_id_o_nombre)
+                # Sin cédula no se crea un cliente (ruc_cedula es único): se usa el consumidor final.
+                cliente = _consumidor_final(config)
+                nombre_sin_identificar = cliente_id_o_nombre
     elif nombre_cliente:
         cliente = Cliente.objects.filter(
             nombre=nombre_cliente,
             empresas=empresa,
         ).first()
         if not cliente:
-            cliente = Cliente.objects.create(nombre=nombre_cliente)
+            cliente = _consumidor_final(config)
+            nombre_sin_identificar = nombre_cliente
     else:
         raise VentaRechazada('Debes seleccionar o crear un cliente')
 
@@ -208,7 +220,7 @@ def _registrar_venta(request, empresa, config, token):
         cliente.empresas.add(empresa)
 
     # Nombre con el que se factura: el de la empresa para el consumidor final, no el de la fila compartida.
-    nombre_en_venta = cliente_nombre if factura_sin_datos else cliente.nombre
+    nombre_en_venta = cliente_nombre if factura_sin_datos else (nombre_sin_identificar or cliente.nombre)
 
     productos_seleccionados = request.POST.getlist('productos')
     if not productos_seleccionados:
@@ -316,7 +328,7 @@ def crear_venta(request):
             if not nombre or not ruc_cedula:
                 return JsonResponse({'success': False, 'error': 'El Nombre y RUC/Cédula son obligatorios.'})
 
-            ruc_cedula = re.sub(r'[^a-zA-Z0-9-]', '', ruc_cedula)
+            ruc_cedula = limpiar_identificacion(re.sub(r'[^a-zA-Z0-9-]', '', ruc_cedula))
 
             cliente = Cliente.objects.filter(
                 ruc_cedula=ruc_cedula,
@@ -335,10 +347,14 @@ def crear_venta(request):
                     'mensaje': 'Cliente con esa Cédula existente asociado a tu empresa exitosamente.'
                 })
 
+            # Un cliente ya ligado a la empresa se reutiliza arriba aunque su número sea antiguo; uno nuevo debe ser válido.
+            if not es_identificacion_valida(ruc_cedula):
+                return JsonResponse({'success': False, 'error': MENSAJE_CEDULA_RUC_INVALIDO})
+
             if Cliente.objects.filter(ruc_cedula=ruc_cedula).exists():
                 return JsonResponse({
                     'success': False,
-                    'error': 'Ya existe un cliente con esa Cédula en otra empresa y sus datos no están disponibles.'
+                    'error': MENSAJE_CEDULA_YA_REGISTRADA
                 }, status=409)
 
             if email and not re.match(r"[^@]+@[^@]+\.[^@]+", email):
@@ -685,8 +701,13 @@ def factura_pdf(request, venta_id):
 
 @login_required
 @requiere_modulo('ventas', accion='ver')
-def generar_comprobante_deuda_pdf(request, cliente_nombre):
-    """Genera PDF de comprobante de deuda para un cliente (A4)"""
+def generar_comprobante_deuda_pdf(request, cliente_id):
+    """Genera PDF de comprobante de deuda para un cliente (A4).
+
+    El cliente se busca por id solo entre los de la empresa: el de otra empresa da 404.
+    """
+    cliente = get_object_or_404(Cliente, pk=cliente_id, empresas=request.empresa)
+    cliente_nombre = cliente.nombre
     productos = Producto.objects.filter(
         empresa=request.empresa,
         estado='reservado',
@@ -700,11 +721,6 @@ def generar_comprobante_deuda_pdf(request, cliente_nombre):
     empresa_id = request.empresa.id
     config = ConfiguracionFactura.obtener_configuracion(empresa_id)
 
-    try:
-        cliente = Cliente.objects.get(nombre=cliente_nombre, empresas=request.empresa)
-    except Cliente.DoesNotExist:
-        cliente = None
-        
     total_deuda = sum(p.precio for p in productos if p.precio)
 
     context = {
@@ -713,7 +729,7 @@ def generar_comprobante_deuda_pdf(request, cliente_nombre):
         'productos': productos,
         'total_deuda': total_deuda,
         'config': config,
-        'fecha_actual': datetime.now(),
+        'fecha_actual': timezone.localtime(),
     }
 
     html_string = render_to_string('ventas/comprobante_deuda_pdf.html', context, request=request)

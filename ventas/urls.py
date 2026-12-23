@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_panel_pedidos, views_pedidos
+from . import views, views_mis_pedidos, views_panel_pedidos, views_pedidos, views_seguimiento_estado
 
 urlpatterns = [
     # Lista de ventas
@@ -36,8 +36,17 @@ urlpatterns = [
     path('<int:venta_id>/factura/', views.factura_pdf, name='generar_factura_pdf'),
     
     # Generar PDF de deuda por cliente
-    path('deudas/<str:cliente_nombre>/comprobante/', views.generar_comprobante_deuda_pdf, name='generar_comprobante_deuda_pdf'),
+    path('deudas/<int:cliente_id>/comprobante/', views.generar_comprobante_deuda_pdf, name='generar_comprobante_deuda_pdf'),
     
     # Configuración
     path('configuracion/', views.configuracion_facturas, name='configuracion_facturas'),
+]
+
+# Tienda pública para el cliente con sesión (P2): «Volver a pedir» (JSON) y estado del pedido (JSON). tiendita_project/urls.py lo monta en la raíz,
+# porque estas rutas viven bajo /tienda/<slug>/ y no bajo /ventas/.
+urlpatterns_tienda = [
+    path('tienda/<slug:slug>/mis-pedidos/<uuid:token>/volver-a-pedir/', views_mis_pedidos.volver_a_pedir,
+         name='tienda_volver_a_pedir'),
+    path('tienda/<slug:slug>/pedido/<uuid:token>/estado/', views_seguimiento_estado.pedido_estado,
+         name='pedido_estado'),
 ]

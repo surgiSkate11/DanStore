@@ -101,6 +101,10 @@
         <button type="submit">Guardar mis datos</button>
     </form>
 
+    <h2>Mis direcciones</h2>
+    <p class="sub">Guarda tus direcciones de entrega para elegirlas al hacer un pedido.</p>
+    <a class="boton" href="{% url 'tienda_mis_direcciones' empresa.slug %}">Mis direcciones</a>
+
     <h2>Promociones y sorteos</h2>
     <p class="sub">Solo si lo aceptas. Puedes cambiarlo cuando quieras.</p>
     <form method="post" novalidate>
