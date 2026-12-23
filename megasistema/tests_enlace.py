@@ -120,13 +120,14 @@ class ModeloVinculoTests(EnlaceBase):
         with self.assertRaises(ProtectedError):
             self.x.delete()
 
-    def test_borrar_el_negocio_se_lleva_sus_vinculos_y_consentimientos_de_enlace_pero_no_al_comprador(self):
-        vinculo = self.vincular(self.x, self.b)
-        self.assertEqual(ConsentimientoComprador.objects.filter(vinculo=vinculo).count(), 1)
-        self.b.delete()
-        self.assertFalse(VinculoComprador.objects.exists())
-        self.assertFalse(ConsentimientoComprador.objects.filter(finalidad=ENLACE).exists())
-        self.assertTrue(Comprador.objects.filter(pk=self.x.pk).exists())
+    def test_el_vinculo_guarda_una_copia_del_nombre_y_la_direccion_del_negocio(self):
+        vinculo = self.vincular(self.x, self.a)
+        vinculo.refresh_from_db()
+        self.assertEqual((vinculo.empresa_nombre, vinculo.empresa_slug), ('Panaderia', 'panaderia'))
+        self.a.nombre = 'Panadería Renombrada'
+        self.a.save(update_fields=['nombre'])
+        vinculo.refresh_from_db()
+        self.assertEqual(vinculo.empresa_nombre, 'Panaderia')  # la copia es de cuando se otorgó el consentimiento
 
     def test_el_consentimiento_de_enlace_pide_vinculo_y_el_de_terminos_no_lo_lleva(self):
         vinculo = VinculoComprador.objects.create(comprador=self.x, cuenta=self.cuenta(self.a))

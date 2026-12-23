@@ -27,9 +27,9 @@ class RegistroCompradorForm(forms.Form):
                                              'max_length': MENSAJE_CORREO})
     telefono = forms.CharField(label='Teléfono (opcional)', max_length=30, strip=True, required=False,
                                error_messages={'max_length': 'El teléfono no es válido.'})
-    password = forms.CharField(label='Crea tu contraseña', widget=forms.PasswordInput, max_length=128,
+    password = forms.CharField(label='Crea tu contraseña', widget=forms.PasswordInput, max_length=128, strip=False,
                                error_messages={'required': MENSAJE_OBLIGATORIO})
-    password2 = forms.CharField(label='Repite la contraseña', widget=forms.PasswordInput, max_length=128,
+    password2 = forms.CharField(label='Repite la contraseña', widget=forms.PasswordInput, max_length=128, strip=False,
                                 error_messages={'required': MENSAJE_OBLIGATORIO})
     acepta_terminos = forms.BooleanField(required=True, error_messages={'required': MENSAJE_TERMINOS})
 
@@ -61,7 +61,7 @@ class RegistroCompradorForm(forms.Form):
 class IngresoCompradorForm(forms.Form):
     """Ingreso: errores de forma sin pistas; el mensaje de credenciales lo pone la vista."""
     email = forms.CharField(label='Correo electrónico', max_length=254, strip=True)
-    password = forms.CharField(label='Contraseña', widget=forms.PasswordInput, max_length=128)
+    password = forms.CharField(label='Contraseña', widget=forms.PasswordInput, max_length=128, strip=False)
 
 
 class PerfilCompradorForm(forms.Form):
@@ -79,5 +79,5 @@ class PerfilCompradorForm(forms.Form):
 class EnlazarNegocioForm(forms.Form):
     """Credenciales del negocio para vincular una cuenta que ya existía. Todo opcional: los fallos dan un solo mensaje."""
     usuario = forms.CharField(max_length=254, strip=True, required=False)
-    password = forms.CharField(max_length=128, required=False, widget=forms.PasswordInput)
+    password = forms.CharField(max_length=128, required=False, widget=forms.PasswordInput, strip=False)
     acepto_enlace = forms.BooleanField(required=False)

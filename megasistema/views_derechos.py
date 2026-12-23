@@ -16,7 +16,7 @@ from empresas.models import Empresa
 
 from . import compradores, derechos, enlace
 from .views_comprador import (
-    LIMITE_ENLACES_POR_COMPRADOR, LIMITE_POR_IP, _pagina, clave_del_comprador,
+    LIMITE_POR_IP, _pagina, clave_del_comprador,
 )
 
 MENSAJE_FALTA_CONFIRMAR_DESVINCULO = 'Marca la casilla para confirmar que quieres desvincular este negocio.'
@@ -24,6 +24,7 @@ MENSAJE_FALTA_CONFIRMAR_ELIMINAR = 'Marca la casilla para confirmar que quieres 
 MENSAJE_FALTA_CLAVE = 'Escribe tu contraseña actual para confirmar.'
 MENSAJE_CLAVE_MALA = 'La contraseña no es correcta.'
 NOMBRE_DEL_ARCHIVO = 'mis-datos-danstore.json'
+LIMITE_ELIMINAR_POR_COMPRADOR = '20/h'  # propio de «eliminar»: se puede ajustar sin tocar el de «enlazar»
 
 
 def _vinculo_propio(request, slug):
@@ -87,7 +88,7 @@ def revocar_promociones(request, slug):
 @require_http_methods(['GET', 'HEAD', 'POST'])
 @ratelimit(group='megasistema.comprador_eliminar', key='ip', rate=LIMITE_POR_IP, method='POST', block=True)
 @ratelimit(group='megasistema.comprador_eliminar_comprador', key=clave_del_comprador,
-           rate=LIMITE_ENLACES_POR_COMPRADOR, method='POST', block=True)
+           rate=LIMITE_ELIMINAR_POR_COMPRADOR, method='POST', block=True)
 def eliminar(request):
     """Elimina la cuenta global (anonimiza; las ventas y cuentas de los negocios se conservan).
 

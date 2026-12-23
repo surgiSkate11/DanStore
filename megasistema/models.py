@@ -379,10 +379,19 @@ class VinculoComprador(models.Model):
     `empresa` es una copia de `cuenta.empresa` para filtrar sin joins; `save()` la fuerza, así nunca discrepan.
     Revocar marca `revocado_en` (no se borra); reactivarlo con el mismo comprador reutiliza la misma fila.
     Una cuenta de negocio solo se vincula a UN comprador, para siempre (1-1).
+
+    Evidencia de consentimiento: si el superadmin borra el negocio o el negocio borra la cuenta, el vínculo y su
+    consentimiento NO se borran (`SET_NULL`): conservan la fecha y una copia del nombre y la dirección del negocio
+    (`empresa_nombre`, `empresa_slug`, tomadas al crear el vínculo), y `megasistema.signals` los marca como revocados
+    en el momento del borrado. Borrar el negocio nunca se bloquea.
     """
     comprador = models.ForeignKey(Comprador, on_delete=models.PROTECT, related_name='vinculos')
-    cuenta = models.OneToOneField('clientes.CuentaCliente', on_delete=models.CASCADE, related_name='vinculo_comprador')
-    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.CASCADE, related_name='vinculos_compradores')
+    cuenta = models.OneToOneField('clientes.CuentaCliente', on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name='vinculo_comprador')
+    empresa = models.ForeignKey('empresas.Empresa', on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='vinculos_compradores')
+    empresa_nombre = models.CharField('Negocio (copia)', max_length=200, blank=True, default='')
+    empresa_slug = models.SlugField('Dirección del negocio (copia)', max_length=200, blank=True, default='')
     creado_en = models.DateTimeField('Creado', auto_now_add=True)
     revocado_en = models.DateTimeField('Revocado', null=True, blank=True)
 
@@ -399,7 +408,10 @@ class VinculoComprador(models.Model):
         return f'Vínculo {self.pk}'
 
     def save(self, *args, **kwargs):
-        self.empresa_id = self.cuenta.empresa_id  # la copia no puede discrepar de la cuenta
+        if self._state.adding and self.cuenta_id:
+            negocio = self.cuenta.empresa  # la copia no puede discrepar de la cuenta
+            self.empresa = negocio
+            self.empresa_nombre, self.empresa_slug = negocio.nombre[:200], negocio.slug[:200]
         super().save(*args, **kwargs)
 
 
@@ -417,7 +429,7 @@ class ConsentimientoComprador(models.Model):
 
     comprador = models.ForeignKey(Comprador, on_delete=models.PROTECT, related_name='consentimientos')
     finalidad = models.CharField('Finalidad', max_length=30, choices=FINALIDADES)
-    vinculo = models.ForeignKey(VinculoComprador, on_delete=models.CASCADE, null=True, blank=True,
+    vinculo = models.ForeignKey(VinculoComprador, on_delete=models.PROTECT, null=True, blank=True,
                                 related_name='consentimientos')
     version = models.CharField('Versión del texto', max_length=20)
     otorgado_en = models.DateTimeField('Otorgado', default=timezone.now)

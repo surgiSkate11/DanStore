@@ -23,6 +23,7 @@ from . import consentimientos
 from .models import Comprador, ConsentimientoComprador
 
 NOMBRE_PLATAFORMA = 'DanStore'
+SALUDO_GENERICO = 'comprador'  # «Hola comprador:» en la plantilla `verificacion_correo`
 
 
 def _hash(comprador_id, codigo):
@@ -33,10 +34,11 @@ def _solo_digitos(texto):
     return ''.join(c for c in (texto or '') if c in '0123456789')
 
 
-def enviar_codigo(comprador, nombre=''):
+def enviar_codigo(comprador):
     """Genera un código nuevo (anula el anterior) y lo manda al correo. Devuelve 'enviado' o 'fallo'.
 
-    `nombre` es solo para el saludo del correo (la fila pendiente no guarda ninguno).
+    El saludo es genérico: el correo aún no está verificado, así que el nombre que escribió quien se registra no se
+    usa (podría usarse para suplantar a alguien en el mensaje que le llega a un tercero).
     """
     codigo = f'{secrets.randbelow(1_000_000):06d}'
     with transaction.atomic():
@@ -49,7 +51,7 @@ def enviar_codigo(comprador, nombre=''):
         actual.intentos_codigo = 0
         actual.save(update_fields=['codigo_hash', 'codigo_vence', 'intentos_codigo'])
     enviado = enviar_transaccional('verificacion_correo', actual.email, {
-        'nombre': nombre or actual.nombre or 'comprador', 'tienda': NOMBRE_PLATAFORMA, 'codigo': codigo})
+        'nombre': SALUDO_GENERICO, 'tienda': NOMBRE_PLATAFORMA, 'codigo': codigo})
     return 'enviado' if enviado else 'fallo'
 
 

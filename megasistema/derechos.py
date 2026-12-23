@@ -23,9 +23,8 @@ FORMATO_DE_LA_DESCARGA = 1
 
 def datos_del_comprador(comprador):
     """Diccionario con lo que la plataforma guarda de este comprador (derecho de acceso y portabilidad)."""
-    vinculos = (VinculoComprador.objects.select_related('empresa').filter(comprador=comprador)
-                .order_by('creado_en', 'id'))
-    consentimientos_propios = (ConsentimientoComprador.objects.select_related('vinculo__empresa')
+    vinculos = VinculoComprador.objects.filter(comprador=comprador).order_by('creado_en', 'id')
+    consentimientos_propios = (ConsentimientoComprador.objects.select_related('vinculo')
                                .filter(comprador=comprador).order_by('otorgado_en', 'id'))
     return {
         'formato': FORMATO_DE_LA_DESCARGA,
@@ -37,10 +36,10 @@ def datos_del_comprador(comprador):
         },
         'consentimientos': [{
             'finalidad': c.finalidad, 'version': c.version,
-            'negocio': c.vinculo.empresa.nombre if c.vinculo_id else None,
+            'negocio': c.vinculo.empresa_nombre if c.vinculo_id else None,  # copia: sobrevive al borrado del negocio
             'otorgado_en': c.otorgado_en, 'revocado_en': c.revocado_en,
         } for c in consentimientos_propios],
-        'vinculos': [{'negocio': v.empresa.nombre, 'creado_en': v.creado_en, 'revocado_en': v.revocado_en}
+        'vinculos': [{'negocio': v.empresa_nombre, 'creado_en': v.creado_en, 'revocado_en': v.revocado_en}
                      for v in vinculos],
         'pedidos': [{
             'negocio': p.empresa.nombre, 'numero': p.numero_factura, 'fecha': p.fecha, 'total': p.total,

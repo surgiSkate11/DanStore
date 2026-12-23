@@ -51,6 +51,7 @@ CAMPO_CASILLA = 'compartir_con_negocio'
 MENSAJE_FALLO = 'No pudimos enlazar tu cuenta con esos datos. Revisa los datos con los que ingresas a ese negocio.'
 MENSAJE_SIN_CASILLA = 'Marca la casilla para vincular tu cuenta con este negocio.'
 MENSAJE_NO_DISPONIBLE = 'Este negocio no está disponible ahora.'
+MENSAJE_CUENTA_INACTIVA = 'Tu cuenta en este negocio está desactivada. Contacta al negocio para recuperarla.'
 MENSAJE_REQUIERE_CREDENCIALES = ('Ya tienes una cuenta en este negocio. Ingresa con tus datos de ese negocio '
                                  'para vincularla.')
 MARCAS_DE_CASILLA = ('on', 'true', '1')
@@ -61,6 +62,7 @@ YA_VINCULADO = 'ya_vinculado'              # ya existía un vínculo vigente
 SIN_CONSENTIMIENTO = 'sin_consentimiento'  # no marcó la casilla: no se creó nada
 REQUIERE_CREDENCIALES = 'requiere_credenciales'  # el negocio ya tiene una cuenta con ese correo: no se enlaza sola
 NO_DISPONIBLE = 'no_disponible'            # el negocio no tiene la tienda abierta
+CUENTA_INACTIVA = 'cuenta_inactiva'      # la cuenta del negocio está desactivada: ni se reactiva ni liga pedidos
 RECHAZADO = 'rechazado'                    # credenciales incorrectas o cuenta que no se puede enlazar (mensaje genérico)
 SIN_COMPRADOR = 'sin_comprador'            # el gancho no encontró un comprador con sesión (o el registro está cerrado)
 ERROR = 'error'                            # el gancho atrapó un fallo inesperado (el pedido sigue en pie)
@@ -84,7 +86,7 @@ class ResultadoEnlace:
 def vinculo_activo(comprador, empresa):
     """El vínculo vigente (no revocado) del comprador con ese negocio, o None."""
     return (VinculoComprador.objects.select_related('cuenta')
-            .filter(comprador=comprador, empresa=empresa, revocado_en__isnull=True).first())
+            .filter(comprador=comprador, empresa=empresa, cuenta__isnull=False, revocado_en__isnull=True).first())
 
 
 def cuenta_vinculada(request, empresa):
@@ -112,7 +114,8 @@ def pedidos_del_comprador(comprador):
 def negocios_vinculados(comprador):
     """Vínculos vigentes del comprador, con su negocio (solo sus propios)."""
     return (VinculoComprador.objects.select_related('empresa', 'cuenta')
-            .filter(comprador=comprador, revocado_en__isnull=True).order_by('empresa__nombre'))
+            .filter(comprador=comprador, revocado_en__isnull=True, empresa__isnull=False, cuenta__isnull=False)
+            .order_by('empresa__nombre'))
 
 
 # ── Escrituras ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -148,6 +151,8 @@ def _crear_o_reactivar(comprador, empresa):
     previo = VinculoComprador.objects.select_for_update().filter(cuenta=existente).first()
     if previo is None or previo.comprador_id != comprador.pk:
         return None  # cuenta del negocio de otra persona (o de caja): solo se enlaza con sus credenciales
+    if not existente.activa:
+        return CUENTA_INACTIVA  # el negocio la desactivó: no se reactiva el vínculo
     previo.revocado_en = None  # vínculo revocado del propio comprador: se reutiliza la misma cuenta
     previo.save(update_fields=['revocado_en'])
     return previo, existente
@@ -168,7 +173,10 @@ def enlazar_en_pedido(comprador, empresa, acepto_compartir, venta=None):
     if not tienda_abierta(empresa):
         return ResultadoEnlace(NO_DISPONIBLE, MENSAJE_NO_DISPONIBLE)
     vinculo = vinculo_activo(comprador, empresa)
+    inactiva = ResultadoEnlace(CUENTA_INACTIVA, MENSAJE_CUENTA_INACTIVA)
     if vinculo is not None:  # el consentimiento ya existe: el pedido se liga sin volver a preguntar
+        if not vinculo.cuenta.activa:
+            return inactiva
         _ligar_pedido(venta, vinculo.cuenta)
         return ResultadoEnlace(YA_VINCULADO, vinculo=vinculo, cuenta=vinculo.cuenta)
     if acepto_compartir is not True:
@@ -180,12 +188,16 @@ def enlazar_en_pedido(comprador, empresa, acepto_compartir, venta=None):
             creado = _crear_o_reactivar(comprador, empresa)
             if creado is None:
                 return requiere
+            if creado == CUENTA_INACTIVA:
+                return inactiva
             vinculo, cuenta = creado
             consentimientos.otorgar(comprador, ConsentimientoComprador.ENLACE_NEGOCIO, vinculo=vinculo)
     except IntegrityError:  # otra petición creó la cuenta o el vínculo en el mismo instante
         vinculo = vinculo_activo(comprador, empresa)
         if vinculo is None:
             return requiere
+        if not vinculo.cuenta.activa:
+            return inactiva
         _ligar_pedido(venta, vinculo.cuenta)
         return ResultadoEnlace(YA_VINCULADO, vinculo=vinculo, cuenta=vinculo.cuenta)
     _ligar_pedido(venta, cuenta)
@@ -247,7 +259,7 @@ def revocar(comprador, vinculo):
     if comprador is None or vinculo is None:
         return False
     with transaction.atomic():
-        actual = VinculoComprador.objects.select_for_update().select_related('cuenta').filter(
+        actual = VinculoComprador.objects.select_for_update(of=('self',)).select_related('cuenta').filter(
             pk=vinculo.pk, comprador=comprador, revocado_en__isnull=True).first()
         if actual is None:
             return False
@@ -263,11 +275,13 @@ def _vinculo_propio_vigente(comprador, vinculo):
     if comprador is None or vinculo is None:
         return None
     return (VinculoComprador.objects.select_related('cuenta')
-            .filter(pk=vinculo.pk, comprador=comprador, revocado_en__isnull=True).first())
+            .filter(pk=vinculo.pk, comprador=comprador, cuenta__isnull=False, revocado_en__isnull=True).first())
 
 
 def promociones_vigentes(vinculo):
     """True si la cuenta de ese negocio tiene promociones o sorteos aceptados (consentimiento del negocio, solo lectura)."""
+    if vinculo.cuenta is None:  # la cuenta del negocio ya no existe
+        return False
     return any(consentimientos_tienda.vigente(vinculo.cuenta, f) for f in consentimientos_tienda.FINALIDADES_COMERCIALES)
 
 

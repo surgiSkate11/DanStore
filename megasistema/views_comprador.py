@@ -19,6 +19,7 @@ from django_ratelimit.decorators import ratelimit
 
 from empresas.models import Empresa
 from empresas.modulos import tienda_abierta
+from tiendita_project.utils import obtener_ip_cliente
 from usuarios.utils import es_superadmin
 from ventas.pedidos import estado_para_cliente
 
@@ -71,7 +72,7 @@ def registro(request):
         puede_enviar = compradores.puede_enviar_codigo(datos['email'])
         comprador = compradores.iniciar_registro(datos['email'])
         if comprador is not None and puede_enviar:
-            codigos.enviar_codigo(comprador, datos['nombre'])  # un fallo del correo se arregla pidiendo otro código
+            codigos.enviar_codigo(comprador)  # un fallo del correo se arregla pidiendo otro código
         # Lo que escribió queda en SU navegador y se guarda al verificar; un segundo registro del mismo correo no lo pisa.
         compradores.recordar_registro(request, datos)
         messages.success(request, MENSAJE_REGISTRO)
@@ -95,7 +96,7 @@ def verificar(request):
                 pendiente = Comprador.objects.filter(
                     email=correo, verificado_en__isnull=True, eliminado_en__isnull=True).first()
                 if pendiente is not None:
-                    codigos.enviar_codigo(pendiente, registro_datos['nombre'])
+                    codigos.enviar_codigo(pendiente)
                 messages.success(request, MENSAJE_REGISTRO)
             else:
                 messages.error(request, MENSAJE_ESPERA)
@@ -174,8 +175,14 @@ def privacidad(request):
 
 
 def clave_del_comprador(group, request):
-    """Clave del límite por comprador (además del límite por IP): cambiar de IP no reinicia los intentos."""
-    return str(request.session.get(compradores.CLAVE_SESION) or 'anonimo')
+    """Clave del límite por comprador (además del límite por IP): cambiar de IP no reinicia los intentos.
+
+    Sin sesión de comprador la clave es la IP (nunca una constante compartida: unos visitantes anónimos no pueden
+    agotar el límite de otros).
+    """
+    comprador_id = request.session.get(compradores.CLAVE_SESION)
+    return str(comprador_id) if comprador_id else f'anonimo:{obtener_ip_cliente(request)}'
+
 
 
 @never_cache
