@@ -162,7 +162,7 @@
             });
         }
 
-        barra.hidden = false;   // sin este script el botón no hace nada: por eso nace oculto
+        barra.hidden = false; barra.classList.add('d-flex');   // sin este script el botón no hace nada: por eso nace oculto
     }
 
     function arrancar() {

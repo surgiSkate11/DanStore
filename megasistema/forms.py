@@ -94,7 +94,6 @@ class UbicacionNegocioForm(forms.Form):
     longitud = forms.CharField(label='Longitud', required=False, strip=True)
 
     def clean(self):
-        from . import ubicacion  # evita el ciclo forms -> ubicacion -> activacion -> models al cargar la app
         datos = super().clean()
         valores = {}
         for campo, limite in (('latitud', ubicacion.LATITUD_MAX), ('longitud', ubicacion.LONGITUD_MAX)):

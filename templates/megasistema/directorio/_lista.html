@@ -1,7 +1,7 @@
 {% load static %}
 {% if tarjetas %}
 {# F5: el orden por cercanía lo calcula el navegador con el GPS, solo al tocar el botón; ningún dato del comprador llega al servidor. #}
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3" data-cercania-barra hidden>
+<div class="flex-wrap align-items-center gap-2 mb-3" data-cercania-barra hidden>
     <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" data-cercania-boton><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Ordenar por cercanía</button>
     <button type="button" class="btn btn-link btn-sm" data-cercania-restablecer hidden>Volver al orden por nombre</button>
     <span class="small text-muted">{% if pagina.has_other_pages %}Ordena los negocios de esta página. {% endif %}Tu ubicación se usa solo en tu dispositivo: no se envía ni se guarda.</span>
