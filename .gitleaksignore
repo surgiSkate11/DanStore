@@ -6,3 +6,6 @@ c72cdb12f71257d6ae8593ef9b7ba956021bb172:asistente/tests.py:generic-api-key:33
 # Token falso (tok-rival-456) de un canal creado en asistente/tests_avisos.py en 4.3.0; no es un secreto.
 f0c2a976f11a0bbf8762be3311a19cc674afd6f6:asistente/tests_avisos.py:generic-api-key:243
 c64788dc1a73cd1b0487ec09006d73e716aa93b3:productos/tests.py:generic-api-key:667
+# Contraseña de prueba (Clave-prueba-123) de los empleados creados en las pruebas de los modales de creación (T3 de pulido); no es un secreto.
+eda395edb03b6c3e02a73c9e404e361757996cc9:clientes/tests_modal_crear.py:generic-api-key:86
+4a3add5bbf11b0548342c9cfa26eebbc8cd34f9c:productos/tests_modal_crear.py:generic-api-key:106
