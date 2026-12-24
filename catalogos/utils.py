@@ -43,6 +43,7 @@ from pypdf.errors import PyPdfError
 
 from productos.models import Producto
 from tiendita_project.subidas import validar_archivo
+from tiendita_project.utils import sin_nul
 
 logger = logging.getLogger(__name__)
 
@@ -323,7 +324,7 @@ def apply_catalog_filters(request, form=None, include_excluded=False):
     if precio_max is not None:
         queryset = queryset.filter(precio__lte=precio_max)
 
-    busqueda = data.get('busqueda')
+    busqueda = sin_nul(data.get('busqueda'))
     if busqueda:
         queryset = queryset.filter(
             Q(nombre__icontains=busqueda)

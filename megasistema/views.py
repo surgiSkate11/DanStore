@@ -16,6 +16,7 @@ from django.views.decorators.http import require_POST
 
 from empresas.models import Empresa
 from empresas.modulos import tienda_abierta
+from tiendita_project.utils import sin_nul
 from usuarios.utils import es_superadmin
 
 from . import activacion, alertas, monitoreo
@@ -39,7 +40,7 @@ def _filtrar(params):
     """(queryset de Empresa anotado, filtros normalizados) según el buscador y los filtros de la lista."""
     empresas = activacion.con_faltantes(
         Empresa.objects.select_related('suscripcion__plan', 'ficha_mega__categoria')).order_by('nombre', 'id')
-    q = (params.get('q') or '').strip()
+    q = sin_nul(params.get('q')).strip()
     estado = params.get('estado') or ''
     categoria = params.get('categoria') or ''
     faltantes = params.get('faltantes') or ''
